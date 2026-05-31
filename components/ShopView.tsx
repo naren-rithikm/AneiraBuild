@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import ProductCard from './ProductCard';
-import { COLLECTION_LABELS, FILTERS, type FEProduct } from '@/lib/catalog-adapter';
+import { COLLECTION_LABELS, FILTERS } from '@/lib/products';
+import type { FEProduct } from '@/lib/catalog-types';
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 

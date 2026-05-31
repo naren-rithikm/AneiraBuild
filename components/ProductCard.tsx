@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
-import type { FEProduct } from '@/lib/catalog-adapter';
+import type { FEProduct } from '@/lib/catalog-types';
 
 export default function ProductCard({ product, delay }: { product: FEProduct; delay?: number }) {
   const { isWished, toggleWishlist } = useStore();

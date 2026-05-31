@@ -6,7 +6,7 @@ import { useState } from 'react';
 import ProductCard from './ProductCard';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
-import type { FEProduct } from '@/lib/catalog-adapter';
+import type { FEProduct } from '@/lib/catalog-types';
 
 const HEART = (
   <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
