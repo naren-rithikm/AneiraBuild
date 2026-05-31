@@ -1,0 +1,536 @@
+/* =====================================================================
+   cinema.css — modern-luxury polish layer
+   Loaded AFTER globals.css and enhancements.css.
+   Additive only. Palette + fonts inherit from globals (cream/gold/navy
+   /Cormorant/Inter). No tokens redefined.
+   ===================================================================== */
+
+/* ─── Anti-aliased type + global kerning ─────────────────────────── */
+
+html { text-rendering: geometricPrecision; }
+body {
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+.h-display {
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "lnum" 1, "swsh" 1;
+}
+
+/* ─── Hero choreography — title rises word-by-word ───────────────── */
+
+.hero-title {
+  /* Reset original transform/opacity from .reveal so cinema controls entry */
+  opacity: 1;
+  transform: none;
+}
+.hero-title .word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(28px);
+  animation: word-rise 1100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hero-title .word:nth-child(1) { animation-delay: 240ms; }
+.hero-title .word:nth-child(2) { animation-delay: 360ms; }
+.hero-title .word:nth-child(3) { animation-delay: 480ms; }
+.hero-title .word:nth-child(4) { animation-delay: 600ms; }
+.hero-title .word:nth-child(5) { animation-delay: 720ms; }
+.hero-title .word:nth-child(6) { animation-delay: 840ms; }
+
+@keyframes word-rise {
+  to { opacity: 1; transform: none; }
+}
+
+.hero-label,
+.hero-cta-row,
+.hero-logo {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: word-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hero-logo     { animation-delay: 120ms; }
+.hero-label    { animation-delay: 200ms; }
+.hero-cta-row  { animation-delay: 1100ms; }
+
+/* Hero bg subtle slow drift (separate from JS parallax) */
+.hero-bg {
+  animation: hero-drift 24s ease-in-out infinite alternate;
+}
+@keyframes hero-drift {
+  from { background-position: center 28%; }
+  to   { background-position: center 32%; }
+}
+
+/* Vignette + film-burn corners */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(140% 90% at 50% 20%, transparent 35%, rgba(27, 44, 58, 0.55) 100%),
+    radial-gradient(60% 50% at 0% 0%, rgba(201, 169, 97, 0.10), transparent 60%),
+    radial-gradient(60% 50% at 100% 100%, rgba(224, 206, 156, 0.06), transparent 60%);
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: soft-light;
+}
+.hero { isolation: isolate; }
+
+/* Hero label refined */
+.hero .hero-label {
+  position: relative;
+  letter-spacing: 0.32em;
+  font-size: 10px;
+}
+.hero .hero-label::before {
+  content: '';
+  display: inline-block;
+  width: 36px;
+  height: 1px;
+  background: var(--gold-soft);
+  vertical-align: middle;
+  margin-right: 16px;
+  transform-origin: left;
+  animation: line-grow 1200ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
+}
+@keyframes line-grow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+/* ─── Section index numerals (running header on left edge) ──────── */
+
+.section-index {
+  position: absolute;
+  left: clamp(12px, 2vw, 28px);
+  top: clamp(28px, 5vw, 64px);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  z-index: 2;
+  pointer-events: none;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.section-index::after {
+  content: '';
+  display: block;
+  width: 1px;
+  height: 36px;
+  background: currentColor;
+  margin-top: 14px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 900px) {
+  .section-index { display: none; }
+}
+
+/* ─── Chapter mark — runs between sections ───────────────────────── */
+
+.chapter {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: clamp(20px, 4vw, 60px);
+  padding: clamp(64px, 12vw, 140px) var(--gutter);
+  background: var(--cream);
+  text-align: center;
+}
+.chapter::before,
+.chapter::after {
+  content: '';
+  height: 1px;
+  background: linear-gradient(
+    to var(--side, right),
+    transparent,
+    rgba(26, 26, 26, 0.18) 50%,
+    transparent
+  );
+}
+.chapter::after { --side: left; }
+.chapter-num {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 400;
+  color: var(--navy);
+  letter-spacing: 0.01em;
+}
+.chapter-label {
+  display: block;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+/* Variant on dark background */
+.chapter--dark {
+  background: var(--navy-darker);
+  color: var(--cream);
+}
+.chapter--dark .chapter-num { color: var(--gold-soft); }
+.chapter--dark .chapter-label { color: rgba(250, 247, 242, 0.55); }
+.chapter--dark::before,
+.chapter--dark::after {
+  background: linear-gradient(
+    to var(--side, right),
+    transparent,
+    rgba(224, 206, 156, 0.35) 50%,
+    transparent
+  );
+}
+
+/* ─── Drop-cap (story first paragraph) ───────────────────────────── */
+
+.dropcap::first-letter {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(72px, 8vw, 116px);
+  line-height: 0.82;
+  color: var(--navy);
+  float: left;
+  margin: 6px 14px 0 0;
+  padding-right: 4px;
+  text-transform: none;
+}
+
+/* ─── Marquee values strip ───────────────────────────────────────── */
+
+.marquee {
+  position: relative;
+  background: var(--cream);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 22px 0;
+  overflow: hidden;
+  font-family: var(--display);
+  font-style: italic;
+  color: var(--navy);
+  font-size: clamp(20px, 2vw, 28px);
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+.marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  gap: 56px;
+  padding-left: 56px;
+  animation: marquee-scroll 36s linear infinite;
+}
+.marquee-track > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+}
+.marquee-track > span::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: middle;
+  margin-left: 28px;
+}
+@keyframes marquee-scroll {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+.marquee:hover .marquee-track { animation-play-state: paused; }
+
+/* ─── Pull quote between sections ────────────────────────────────── */
+
+.pullquote {
+  padding: clamp(96px, 14vw, 180px) var(--gutter);
+  background: var(--ivory);
+  text-align: center;
+}
+.pullquote-mark {
+  display: block;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: clamp(80px, 8vw, 140px);
+  line-height: 0.5;
+  color: var(--gold);
+  margin-bottom: 28px;
+  opacity: 0.85;
+}
+.pullquote blockquote {
+  margin: 0 auto;
+  max-width: 22ch;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(28px, 3.4vw, 52px);
+  line-height: 1.14;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.pullquote blockquote em {
+  font-style: italic;
+  color: var(--navy);
+}
+.pullquote-attr {
+  display: block;
+  margin-top: 36px;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ─── Refined product card — subtle lift on hover ────────────────── */
+
+.product-card {
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.product-card:hover {
+  transform: translateY(-6px);
+}
+.product-img {
+  transition: box-shadow 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.product-card:hover .product-img {
+  box-shadow: 0 28px 56px -28px rgba(27, 44, 58, 0.32);
+}
+
+/* Italic emphasis in collection eyebrow becomes a small art mark */
+.product-collection {
+  position: relative;
+  padding-left: 18px;
+}
+.product-collection::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+  background: var(--gold);
+}
+
+/* ─── Section heading numeric mark ───────────────────────────────── */
+
+.section-head h2 {
+  position: relative;
+}
+.section-head .label {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.section-head .label::before {
+  content: counter(section-counter, decimal-leading-zero) " — ";
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1.05em;
+  color: var(--gold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.view { counter-reset: section-counter; }
+.collections,
+.story,
+.signature,
+.labgrown,
+.journal,
+.atelier,
+.trust,
+.testimonials,
+.instagram { counter-increment: section-counter; }
+
+/* ─── Hero CTA refinements ───────────────────────────────────────── */
+
+.btn--on-dark-fill {
+  position: relative;
+  overflow: hidden;
+}
+.btn--on-dark-fill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.42) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 1100ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.btn--on-dark-fill:hover::before {
+  transform: translateX(120%);
+}
+
+/* ─── Story section refined whitespace ───────────────────────────── */
+
+.story { padding: clamp(120px, 18vw, 220px) 0; }
+.story-text .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.story-text .label::after {
+  content: '';
+  display: inline-block;
+  width: 28px;
+  height: 1px;
+  background: var(--gold);
+}
+
+.story-text h2 {
+  margin-bottom: 36px;
+  letter-spacing: -0.018em;
+}
+.story-text p {
+  max-width: 38ch;
+  font-size: clamp(16px, 1.05vw, 18px);
+  line-height: 1.78;
+  color: var(--ink);
+  opacity: 0.86;
+}
+
+/* ─── Collections — tighten featured card ─────────────────────────── */
+
+.col-card[data-feature='true'] {
+  aspect-ratio: 4 / 5;
+}
+.col-card[data-feature='true'] .col-card-content {
+  padding: 48px 44px;
+}
+.col-card[data-feature='true'] .col-card-title {
+  font-size: clamp(36px, 4.6vw, 72px);
+}
+
+/* ─── Lab-grown subtle aurora ─────────────────────────────────────── */
+
+.labgrown::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 40% at 30% 20%, rgba(224, 206, 156, 0.08), transparent 70%),
+    radial-gradient(50% 35% at 80% 75%, rgba(201, 169, 97, 0.06), transparent 70%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* ─── Testimonials single-column variant ─────────────────────────── */
+
+.testimonials--solo .testimonial-grid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(60px, 8vw, 120px);
+  max-width: 820px;
+  margin: 0 auto;
+}
+.testimonials--solo .testimonial {
+  position: relative;
+  text-align: center;
+  padding-top: 64px;
+}
+.testimonials--solo .testimonial::before {
+  content: '\201C';
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: clamp(110px, 12vw, 180px);
+  line-height: 0.6;
+  color: var(--gold);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.testimonials--solo .testimonial-stars { justify-content: center; }
+.testimonials--solo .testimonial-quote {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: clamp(24px, 2.4vw, 38px);
+  line-height: 1.32;
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+  max-width: 22ch;
+  margin: 24px auto 32px;
+  text-align: center;
+}
+.testimonials--solo .testimonial-meta {
+  justify-content: center;
+}
+
+/* ─── Footer brand polish ────────────────────────────────────────── */
+
+footer { position: relative; }
+footer::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(201, 169, 97, 0.45) 50%,
+    transparent
+  );
+}
+
+/* ─── Refined link underline animation ───────────────────────────── */
+
+.link::after {
+  transform-origin: left;
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.link:hover::after {
+  transform-origin: right;
+  transform: scaleX(0);
+}
+
+/* ─── Focus rings refined (gold tone) ────────────────────────────── */
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* ─── Hairline scroll progress refinement ───────────────────────── */
+
+.scroll-progress { height: 1px; box-shadow: 0 0 6px rgba(201, 169, 97, 0.25); }
+
+/* ─── Reveal stagger curve refinement ────────────────────────────── */
+
+.reveal {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+/* ─── Section heading rhythm ─────────────────────────────────────── */
+
+.section-head { gap: clamp(24px, 4vw, 64px); }
+.section-head h2 { font-size: clamp(40px, 5.4vw, 84px); line-height: 1.02; letter-spacing: -0.022em; }
+
+/* ─── Atelier full-bleed copy weight ─────────────────────────────── */
+
+.atelier-content h2 { font-size: clamp(48px, 6vw, 96px); line-height: 1.02; letter-spacing: -0.022em; }
+
+/* ─── Reduced motion respect ─────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-title .word,
+  .hero-label,
+  .hero-logo,
+  .hero-cta-row { opacity: 1; transform: none; animation: none; }
+  .hero-bg { animation: none; }
+  .marquee-track { animation: none; transform: none; }
+  .hero .hero-label::before { animation: none; transform: none; }
+}

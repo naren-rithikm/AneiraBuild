@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import './enhancements.css';
+import './cinema.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
@@ -14,7 +15,7 @@ import BackToTop from '@/components/BackToTop';
 import PageFade from '@/components/PageFade';
 
 export const metadata: Metadata = {
-  title: 'Aneira by Lalitha Thanga Maaligai — A quiet language of luxury',
+  title: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
   description:
     'A Chennai atelier of fine jewellery. Crafted by master artisans since 1986, designed for the way modern women live.'
 };

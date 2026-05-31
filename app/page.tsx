@@ -29,13 +29,14 @@ export default async function HomePage() {
             <div className="hero-logo">
               <span className="logo-img logo-img--hero is-white" />
             </div>
-            <div className="hero-label label" style={{ color: 'var(--gold-soft)' }}>
-              Since 1986 · Chennai
-            </div>
+            <div className="hero-label">Since 1986 · Chennai</div>
             <h1 className="h-display hero-title">
-              A <em>quiet</em>
+              <span className="word">A</span>{' '}
+              <span className="word"><em>quiet</em></span>
               <br />
-              language of luxury.
+              <span className="word">language</span>{' '}
+              <span className="word">of</span>{' '}
+              <span className="word">luxury.</span>
             </h1>
             <div className="hero-cta-row">
               <Link className="btn btn--on-dark-fill" href="/shop">
@@ -148,6 +149,30 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className="marquee" aria-hidden="true">
+        <div className="marquee-track">
+          <span>BIS Hallmarked</span>
+          <span>IGI &amp; GIA Certified</span>
+          <span>Hand-made in Chennai</span>
+          <span>Lifetime Buyback</span>
+          <span>Same-day Chennai Delivery</span>
+          <span>Since 1986</span>
+          <span>BIS Hallmarked</span>
+          <span>IGI &amp; GIA Certified</span>
+          <span>Hand-made in Chennai</span>
+          <span>Lifetime Buyback</span>
+          <span>Same-day Chennai Delivery</span>
+          <span>Since 1986</span>
+        </div>
+      </div>
+
+      <div className="chapter" aria-hidden="true">
+        <span className="chapter-num">
+          I.
+          <span className="chapter-label">The Workshop</span>
+        </span>
+      </div>
+
       <section className="story" id="story">
         <div className="container">
           <div className="story-grid">
@@ -156,9 +181,9 @@ export default async function HomePage() {
               <h2 className="h-display">
                 Crafting since <em>1986</em>.
               </h2>
-              <p>
+              <p className="dropcap">
                 For four decades, the artisans of Lalitha Thanga Maaligai have shaped jewellery the
-                slow way — by hand, in our Chennai workshop, for families who pass each piece down.
+                slow way, by hand, in our Chennai workshop, for families who pass each piece down.
                 Aneira is the same atelier, with a quieter, more modern voice.
               </p>
               <Link className="btn btn--secondary" href="/#atelier-section">
@@ -181,6 +206,13 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <div className="chapter" aria-hidden="true">
+        <span className="chapter-num">
+          II.
+          <span className="chapter-label">The Pieces</span>
+        </span>
+      </div>
 
       <section className="signature">
         <div className="container">
@@ -209,6 +241,21 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <section className="pullquote" aria-label="An Aneira pledge">
+        <span className="pullquote-mark" aria-hidden="true">&ldquo;</span>
+        <blockquote>
+          We make for the way <em>you actually live</em>: lightweight, lasting, and yours.
+        </blockquote>
+        <span className="pullquote-attr">From the workshop, Aneira</span>
+      </section>
+
+      <div className="chapter chapter--dark" aria-hidden="true">
+        <span className="chapter-num">
+          III.
+          <span className="chapter-label">The Diamonds</span>
+        </span>
+      </div>
 
       <section className="labgrown" id="labgrown-section">
         <div className="labgrown-bg" aria-hidden="true" />
@@ -314,6 +361,13 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className="chapter" aria-hidden="true">
+        <span className="chapter-num">
+          IV.
+          <span className="chapter-label">The Journal</span>
+        </span>
+      </div>
+
       <section className="journal">
         <div className="container">
           <div className="section-head reveal">
@@ -370,6 +424,13 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className="chapter chapter--dark" aria-hidden="true">
+        <span className="chapter-num">
+          V.
+          <span className="chapter-label">The Atelier</span>
+        </span>
+      </div>
+
       <section className="atelier" id="atelier-section">
         <div className="atelier-bg" aria-hidden="true" />
         <div className="atelier-overlay" aria-hidden="true" />
@@ -396,6 +457,13 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <div className="chapter" aria-hidden="true">
+        <span className="chapter-num">
+          VI.
+          <span className="chapter-label">Promises</span>
+        </span>
+      </div>
 
       <section className="trust" id="trust-section">
         <div className="container">
@@ -484,7 +552,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="testimonials">
+      <div className="chapter" aria-hidden="true">
+        <span className="chapter-num">
+          VII.
+          <span className="chapter-label">In Her Words</span>
+        </span>
+      </div>
+
+      <section className="testimonials testimonials--solo">
         <div className="container">
           <div className="testimonials-head reveal">
             <div className="google-rating">

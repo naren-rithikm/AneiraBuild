@@ -5,3 +5,15 @@ dist
 *.log
 .env*
 .DS_Store
+
+# Generated artifacts
+graphify-out/
+tsconfig.tsbuildinfo
+
+# Shopify codegen output
+lib/shopify/generated/
+
+# Playwright
+test-results/
+playwright-report/
+playwright/.cache/
