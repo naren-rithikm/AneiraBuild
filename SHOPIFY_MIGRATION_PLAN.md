@@ -197,7 +197,7 @@ Pure plumbing, no UI change.
    - `generated/` — codegen output (`graphql.ts`, types). Add to `.gitignore` or commit, your call.
    - `errors.ts` — Shopify `userErrors` + `customerUserErrors` → AppError mapping using existing `lib/errors.ts` pattern.
 2.3. **GraphQL Codegen config** `codegen.ts` at repo root:
-   - schemas: Storefront (`https://{shop}.myshopify.com/api/2025-01/graphql.json`) + Customer Account API.
+   - schemas: Storefront (`https://{shop}.myshopify.com/api/2026-04/graphql.json`) + Customer Account API.
    - presets: `@shopify/hydrogen-codegen` (handles fragment masking, Money/Image types).
    - script: `"codegen": "graphql-codegen"`, `"codegen:watch": "graphql-codegen --watch"`.
    - Run on `predev` and `prebuild` hooks.
@@ -210,8 +210,8 @@ Pure plumbing, no UI change.
    SHOPIFY_STORE_DOMAIN=aneira.myshopify.com
    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN=aneira.myshopify.com
    SHOPIFY_STOREFRONT_API_TOKEN=xxx
-   SHOPIFY_STOREFRONT_API_VERSION=2025-01
-   SHOPIFY_CUSTOMER_ACCOUNT_API_URL=https://shopify.com/<shop-id>/account/customer/api/2025-01/graphql
+   SHOPIFY_STOREFRONT_API_VERSION=2026-04
+   SHOPIFY_CUSTOMER_ACCOUNT_API_URL=https://shopify.com/<shop-id>/account/customer/api/2026-04/graphql
    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID=shp_xxx
    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI=https://aneira.com/api/auth/callback
    SHOPIFY_WEBHOOK_SECRET=xxx

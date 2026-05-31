@@ -1,0 +1,74 @@
+import { createEnv } from '@t3-oss/env-nextjs';
+import { z } from 'zod';
+
+export const env = createEnv({
+  server: {
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+    // Shopify Storefront API (public access token, server-only for IP forwarding)
+    SHOPIFY_STORE_DOMAIN: z.string().min(1, 'e.g. aneira.myshopify.com'),
+    SHOPIFY_STOREFRONT_API_TOKEN: z.string().min(1),
+    SHOPIFY_STOREFRONT_API_VERSION: z.string().default('2026-04'),
+
+    // Shopify Customer Account API (OAuth2 + PKCE)
+    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: z.string().min(1),
+    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: z.string().url(),
+    SHOPIFY_CUSTOMER_ACCOUNT_API_URL: z
+      .string()
+      .url()
+      .regex(
+        /\/account\/customer\/api\/\d{4}-\d{2}\/graphql$/,
+        'must end in /account/customer/api/<YYYY-MM>/graphql'
+      ),
+
+    // Shopify webhooks
+    SHOPIFY_WEBHOOK_SECRET: z.string().min(1),
+
+    // Iron-session cookie sealing
+    IRON_SESSION_PASSWORD: z
+      .string()
+      .min(32, 'IRON_SESSION_PASSWORD must be at least 32 characters'),
+
+    // Supabase (wishlist + enquiries store)
+    SUPABASE_URL: z.string().url().optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+
+    // Upstash Redis (rate limit + webhook idempotency). Optional in dev — falls back to in-memory.
+    UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+
+    // Resend (enquiry form emails only; order emails handled by Shopify)
+    RESEND_API_KEY: z.string().min(1).optional(),
+    EMAIL_FROM: z.string().email().optional(),
+    EMAIL_NOTIFY_TO: z.string().email().optional(),
+  },
+  client: {
+    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: z.string().min(1),
+    NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
+    NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
+  },
+  runtimeEnv: {
+    NODE_ENV: process.env.NODE_ENV,
+    SHOPIFY_STORE_DOMAIN: process.env.SHOPIFY_STORE_DOMAIN,
+    SHOPIFY_STOREFRONT_API_TOKEN: process.env.SHOPIFY_STOREFRONT_API_TOKEN,
+    SHOPIFY_STOREFRONT_API_VERSION: process.env.SHOPIFY_STOREFRONT_API_VERSION,
+    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID,
+    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: process.env.SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI,
+    SHOPIFY_CUSTOMER_ACCOUNT_API_URL: process.env.SHOPIFY_CUSTOMER_ACCOUNT_API_URL,
+    SHOPIFY_WEBHOOK_SECRET: process.env.SHOPIFY_WEBHOOK_SECRET,
+    IRON_SESSION_PASSWORD: process.env.IRON_SESSION_PASSWORD,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_NOTIFY_TO: process.env.EMAIL_NOTIFY_TO,
+    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN,
+    NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
+    NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+  },
+  skipValidation:
+    !!process.env.SKIP_ENV_VALIDATION || process.env.NODE_ENV === 'test',
+  emptyStringAsUndefined: true,
+});
