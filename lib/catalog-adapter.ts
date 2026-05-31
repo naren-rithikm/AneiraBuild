@@ -2,12 +2,14 @@
  * Catalog adapter — Shopify Storefront API, static fallback in dev only.
  *
  * Public API (preserved from the pre-Shopify version so call sites do not
- * change):
- *   loadAllProducts()                       → FEProduct[]
- *   loadProductsByCollection(collectionKey) → FEProduct[]
- *   loadProductByHandle(handle)             → FEProduct | undefined
- *   loadSignatureProducts()                 → FEProduct[]
- *   loadRelatedFor(handle)                  → FEProduct[]
+ * change). Each function accepts an optional `ctx` for request-bound
+ * metadata that should NOT participate in cache keys (currently buyerIp).
+ *
+ *   loadAllProducts(ctx?)                       → FEProduct[]
+ *   loadProductsByCollection(collectionKey, ctx?) → FEProduct[]
+ *   loadProductByHandle(handle, ctx?)           → FEProduct | undefined
+ *   loadSignatureProducts(ctx?)                 → FEProduct[]
+ *   loadRelatedFor(handle, ctx?)                → FEProduct[]
  *
  * Behaviour:
  *   - Hits Shopify Storefront API first via `lib/shopify/catalog`.
@@ -32,10 +34,12 @@ import {
   fetchCollectionByHandle,
   fetchProductByHandle,
   fetchProducts,
+  type CatalogRequestContext,
 } from '@/lib/shopify/catalog';
 import type { FEProduct } from '@/lib/catalog-types';
 
 export type { FEProduct } from '@/lib/catalog-types';
+export type { CatalogRequestContext } from '@/lib/shopify/catalog';
 export { COLLECTION_LABELS, FILTERS, HOME_SIGNATURE_IDS };
 
 const STATIC_BY_ID = new Map(STATIC_PRODUCTS.map((p) => [p.id, p]));
@@ -58,9 +62,15 @@ function fallbackOrThrow<T>(err: unknown, fallback: () => T, ctx: string): T {
   throw err instanceof Error ? err : new Error(`${ctx}: unknown error`);
 }
 
-export async function loadAllProducts(): Promise<FEProduct[]> {
+export async function loadAllProducts(
+  ctx: CatalogRequestContext = {}
+): Promise<FEProduct[]> {
   try {
-    const products = await fetchProducts({ first: 100, sortKey: 'BEST_SELLING' });
+    const products = await fetchProducts({
+      first: 100,
+      sortKey: 'BEST_SELLING',
+      buyerIp: ctx.buyerIp,
+    });
     if (products.length > 0) return products.map(toFEProduct);
     return fallbackOrThrow(
       new Error('Shopify returned zero products'),
@@ -73,17 +83,21 @@ export async function loadAllProducts(): Promise<FEProduct[]> {
 }
 
 export async function loadProductsByCollection(
-  collectionKey: string
+  collectionKey: string,
+  ctx: CatalogRequestContext = {}
 ): Promise<FEProduct[]> {
   // Special case: 'all' is not a Shopify collection handle. Delegate to the
   // flat product list so we don't blindly issue `collection(handle: "all")`
   // and silently return empty. NOTE: the only thing preventing recursion is
   // that `loadAllProducts` does NOT call back into this function — keep it
   // that way; if a future refactor breaks the invariant, add an explicit guard.
-  if (collectionKey === 'all') return loadAllProducts();
+  if (collectionKey === 'all') return loadAllProducts(ctx);
 
   try {
-    const collection = await fetchCollectionByHandle(collectionKey, { first: 100 });
+    const collection = await fetchCollectionByHandle(collectionKey, {
+      first: 100,
+      buyerIp: ctx.buyerIp,
+    });
     if (collection && collection.products.nodes.length > 0) {
       return collection.products.nodes.map(toFEProduct);
     }
@@ -102,12 +116,12 @@ export async function loadProductsByCollection(
 }
 
 export async function loadProductByHandle(
-  handle: string
+  handle: string,
+  ctx: CatalogRequestContext = {}
 ): Promise<FEProduct | undefined> {
   try {
-    const product = await fetchProductByHandle(handle);
+    const product = await fetchProductByHandle(handle, ctx);
     if (product) return toFEProduct(product);
-    // Shopify said no such product. Only fall back to static in dev/stub.
     if (shouldUseStaticFallback()) return STATIC_BY_ID.get(handle);
     return undefined;
   } catch (err) {
@@ -122,12 +136,15 @@ export async function loadProductByHandle(
   }
 }
 
-export async function loadSignatureProducts(): Promise<FEProduct[]> {
+export async function loadSignatureProducts(
+  ctx: CatalogRequestContext = {}
+): Promise<FEProduct[]> {
   try {
     const products = await fetchProducts({
       first: 6,
       query: 'tag:signature',
       sortKey: 'BEST_SELLING',
+      buyerIp: ctx.buyerIp,
     });
     if (products.length > 0) return products.map(toFEProduct);
     return fallbackOrThrow(
@@ -150,8 +167,11 @@ export async function loadSignatureProducts(): Promise<FEProduct[]> {
   }
 }
 
-export async function loadRelatedFor(handle: string): Promise<FEProduct[]> {
-  const product = await loadProductByHandle(handle);
+export async function loadRelatedFor(
+  handle: string,
+  ctx: CatalogRequestContext = {}
+): Promise<FEProduct[]> {
+  const product = await loadProductByHandle(handle, ctx);
   if (!product) return [];
   if (product.related && product.related.length > 0) {
     return product.related
@@ -162,6 +182,7 @@ export async function loadRelatedFor(handle: string): Promise<FEProduct[]> {
   try {
     const collection = await fetchCollectionByHandle(product.collectionKey, {
       first: 5,
+      buyerIp: ctx.buyerIp,
     });
     if (collection) {
       return collection.products.nodes

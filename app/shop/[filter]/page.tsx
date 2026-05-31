@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
 import { COLLECTION_LABELS, loadProductsByCollection } from '@/lib/catalog-adapter';
+import { getCatalogCtx } from '@/lib/request-context';
 
 const VALID = new Set(['everyday-gold', 'bridal-gold', 'lab-diamond', 'silver']);
 
@@ -12,13 +13,11 @@ type Params = { filter: string };
 
 export function generateMetadata({ params }: { params: Params }) {
   const label = COLLECTION_LABELS[params.filter];
-  return label
-    ? { title: `${label} — Aneira` }
-    : { title: 'Collection — Aneira' };
+  return label ? { title: `${label} — Aneira` } : { title: 'Collection — Aneira' };
 }
 
 export default async function ShopFilterPage({ params }: { params: Params }) {
   if (!VALID.has(params.filter)) notFound();
-  const products = await loadProductsByCollection(params.filter);
+  const products = await loadProductsByCollection(params.filter, await getCatalogCtx());
   return <ShopView filter={params.filter} products={products} />;
 }

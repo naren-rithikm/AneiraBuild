@@ -2,6 +2,7 @@ import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import HeroParallax from '@/components/HeroParallax';
 import { loadSignatureProducts } from '@/lib/catalog-adapter';
+import { getCatalogCtx } from '@/lib/request-context';
 
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>
@@ -14,7 +15,7 @@ const StarRow = ({ size = 14 }: { size?: number }) => (
 );
 
 export default async function HomePage() {
-  const signature = await loadSignatureProducts();
+  const signature = await loadSignatureProducts(await getCatalogCtx());
 
   return (
     <div id="view-home" className="view">
@@ -231,7 +232,7 @@ export default async function HomePage() {
           </div>
           <div className="products-grid" id="home-signature-grid">
             {signature.map((p, i) => (
-              <ProductCard key={p.id} product={p} delay={(i % 3) + 1} />
+              <ProductCard key={p.id} product={p} delay={(i % 3) + 1} priority={i < 3} />
             ))}
           </div>
           <div className="signature-cta reveal">

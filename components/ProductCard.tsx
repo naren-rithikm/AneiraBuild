@@ -5,9 +5,20 @@ import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
 
-export default function ProductCard({ product, delay }: { product: FEProduct; delay?: number }) {
+export default function ProductCard({
+  product,
+  delay,
+  priority,
+}: {
+  product: FEProduct;
+  delay?: number;
+  /** Set on above-the-fold cards so the first image is eagerly loaded. */
+  priority?: boolean;
+}) {
   const { isWished, toggleWishlist } = useStore();
   const fav = isWished(product.id);
+  const loading = priority ? 'eager' : 'lazy';
+  const fetchPriority = priority ? 'high' : undefined;
 
   return (
     <Link
@@ -18,7 +29,13 @@ export default function ProductCard({ product, delay }: { product: FEProduct; de
     >
       <div className="product-img">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="product-img-a" src={product.images[0]} alt={product.name} loading="lazy" />
+        <img
+          className="product-img-a"
+          src={product.images[0]}
+          alt={product.name}
+          loading={loading}
+          fetchPriority={fetchPriority}
+        />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="product-img-b" src={product.images[1]} alt="" loading="lazy" />
         <button
