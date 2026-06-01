@@ -32,12 +32,13 @@ declare module 'next-auth' {
   }
 }
 
-declare module 'next-auth/jwt' {
-  interface JWT {
-    role?: 'CUSTOMER' | 'ADMIN';
-    userId?: string;
-  }
-}
+// Note: `declare module 'next-auth/jwt'` augmentation removed during the
+// Shopify Customer Account API migration — no live consumer remained
+// after `middleware.ts` was rewritten to do a cookie-presence check
+// against `aneira_session` instead of decoding the NextAuth JWT.
+// Token fields (role / userId) are propagated through the Session
+// interface above for any legacy code path still on NextAuth until
+// Phase 9 removes the entire NextAuth stack.
 
 export const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(db),

@@ -1,57 +1,56 @@
 /**
  * Edge middleware.
  *
- * Responsibilities:
- *   1. Admin route protection — sessions checked, non-admin gets 404.
- *   2. Account route protection — redirects to login.
- *
- * Note: Auth.js v5 JWT strategy is used so the middleware can read the session
- * cookie without database access at the edge.
+ * Phase 6 (Shopify Customer Account API migration):
+ *   - /account/* requires a sealed iron-session cookie. We only check
+ *     presence at the edge; the actual access token (and its expiry) is
+ *     validated inside the page or route handler via
+ *     `getCustomerAccessTokenReadOnly` / `…InRouteHandler`. Decoding the
+ *     iron-session payload here would require importing `iron-session`
+ *     into the Edge runtime — fragile, and the presence check is enough
+ *     to bounce anonymous users to /api/auth/login.
+ *   - /admin/* is retained for now but will be replaced by a redirect to
+ *     the Shopify Admin dashboard in Phase 9. Until then we 404 anything
+ *     under /admin that isn't the legacy login screen — Shopify Admin is
+ *     the source of truth, so we don't expose a parallel surface.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
-import { getToken } from 'next-auth/jwt';
 
+const SESSION_COOKIE = 'aneira_session';
 const ADMIN_PREFIX = '/admin';
 const ADMIN_LOGIN = '/admin/auth/login';
 const ACCOUNT_PREFIX = '/account';
-const ACCOUNT_LOGIN = '/auth/login';
+const LOGIN_PATH = '/api/auth/login';
 
-export async function middleware(req: NextRequest) {
+export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // skip auth API and static assets
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/auth') ||
-    pathname.includes('.') // files
+    pathname.includes('.')
   ) {
     return NextResponse.next();
   }
 
-  const isAdminRoute = pathname.startsWith(ADMIN_PREFIX) && pathname !== ADMIN_LOGIN;
-  const isAccountRoute = pathname.startsWith(ACCOUNT_PREFIX);
+  const isAdmin = pathname.startsWith(ADMIN_PREFIX) && pathname !== ADMIN_LOGIN;
+  const isAccount = pathname.startsWith(ACCOUNT_PREFIX);
 
-  if (!isAdminRoute && !isAccountRoute) return NextResponse.next();
+  if (!isAdmin && !isAccount) return NextResponse.next();
 
-  const token = await getToken({
-    req,
-    secret: process.env.AUTH_SECRET,
-    secureCookie: process.env.NODE_ENV === 'production',
-  });
+  const sessionCookie = req.cookies.get(SESSION_COOKIE)?.value;
 
-  if (isAdminRoute) {
-    if (!token || token.role !== 'ADMIN') {
-      // 404 — never hint that admin exists
-      return NextResponse.rewrite(new URL('/404', req.url));
-    }
-    return NextResponse.next();
+  if (isAdmin) {
+    // Admin surface deprecated — Shopify Admin replaces it. Until Phase 9,
+    // refuse to disclose existence.
+    return NextResponse.rewrite(new URL('/404', req.url));
   }
 
-  if (isAccountRoute) {
-    if (!token) {
-      const url = new URL(ACCOUNT_LOGIN, req.url);
-      url.searchParams.set('callbackUrl', pathname);
+  if (isAccount) {
+    if (!sessionCookie) {
+      const url = new URL(LOGIN_PATH, req.url);
+      url.searchParams.set('returnTo', pathname);
       return NextResponse.redirect(url);
     }
     return NextResponse.next();
