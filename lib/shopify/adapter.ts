@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger';
-import type { FEProduct } from '@/lib/catalog-types';
+import type { FEProduct, FEVariant } from '@/lib/catalog-types';
 
 export type ShopifyMoney = {
   amount: string;
@@ -101,8 +101,19 @@ function parseSpecsMetafield(
   }
 }
 
+function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
+  return variants.map((v) => ({
+    id: v.id,
+    title: v.title,
+    available: v.availableForSale,
+    price: v.price ? Number(v.price.amount) : undefined,
+  }));
+}
+
 export function toFEProduct(p: StorefrontProduct): FEProduct {
   const { collection, collectionKey } = resolveCollection(p.collections.nodes);
+  const variants = mapVariants(p.variants.nodes);
+  const defaultVariantId = variants[0]?.id ?? `stub:${p.handle}`;
   return {
     id: p.handle,
     name: p.title,
@@ -113,5 +124,7 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     description: p.description,
     specs: parseSpecsMetafield(p.metafields, p.handle),
     sizes: resolveSizes(p.variants.nodes),
+    variants,
+    defaultVariantId,
   };
 }

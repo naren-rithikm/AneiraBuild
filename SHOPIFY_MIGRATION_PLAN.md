@@ -1,8 +1,28 @@
 # Aneira → Shopify Headless Migration Plan
 
 **Date:** 2026-05-31
+**Last updated:** 2026-06-01 (Phase 2/3/4-backend/6/7/8 + review fixes shipped)
 **Repo:** `d:/Projects/Aneira/aneira2`
+**Branch:** `feat/shopify-headless` (10 commits ahead of `main`)
 **Goal:** Convert the existing Next.js 14 Aneira storefront into a Shopify Headless commerce site. Keep the entire brand UI (palette, typography, components, copy, motion). Replace the data layer (catalog, cart, checkout, payments, customer accounts) with Shopify-managed equivalents via the Storefront API and Customer Account API.
+
+## Phase Progress
+
+| Phase | State | Tests |
+|---|---|---|
+| 2 — scaffolding + review hardening | ✓ shipped | 30 |
+| 3 — catalog wiring (buyerIp, JSON-LD, image priority) | ✓ shipped | — |
+| 4 — cart backend (Storefront Cart API helpers + server actions) | ✓ shipped | 4 |
+| 4 — cart client (StoreProvider + Drawers rewrite) | ⏸ blocked on real Shopify env |
+| 5 — checkout (cart.checkoutUrl redirect) | ⏸ depends on Phase 4 client |
+| 6 — Customer Account OAuth2+PKCE + middleware | ✓ shipped | 25 |
+| 7 — Supabase wishlist (SQL + lib + actions) | ✓ shipped | 11 |
+| 7 — wishlist hydration (`variantById`) | ⏸ blocked on real env |
+| 8 — webhooks (HMAC + Upstash idempotency + dispatch) | ✓ shipped | 12 |
+| 9 — tear-down (Prisma, NextAuth, Razorpay) | scheduled |
+| 10 — deploy | scheduled |
+
+**Build state:** `tsc --noEmit` clean · `next build` ✓ 24 static pages · 113 unit tests pass.
 
 ---
 

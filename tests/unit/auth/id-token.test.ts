@@ -7,28 +7,32 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+
+type SigningKey = CryptoKey | Uint8Array;
 
 const ISSUER = 'https://aneira.myshopify.com';
 const AUDIENCE = 'stub_client_id';
 const NONCE = 'fixed-nonce-for-test';
 
 type Keys = {
-  privateKey: KeyLike | Uint8Array;
+  privateKey: SigningKey;
   publicJwk: Record<string, unknown>;
 };
 
 async function mintKeys(kid = 'test-key-1'): Promise<Keys> {
-  const { privateKey, publicKey } = await generateKeyPair('RS256');
-  const publicJwk = await exportJWK(publicKey);
+  const { privateKey, publicKey } = await generateKeyPair('RS256', {
+    extractable: true,
+  });
+  const publicJwk = (await exportJWK(publicKey)) as Record<string, unknown>;
   publicJwk.kid = kid;
   publicJwk.alg = 'RS256';
   publicJwk.use = 'sig';
-  return { privateKey, publicJwk };
+  return { privateKey: privateKey as SigningKey, publicJwk };
 }
 
 async function signIdToken(
-  privateKey: KeyLike | Uint8Array,
+  privateKey: SigningKey,
   overrides: { iss?: string; aud?: string; sub?: string; nonce?: string; email?: string } = {},
   kid = 'test-key-1'
 ): Promise<string> {

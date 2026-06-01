@@ -36,13 +36,35 @@ import {
   fetchProducts,
   type CatalogRequestContext,
 } from '@/lib/shopify/catalog';
-import type { FEProduct } from '@/lib/catalog-types';
+import type { FEProduct, FEVariant } from '@/lib/catalog-types';
+import type { Product as StaticProduct } from './products';
 
 export type { FEProduct } from '@/lib/catalog-types';
 export type { CatalogRequestContext } from '@/lib/shopify/catalog';
 export { COLLECTION_LABELS, FILTERS, HOME_SIGNATURE_IDS };
 
-const STATIC_BY_ID = new Map(STATIC_PRODUCTS.map((p) => [p.id, p]));
+/**
+ * Synthesise variants for static-seed products. Cart actions reject `stub:`
+ * GIDs by construction (GID regex won't match), so dev-mode addToCart fails
+ * fast with a typed error instead of hitting Shopify.
+ */
+function staticVariants(p: StaticProduct): FEVariant[] {
+  const titles = p.sizes && p.sizes.length > 0 ? p.sizes : ['Default Title'];
+  return titles.map((title, i) => ({
+    id: `stub:${p.id}:${i}`,
+    title,
+    available: true,
+    price: p.price,
+  }));
+}
+
+function staticToFE(p: StaticProduct): FEProduct {
+  const variants = staticVariants(p);
+  return { ...p, variants, defaultVariantId: variants[0].id };
+}
+
+const STATIC_BY_ID = new Map(STATIC_PRODUCTS.map((p) => [p.id, staticToFE(p)]));
+const STATIC_FE: FEProduct[] = STATIC_PRODUCTS.map(staticToFE);
 
 /**
  * Returns true when the environment is dev OR the Shopify token is still a
@@ -74,11 +96,11 @@ export async function loadAllProducts(
     if (products.length > 0) return products.map(toFEProduct);
     return fallbackOrThrow(
       new Error('Shopify returned zero products'),
-      () => STATIC_PRODUCTS,
+      () => STATIC_FE,
       'loadAllProducts'
     );
   } catch (err) {
-    return fallbackOrThrow(err, () => STATIC_PRODUCTS, 'loadAllProducts');
+    return fallbackOrThrow(err, () => STATIC_FE, 'loadAllProducts');
   }
 }
 
@@ -103,13 +125,13 @@ export async function loadProductsByCollection(
     }
     return fallbackOrThrow(
       new Error(`Shopify collection "${collectionKey}" empty`),
-      () => STATIC_PRODUCTS.filter((p) => p.collectionKey === collectionKey),
+      () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
       'loadProductsByCollection'
     );
   } catch (err) {
     return fallbackOrThrow(
       err,
-      () => STATIC_PRODUCTS.filter((p) => p.collectionKey === collectionKey),
+      () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
       'loadProductsByCollection'
     );
   }
@@ -194,7 +216,7 @@ export async function loadRelatedFor(
     if (!shouldUseStaticFallback()) throw err;
     logger.warn({ err, handle }, 'catalog-adapter: loadRelatedFor Shopify failed');
   }
-  return STATIC_PRODUCTS.filter(
+  return STATIC_FE.filter(
     (p) => p.collectionKey === product.collectionKey && p.id !== handle
   ).slice(0, 4);
 }
