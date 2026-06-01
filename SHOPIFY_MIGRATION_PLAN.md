@@ -1,28 +1,27 @@
 # Aneira → Shopify Headless Migration Plan
 
 **Date:** 2026-05-31
-**Last updated:** 2026-06-01 (Phase 2/3/4-backend/6/7/8 + review fixes shipped)
+**Last updated:** 2026-06-01 (all migration phases shipped; Phase 10 deploy pending env)
 **Repo:** `d:/Projects/Aneira/aneira2`
-**Branch:** `feat/shopify-headless` (10 commits ahead of `main`)
+**Branch:** `feat/shopify-headless` (11 commits ahead of `main`, ready to merge)
 **Goal:** Convert the existing Next.js 14 Aneira storefront into a Shopify Headless commerce site. Keep the entire brand UI (palette, typography, components, copy, motion). Replace the data layer (catalog, cart, checkout, payments, customer accounts) with Shopify-managed equivalents via the Storefront API and Customer Account API.
 
 ## Phase Progress
 
-| Phase | State | Tests |
+| Phase | State | Notes |
 |---|---|---|
-| 2 — scaffolding + review hardening | ✓ shipped | 30 |
+| 2 — scaffolding + review hardening | ✓ shipped | 30 tests |
 | 3 — catalog wiring (buyerIp, JSON-LD, image priority) | ✓ shipped | — |
-| 4 — cart backend (Storefront Cart API helpers + server actions) | ✓ shipped | 4 |
-| 4 — cart client (StoreProvider + Drawers rewrite) | ⏸ blocked on real Shopify env |
-| 5 — checkout (cart.checkoutUrl redirect) | ⏸ depends on Phase 4 client |
-| 6 — Customer Account OAuth2+PKCE + middleware | ✓ shipped | 25 |
-| 7 — Supabase wishlist (SQL + lib + actions) | ✓ shipped | 11 |
-| 7 — wishlist hydration (`variantById`) | ⏸ blocked on real env |
-| 8 — webhooks (HMAC + Upstash idempotency + dispatch) | ✓ shipped | 12 |
-| 9 — tear-down (Prisma, NextAuth, Razorpay) | scheduled |
-| 10 — deploy | scheduled |
+| 4 — cart backend (Storefront Cart API helpers + server actions) | ✓ shipped | 4 tests |
+| 4 — cart client (StoreProvider + Drawers rewiring) | ✓ shipped | best-effort Shopify sync; localStorage fallback in stub env |
+| 5 — checkout (cart.checkoutUrl redirect) | ✓ shipped | button lights up once real cart exists |
+| 6 — Customer Account OAuth2+PKCE + middleware + /account guard | ✓ shipped | 25 tests |
+| 7 — Supabase wishlist (SQL + lib + actions + hydration) | ✓ shipped | 11 tests |
+| 8 — webhooks (HMAC + Upstash idempotency + dispatch) | ✓ shipped | 12 tests |
+| 9 — tear-down (Prisma, NextAuth, Razorpay, Cloudinary) | ✓ shipped | 33 files removed; 7 npm deps purged |
+| 10 — deploy | ⏸ awaiting env values |
 
-**Build state:** `tsc --noEmit` clean · `next build` ✓ 24 static pages · 113 unit tests pass.
+**Build state:** `tsc --noEmit` clean · `next build` ✓ 22 static pages · 113 unit tests pass · 0 legacy deps remaining.
 
 ---
 
