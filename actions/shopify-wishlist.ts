@@ -20,14 +20,15 @@ import {
   mergeWishlist,
   removeFromWishlist,
 } from '@/lib/wishlist';
-import {
-  fetchProductsByIds,
-  type CatalogRequestContext,
-} from '@/lib/shopify/catalog';
+import type { CatalogRequestContext } from '@/lib/shopify/catalog';
 import { getBuyerIp } from '@/lib/request-context';
+import { logger } from '@/lib/logger';
 
-const GID_RE = /^gid:\/\/shopify\/[A-Za-z]+\/[A-Za-z0-9_-]+$/;
-const variantIdSchema = z.string().regex(GID_RE, 'Invalid variant GID');
+import { PRODUCT_VARIANT_GID_RE } from '@/lib/shopify/gid';
+
+const variantIdSchema = z
+  .string()
+  .regex(PRODUCT_VARIANT_GID_RE, 'Invalid ProductVariant GID');
 
 async function requireCustomerId(): Promise<string> {
   const session = await getSession();
@@ -47,19 +48,15 @@ export type WishlistEntry = {
   availableForSale: boolean;
 };
 
-async function hydrate(variantIds: string[], ctx: CatalogRequestContext) {
+async function hydrate(variantIds: string[], _ctx: CatalogRequestContext) {
   if (variantIds.length === 0) return [];
-  // Hydrate via Storefront `nodes(ids:)`. Variant IDs aren't fetchable as
-  // Products directly; resolve via their parent products instead. The
-  // simpler path here: pass the variant GIDs and let Shopify return null
-  // for any that no longer exist (we filter those out).
-  const products = await fetchProductsByIds(variantIds, ctx);
-  // Note: fetchProductsByIds expects Product GIDs. For variant resolution
-  // a dedicated query is required in a follow-up. This stub returns an
-  // empty hydration; Phase 7 SQL + bookkeeping is what unblocks the
-  // backend — UI hydration lands when the dedicated variantById query is
-  // added alongside the StoreProvider rewrite (see Phase 4 client TODO).
-  void products;
+  // Hydration TODO: needs a Storefront `nodes(ids:)` query that handles
+  // ProductVariant GIDs (the existing `fetchProductsByIds` only handles
+  // Product GIDs). Lands alongside the Phase 4 client rewrite.
+  logger.warn(
+    { count: variantIds.length },
+    'wishlist: hydrate is stubbed — variantById query pending'
+  );
   return [] as WishlistEntry[];
 }
 

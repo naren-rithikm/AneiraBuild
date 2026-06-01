@@ -73,11 +73,18 @@ export async function clearWishlist(customerId: string): Promise<void> {
  * Idempotent: existing rows untouched, new rows inserted, returns count
  * of newly-added rows.
  */
+const MAX_MERGE_BATCH = 500;
+
 export async function mergeWishlist(
   customerId: string,
   variantIds: string[]
 ): Promise<number> {
   if (variantIds.length === 0) return 0;
+  if (variantIds.length > MAX_MERGE_BATCH) {
+    throw new Error(
+      `wishlist.merge: batch too large (${variantIds.length} > ${MAX_MERGE_BATCH})`
+    );
+  }
   const supabase = getSupabase();
   const rows = variantIds.map((variant_id) => ({ customer_id: customerId, variant_id }));
   const { error, count } = await supabase

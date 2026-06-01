@@ -9,45 +9,33 @@
  *     iron-session payload here would require importing `iron-session`
  *     into the Edge runtime — fragile, and the presence check is enough
  *     to bounce anonymous users to /api/auth/login.
- *   - /admin/* is retained for now but will be replaced by a redirect to
- *     the Shopify Admin dashboard in Phase 9. Until then we 404 anything
- *     under /admin that isn't the legacy login screen — Shopify Admin is
- *     the source of truth, so we don't expose a parallel surface.
+ *   - /admin/* — Shopify Admin is the source of truth, so we 404 anything
+ *     under /admin to avoid exposing a parallel surface. Phase 9 will
+ *     swap this for an outright redirect to admin.shopify.com.
+ *
+ * Matcher (see export below) is scoped to /admin/* and /account/* only —
+ * middleware is not invoked for any other path.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
 
 const SESSION_COOKIE = 'aneira_session';
 const ADMIN_PREFIX = '/admin';
-const ADMIN_LOGIN = '/admin/auth/login';
 const ACCOUNT_PREFIX = '/account';
 const LOGIN_PATH = '/api/auth/login';
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-
-  if (
-    pathname.startsWith('/_next') ||
-    pathname.startsWith('/api/auth') ||
-    pathname.includes('.')
-  ) {
-    return NextResponse.next();
-  }
-
-  const isAdmin = pathname.startsWith(ADMIN_PREFIX) && pathname !== ADMIN_LOGIN;
+  const isAdmin = pathname.startsWith(ADMIN_PREFIX);
   const isAccount = pathname.startsWith(ACCOUNT_PREFIX);
 
-  if (!isAdmin && !isAccount) return NextResponse.next();
-
-  const sessionCookie = req.cookies.get(SESSION_COOKIE)?.value;
-
   if (isAdmin) {
-    // Admin surface deprecated — Shopify Admin replaces it. Until Phase 9,
-    // refuse to disclose existence.
+    // No parallel admin surface — Shopify Admin replaces it.
     return NextResponse.rewrite(new URL('/404', req.url));
   }
 
   if (isAccount) {
+    const sessionCookie = req.cookies.get(SESSION_COOKIE)?.value;
     if (!sessionCookie) {
       const url = new URL(LOGIN_PATH, req.url);
       url.searchParams.set('returnTo', pathname);

@@ -6,7 +6,12 @@ export const env = createEnv({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 
     // Shopify Storefront API (public access token, server-only for IP forwarding)
-    SHOPIFY_STORE_DOMAIN: z.string().min(1, 'e.g. aneira.myshopify.com'),
+    SHOPIFY_STORE_DOMAIN: z
+      .string()
+      .regex(
+        /^[a-z0-9-]+\.myshopify\.com$/,
+        'must be the bare myshopify.com domain (no scheme or path), e.g. aneira.myshopify.com'
+      ),
     SHOPIFY_STOREFRONT_API_TOKEN: z.string().min(1),
     SHOPIFY_STOREFRONT_API_VERSION: z.string().default('2026-04'),
 

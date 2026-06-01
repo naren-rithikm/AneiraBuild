@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { env } from '@/lib/env';
 import { getSession } from '@/lib/auth/session';
 import { buildLogoutUrl } from '@/lib/auth/oauth';
 import { getOpenIdConfig } from '@/lib/shopify/customer-discovery';
@@ -21,6 +22,7 @@ async function handle(req: NextRequest) {
       const postLogoutRedirectUri = new URL('/', req.url).toString();
       const logoutUrl = buildLogoutUrl({
         endSessionEndpoint: openid.end_session_endpoint,
+        clientId: env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID,
         idTokenHint: idToken,
         postLogoutRedirectUri,
       });

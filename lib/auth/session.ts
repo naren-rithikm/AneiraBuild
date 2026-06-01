@@ -90,7 +90,11 @@ export async function destroySession(): Promise<void> {
 export async function getCustomerAccessTokenReadOnly(): Promise<string | null> {
   const session = await getSession();
   if (!session.accessToken || !session.expiresAt) return null;
-  if (session.expiresAt - Date.now() <= REFRESH_THRESHOLD_MS) return null;
+  // Return the token until it has ACTUALLY expired. The 5-min refresh
+  // window only matters to the route-handler/server-action path that can
+  // mutate the cookie; RSCs just want to know whether a request is
+  // worth dispatching.
+  if (session.expiresAt - Date.now() <= 0) return null;
   return session.accessToken;
 }
 

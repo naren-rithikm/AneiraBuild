@@ -7,13 +7,15 @@
 
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
+import { PRODUCT_VARIANT_GID_RE } from '@/lib/shopify/gid';
 
-const GID_RE = /^gid:\/\/shopify\/[A-Za-z]+\/[A-Za-z0-9_-]+$/;
-const variantId = z.string().regex(GID_RE, 'Invalid variant GID');
+const variantId = z
+  .string()
+  .regex(PRODUCT_VARIANT_GID_RE, 'Invalid ProductVariant GID');
 const mergeInput = z.object({ variantIds: z.array(variantId).max(200) });
 
 describe('wishlist variantId validation', () => {
-  test('accepts well-formed variant GID', () => {
+  test('accepts well-formed ProductVariant GID', () => {
     expect(() =>
       variantId.parse('gid://shopify/ProductVariant/41234567890')
     ).not.toThrow();
@@ -45,6 +47,12 @@ describe('wishlist variantId validation', () => {
     expect(() =>
       variantId.parse('gid://shopify/ProductVariant/abc 123')
     ).toThrow();
+  });
+
+  test('rejects non-ProductVariant resource type (semantic guard)', () => {
+    expect(() => variantId.parse('gid://shopify/Product/123')).toThrow();
+    expect(() => variantId.parse('gid://shopify/Collection/123')).toThrow();
+    expect(() => variantId.parse('gid://shopify/Customer/123')).toThrow();
   });
 });
 

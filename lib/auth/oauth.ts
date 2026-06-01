@@ -83,10 +83,14 @@ export interface LogoutUrlInput {
   endSessionEndpoint: string;
   postLogoutRedirectUri: string;
   idTokenHint?: string;
+  /** OIDC RP-Initiated Logout 1.0 — providers use this to scope
+   * `post_logout_redirect_uri` validation. */
+  clientId?: string;
 }
 
 export function buildLogoutUrl(input: LogoutUrlInput): string {
   const u = new URL(input.endSessionEndpoint);
+  if (input.clientId) u.searchParams.set('client_id', input.clientId);
   if (input.idTokenHint) u.searchParams.set('id_token_hint', input.idTokenHint);
   u.searchParams.set('post_logout_redirect_uri', input.postLogoutRedirectUri);
   return u.toString();

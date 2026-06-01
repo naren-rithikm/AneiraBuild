@@ -29,7 +29,10 @@ export interface VerifiedIdToken {
   payload: JWTPayload;
 }
 
-export async function verifyIdToken(idToken: string): Promise<VerifiedIdToken> {
+export async function verifyIdToken(
+  idToken: string,
+  expectedNonce?: string
+): Promise<VerifiedIdToken> {
   const { jwks, openid } = await getJwks();
   const { payload } = await jwtVerify(idToken, jwks, {
     issuer: openid.issuer,
@@ -37,6 +40,11 @@ export async function verifyIdToken(idToken: string): Promise<VerifiedIdToken> {
   });
   const sub = payload.sub;
   if (!sub) throw new Error('id_token missing sub claim');
+  if (expectedNonce !== undefined) {
+    if (typeof payload.nonce !== 'string' || payload.nonce !== expectedNonce) {
+      throw new Error('id_token nonce mismatch');
+    }
+  }
   const email = typeof payload.email === 'string' ? payload.email : undefined;
   return { customerId: sub, email, payload };
 }

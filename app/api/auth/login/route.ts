@@ -8,18 +8,11 @@ import {
 } from '@/lib/auth/pkce';
 import { buildAuthorizeUrl } from '@/lib/auth/oauth';
 import { getOpenIdConfig } from '@/lib/shopify/customer-discovery';
+import { safeReturnTo } from '@/lib/auth/return-to';
 import { logger } from '@/lib/logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function safeReturnTo(raw: string | null): string {
-  if (!raw) return '/account';
-  // Only allow relative paths so we cannot be tricked into open-redirecting
-  // a user to a third-party site.
-  if (!raw.startsWith('/') || raw.startsWith('//')) return '/account';
-  return raw;
-}
 
 export async function GET(req: NextRequest) {
   try {

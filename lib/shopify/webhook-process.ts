@@ -69,12 +69,20 @@ export async function processShopifyWebhook(
   return new Response('OK', { status: 200 });
 }
 
+const MAX_HANDLE_LENGTH = 256;
+
 function dispatch(
   topic: string,
   payload: Record<string, unknown>,
   deps: WebhookDeps
 ): void {
-  const handle = typeof payload.handle === 'string' ? payload.handle : undefined;
+  let handle: string | undefined;
+  if (typeof payload.handle === 'string') {
+    const trimmed = payload.handle.trim();
+    if (trimmed.length > 0 && trimmed.length <= MAX_HANDLE_LENGTH) {
+      handle = trimmed;
+    }
+  }
 
   switch (topic) {
     case 'products/update':
