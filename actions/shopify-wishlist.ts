@@ -20,7 +20,10 @@ import {
   mergeWishlist,
   removeFromWishlist,
 } from '@/lib/wishlist';
-import type { CatalogRequestContext } from '@/lib/shopify/catalog';
+import {
+  fetchVariantsByIds,
+  type CatalogRequestContext,
+} from '@/lib/shopify/catalog';
 import { getBuyerIp } from '@/lib/request-context';
 import { logger } from '@/lib/logger';
 
@@ -48,16 +51,29 @@ export type WishlistEntry = {
   availableForSale: boolean;
 };
 
-async function hydrate(variantIds: string[], _ctx: CatalogRequestContext) {
+async function hydrate(
+  variantIds: string[],
+  ctx: CatalogRequestContext
+): Promise<WishlistEntry[]> {
   if (variantIds.length === 0) return [];
-  // Hydration TODO: needs a Storefront `nodes(ids:)` query that handles
-  // ProductVariant GIDs (the existing `fetchProductsByIds` only handles
-  // Product GIDs). Lands alongside the Phase 4 client rewrite.
-  logger.warn(
-    { count: variantIds.length },
-    'wishlist: hydrate is stubbed — variantById query pending'
-  );
-  return [] as WishlistEntry[];
+  try {
+    const nodes = await fetchVariantsByIds(variantIds, ctx);
+    return nodes.map((v) => ({
+      variantId: v.id,
+      productHandle: v.product.handle,
+      productTitle: v.product.title,
+      variantTitle: v.title,
+      price: v.price,
+      image: v.image,
+      availableForSale: v.availableForSale,
+    }));
+  } catch (err) {
+    logger.warn(
+      { err, count: variantIds.length },
+      'wishlist: hydration failed — returning bare ids'
+    );
+    return [];
+  }
 }
 
 export const getWishlistAction = actionClient

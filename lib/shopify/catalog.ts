@@ -10,10 +10,22 @@ import {
   GetCollectionByHandleQuery,
   GetNodesByIdsQuery,
   GetProductByHandleQuery,
+  GetVariantsByIdsQuery,
   ListProductsQuery,
   PredictiveSearchQuery,
   ShopQuery,
 } from '@/lib/shopify/queries';
+
+export type WishlistVariantNode = {
+  id: string;
+  title: string;
+  availableForSale: boolean;
+  quantityAvailable: number | null;
+  price: { amount: string; currencyCode: string };
+  image: { url: string; altText: string | null } | null;
+  product: { id: string; handle: string; title: string };
+  selectedOptions: Array<{ name: string; value: string }>;
+};
 
 type ProductsResponse = {
   products: {
@@ -156,6 +168,18 @@ export async function fetchProductsByIds(
   );
   if (errors) throw new Error(shopifyErrorMessage(errors, 'fetchProductsByIds'));
   return (data?.nodes ?? []).filter((n): n is StorefrontProduct => n !== null);
+}
+
+export async function fetchVariantsByIds(
+  ids: string[],
+  ctx: CatalogRequestContext = {}
+): Promise<WishlistVariantNode[]> {
+  if (ids.length === 0) return [];
+  const { data, errors } = await storefrontRequest<{
+    nodes: Array<WishlistVariantNode | null>;
+  }>(GetVariantsByIdsQuery, { variables: { ids }, buyerIp: ctx.buyerIp });
+  if (errors) throw new Error(shopifyErrorMessage(errors, 'fetchVariantsByIds'));
+  return (data?.nodes ?? []).filter((n): n is WishlistVariantNode => n !== null);
 }
 
 export async function predictiveSearch(

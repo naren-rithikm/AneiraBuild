@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { shapeCart } from '@/actions/shopify-cart';
+import { shapeCart } from '@/lib/shopify/cart-shape';
 import type { ShopifyCart } from '@/lib/shopify/cart';
 
 function makeCart(overrides: Partial<ShopifyCart> = {}): ShopifyCart {

@@ -21,10 +21,10 @@ import {
   removeLines,
   updateBuyerIdentity,
   updateLines,
-  type ShopifyCart,
 } from '@/lib/shopify/cart';
 import { cookies } from 'next/headers';
 import { CART_COOKIE } from '@/lib/shopify/cart';
+import { shapeCart, type CartSnapshot } from '@/lib/shopify/cart-shape';
 import { cartLimiter } from '@/lib/rate-limit';
 import { getBuyerIp } from '@/lib/request-context';
 import {
@@ -72,37 +72,7 @@ async function enforceCartRateLimit(): Promise<void> {
   }
 }
 
-export function shapeCart(cart: ShopifyCart) {
-  // Trim noisy fields before the wire — client never needs Shopify GIDs
-  // beyond what it explicitly uses for further mutations.
-  return {
-    id: cart.id,
-    checkoutUrl: cart.checkoutUrl,
-    totalQuantity: cart.totalQuantity,
-    cost: cart.cost,
-    lines: cart.lines.nodes.map((l) => ({
-      id: l.id,
-      quantity: l.quantity,
-      totalAmount: l.cost.totalAmount,
-      subtotalAmount: l.cost.subtotalAmount,
-      merchandiseId: l.merchandise.id,
-      productHandle: l.merchandise.product.handle,
-      productTitle: l.merchandise.product.title,
-      variantTitle: l.merchandise.title,
-      availableForSale: l.merchandise.availableForSale,
-      quantityAvailable: l.merchandise.quantityAvailable,
-      image: l.merchandise.image,
-      price: l.merchandise.price,
-      selectedOptions: l.merchandise.selectedOptions,
-    })),
-    buyerEmail: cart.buyerIdentity.email,
-    customerId: cart.buyerIdentity.customer?.id ?? null,
-  };
-}
-
-export type CartSnapshot = ReturnType<typeof shapeCart>;
-
-const ctx = () => ({ buyerIp: undefined as string | undefined });
+export type { CartSnapshot } from '@/lib/shopify/cart-shape';
 
 export const getCartAction = actionClient
   .metadata({ actionName: 'cart.get' })
@@ -219,6 +189,3 @@ export async function ensureCartForRouteHandler(): Promise<CartSnapshot> {
   return shapeCart(cart);
 }
 
-// Suppress unused-variable warning for placeholder `ctx` in case future
-// refactors need it; intentionally left for symmetry with other modules.
-void ctx;

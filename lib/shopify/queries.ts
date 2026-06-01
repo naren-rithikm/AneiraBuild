@@ -79,6 +79,36 @@ export const GetNodesByIdsQuery = /* GraphQL */ `
   ${ProductCardFragment}
 `;
 
+export const GetVariantsByIdsQuery = /* GraphQL */ `
+  query GetVariantsByIds($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on ProductVariant {
+        id
+        title
+        availableForSale
+        quantityAvailable
+        price {
+          amount
+          currencyCode
+        }
+        image {
+          url
+          altText
+        }
+        product {
+          id
+          handle
+          title
+        }
+        selectedOptions {
+          name
+          value
+        }
+      }
+    }
+  }
+`;
+
 export const PredictiveSearchQuery = /* GraphQL */ `
   query PredictiveSearch($query: String!, $limit: Int = 6) {
     predictiveSearch(query: $query, limit: $limit, types: [PRODUCT, COLLECTION]) {

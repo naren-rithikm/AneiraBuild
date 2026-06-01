@@ -5,11 +5,20 @@ import { useRouter } from 'next/navigation';
 import { cartSubtotal, inr, lineKey, useStore } from './StoreProvider';
 import { getProduct } from '@/lib/products';
 
+const goToCheckout = (checkoutUrl: string | null, fallbackToast: (m: string) => void) => {
+  if (checkoutUrl) {
+    window.location.href = checkoutUrl;
+    return;
+  }
+  fallbackToast('Checkout opens once a real Shopify cart is wired');
+};
+
 export default function Drawers() {
   const {
     drawer,
     cart,
     wishlist,
+    checkoutUrl,
     closeDrawers,
     changeCartQty,
     removeFromCart,
@@ -155,7 +164,9 @@ export default function Drawers() {
             </div>
             <button
               className="btn btn--primary btn--block cart-checkout"
-              onClick={() => showToast('Checkout will open with Razorpay')}
+              onClick={() => goToCheckout(checkoutUrl, showToast)}
+              disabled={!checkoutUrl}
+              title={checkoutUrl ? 'Continue to Shopify-hosted checkout' : 'Checkout will be available once Shopify cart is live'}
             >
               Proceed to Checkout <span className="arrow">→</span>
             </button>
