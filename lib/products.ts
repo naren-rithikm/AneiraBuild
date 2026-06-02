@@ -336,3 +336,29 @@ export const getProduct = (id: string): Product | undefined =>
   PRODUCTS.find((p) => p.id === id);
 
 export const inr = (n: number): string => '₹' + n.toLocaleString('en-IN');
+
+// ---------------------------------------------------------------------------
+// Variant helpers (Phase 4 client wiring)
+//
+// Variants on static-seed products are synthesised at runtime so the client
+// can call Shopify cart actions with a stable shape even before real Shopify
+// env is wired. Format: `stub:<handle>:<index>`. Real Shopify products
+// always carry actual ProductVariant GIDs through the catalog adapter.
+// ---------------------------------------------------------------------------
+
+export const stubVariantId = (productId: string, sizeIndex = 0): string =>
+  `stub:${productId}:${sizeIndex}`;
+
+/**
+ * Resolves a variant ID for a known product + optional size selection.
+ * Falls back to the default variant when size is omitted or unknown.
+ */
+export function resolveVariantId(productId: string, size?: string): string {
+  const p = getProduct(productId);
+  if (!p) return stubVariantId(productId);
+  if (!size || !p.sizes) return stubVariantId(productId);
+  const idx = p.sizes.indexOf(size);
+  return stubVariantId(productId, idx >= 0 ? idx : 0);
+}
+
+export const isStubVariantId = (id: string): boolean => id.startsWith('stub:');

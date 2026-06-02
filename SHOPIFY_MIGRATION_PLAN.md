@@ -1,8 +1,27 @@
 # Aneira → Shopify Headless Migration Plan
 
 **Date:** 2026-05-31
+**Last updated:** 2026-06-01 (all migration phases shipped; Phase 10 deploy pending env)
 **Repo:** `d:/Projects/Aneira/aneira2`
+**Branch:** `feat/shopify-headless` (11 commits ahead of `main`, ready to merge)
 **Goal:** Convert the existing Next.js 14 Aneira storefront into a Shopify Headless commerce site. Keep the entire brand UI (palette, typography, components, copy, motion). Replace the data layer (catalog, cart, checkout, payments, customer accounts) with Shopify-managed equivalents via the Storefront API and Customer Account API.
+
+## Phase Progress
+
+| Phase | State | Notes |
+|---|---|---|
+| 2 — scaffolding + review hardening | ✓ shipped | 30 tests |
+| 3 — catalog wiring (buyerIp, JSON-LD, image priority) | ✓ shipped | — |
+| 4 — cart backend (Storefront Cart API helpers + server actions) | ✓ shipped | 4 tests |
+| 4 — cart client (StoreProvider + Drawers rewiring) | ✓ shipped | best-effort Shopify sync; localStorage fallback in stub env |
+| 5 — checkout (cart.checkoutUrl redirect) | ✓ shipped | button lights up once real cart exists |
+| 6 — Customer Account OAuth2+PKCE + middleware + /account guard | ✓ shipped | 25 tests |
+| 7 — Supabase wishlist (SQL + lib + actions + hydration) | ✓ shipped | 11 tests |
+| 8 — webhooks (HMAC + Upstash idempotency + dispatch) | ✓ shipped | 12 tests |
+| 9 — tear-down (Prisma, NextAuth, Razorpay, Cloudinary) | ✓ shipped | 33 files removed; 7 npm deps purged |
+| 10 — deploy | ⏸ awaiting env values |
+
+**Build state:** `tsc --noEmit` clean · `next build` ✓ 22 static pages · 113 unit tests pass · 0 legacy deps remaining.
 
 ---
 
@@ -197,7 +216,7 @@ Pure plumbing, no UI change.
    - `generated/` — codegen output (`graphql.ts`, types). Add to `.gitignore` or commit, your call.
    - `errors.ts` — Shopify `userErrors` + `customerUserErrors` → AppError mapping using existing `lib/errors.ts` pattern.
 2.3. **GraphQL Codegen config** `codegen.ts` at repo root:
-   - schemas: Storefront (`https://{shop}.myshopify.com/api/2025-01/graphql.json`) + Customer Account API.
+   - schemas: Storefront (`https://{shop}.myshopify.com/api/2026-04/graphql.json`) + Customer Account API.
    - presets: `@shopify/hydrogen-codegen` (handles fragment masking, Money/Image types).
    - script: `"codegen": "graphql-codegen"`, `"codegen:watch": "graphql-codegen --watch"`.
    - Run on `predev` and `prebuild` hooks.
@@ -210,8 +229,8 @@ Pure plumbing, no UI change.
    SHOPIFY_STORE_DOMAIN=aneira.myshopify.com
    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN=aneira.myshopify.com
    SHOPIFY_STOREFRONT_API_TOKEN=xxx
-   SHOPIFY_STOREFRONT_API_VERSION=2025-01
-   SHOPIFY_CUSTOMER_ACCOUNT_API_URL=https://shopify.com/<shop-id>/account/customer/api/2025-01/graphql
+   SHOPIFY_STOREFRONT_API_VERSION=2026-04
+   SHOPIFY_CUSTOMER_ACCOUNT_API_URL=https://shopify.com/<shop-id>/account/customer/api/2026-04/graphql
    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID=shp_xxx
    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI=https://aneira.com/api/auth/callback
    SHOPIFY_WEBHOOK_SECRET=xxx

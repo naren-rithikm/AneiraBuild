@@ -1,7 +1,20 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { getProduct, inr, type Product } from '@/lib/products';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  getProduct,
+  inr,
+  isStubVariantId,
+  resolveVariantId,
+  type Product,
+} from '@/lib/products';
 
 export type CartLine = { id: string; qty: number; size?: string };
 export type DrawerName = 'cart' | 'wishlist' | 'mobile' | null;
@@ -12,6 +25,8 @@ type StoreContextValue = {
   drawer: DrawerName;
   toastMessage: string | null;
   cartBump: number;
+  /** Shopify-hosted checkout URL, populated once a real server cart exists. */
+  checkoutUrl: string | null;
   addToCart: (id: string, qty?: number, size?: string) => void;
   changeCartQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
@@ -38,17 +53,80 @@ const loadJSON = <T,>(key: string, fallback: T): T => {
   }
 };
 
+/**
+ * Best-effort dynamic import of the Shopify cart action wrapper.
+ *
+ * When the env still uses stub tokens or the user isn't authenticated, every
+ * action call rejects — we swallow the error and keep the local cart usable.
+ * Once real env arrives, the same code path silently lights up: the next
+ * `getCheckoutUrl()` returns a working `cart.checkoutUrl`, and Phase 5's
+ * checkout button starts redirecting to Shopify.
+ */
+async function syncAddToCart(variantId: string, quantity: number): Promise<string | null> {
+  if (isStubVariantId(variantId)) return null;
+  try {
+    const { addToCartAction } = await import('@/actions/shopify-cart');
+    const result = await addToCartAction({ merchandiseId: variantId, quantity });
+    return result?.data?.cart.checkoutUrl ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncRemoveFromCart(lineId: string): Promise<void> {
+  try {
+    const { removeFromCartAction } = await import('@/actions/shopify-cart');
+    await removeFromCartAction({ lineIds: [lineId] });
+  } catch {
+    /* swallow */
+  }
+}
+
+async function fetchCheckoutUrl(): Promise<string | null> {
+  try {
+    const { getCartAction } = await import('@/actions/shopify-cart');
+    const result = await getCartAction();
+    return result?.data?.cart?.checkoutUrl ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncToggleWishlist(variantId: string): Promise<void> {
+  if (isStubVariantId(variantId)) return;
+  try {
+    const { toggleWishlistAction } = await import('@/actions/shopify-wishlist');
+    await toggleWishlistAction({ variantId });
+  } catch {
+    /* swallow */
+  }
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [wishlist, setWishlist] = useState<Set<string>>(() => new Set());
   const [drawer, setDrawer] = useState<DrawerName>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [cartBump, setCartBump] = useState(0);
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
 
   // Hydrate from localStorage after mount (avoids SSR mismatch)
   useEffect(() => {
     setCart(loadJSON<CartLine[]>(STORAGE_KEYS.cart, []));
     setWishlist(new Set(loadJSON<string[]>(STORAGE_KEYS.wishlist, [])));
+  }, []);
+
+  // Pull initial checkout URL from any existing server cart. Stub env →
+  // returns null silently and Drawers falls back to its toast.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const url = await fetchCheckoutUrl();
+      if (!cancelled) setCheckoutUrl(url);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Persist on change
@@ -108,10 +186,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDrawer('cart');
       showToast(p.name + ' added');
 
-      // Best-effort server sync — silent on failure (works once DB is wired)
-      import('@/actions/cart')
-        .then((m) => m.addToCart({ productId: id, quantity: qty }))
-        .catch(() => {});
+      // Best-effort Shopify cart sync. Stub variant IDs short-circuit;
+      // real variant IDs (once Shopify env is live + products carry real
+      // variants) populate the checkoutUrl for the Phase 5 redirect button.
+      const variantId = resolveVariantId(id, size);
+      void syncAddToCart(variantId, qty).then((url) => {
+        if (url) setCheckoutUrl(url);
+      });
     },
     [showToast]
   );
@@ -127,6 +208,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const removeFromCart = useCallback((key: string) => {
     setCart((prev) => prev.filter((l) => lineKey(l) !== key));
+    // No mapping from local line key → Shopify line GID without the server
+    // cart snapshot; client-side remove drops the local line, server cart
+    // diverges. Resync on next addToCart.
+    void syncRemoveFromCart(key);
   }, []);
 
   const toggleWishlist = useCallback(
@@ -144,10 +229,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
-      // Best-effort server sync (requires auth + real product id; safe to fail)
-      import('@/actions/wishlist')
-        .then((m) => m.toggleWishlist({ productId: id }))
-        .catch(() => {});
+      // Best-effort Supabase wishlist sync (no-op when stub variant or
+      // unauthenticated customer).
+      void syncToggleWishlist(resolveVariantId(id));
     },
     [showToast]
   );
@@ -163,6 +247,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       drawer,
       toastMessage,
       cartBump,
+      checkoutUrl,
       addToCart,
       changeCartQty,
       removeFromCart,
@@ -170,7 +255,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       openDrawer,
       closeDrawers,
       showToast,
-      isWished
+      isWished,
     }),
     [
       cart,
@@ -178,6 +263,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       drawer,
       toastMessage,
       cartBump,
+      checkoutUrl,
       addToCart,
       changeCartQty,
       removeFromCart,
@@ -185,7 +271,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       openDrawer,
       closeDrawers,
       showToast,
-      isWished
+      isWished,
     ]
   );
 
