@@ -13,6 +13,8 @@ import HashScroll from '@/components/HashScroll';
 import ScrollProgress from '@/components/ScrollProgress';
 import BackToTop from '@/components/BackToTop';
 import PageFade from '@/components/PageFade';
+import MetalPriceBar from '@/components/MetalPriceBar';
+import { getMetalPrices } from '@/lib/cms/public';
 
 export const metadata: Metadata = {
   title: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
@@ -20,7 +22,12 @@ export const metadata: Metadata = {
     'A Chennai atelier of fine jewellery. Crafted by master artisans since 1986, designed for the way modern women live.'
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({
+  children
+}: {
+  children: React.ReactNode;
+}) {
+  const metalPrices = await getMetalPrices();
   return (
     <html lang="en">
       <head>
@@ -35,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <StoreProvider>
           <ScrollProgress />
+          <MetalPriceBar prices={metalPrices} />
           <Nav />
           <main>
             <PageFade>{children}</PageFade>

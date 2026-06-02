@@ -1,0 +1,199 @@
+/* =====================================================================
+   Admin panel styling. Functional dashboard look, reusing brand tokens
+   from globals.css (--navy, --gold, --cream, --ink…). Scoped under .adm.
+   ===================================================================== */
+
+.adm {
+  min-height: 100vh;
+  background: #f4f1ec;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+}
+
+/* ── Login ── */
+.adm-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--navy-darker);
+  padding: 24px;
+}
+.adm-login-card {
+  width: min(400px, 100%);
+  background: var(--cream);
+  padding: 40px 36px;
+  border-radius: 14px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+.adm-login-card h1 {
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: 30px;
+  margin-bottom: 6px;
+}
+.adm-login-card p { color: var(--muted); margin-bottom: 24px; font-size: 13px; }
+.adm-login-card .adm-hint {
+  margin-top: 18px; font-size: 12px; color: var(--muted); line-height: 1.5;
+}
+
+/* ── Shell layout ── */
+.adm-wrap { display: grid; grid-template-columns: 244px 1fr; min-height: 100vh; }
+.adm-side {
+  background: var(--navy-darker);
+  color: var(--cream);
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.adm-brand {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: .04em;
+  padding: 0 12px 22px;
+  color: var(--gold-soft);
+}
+.adm-nav-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: rgba(250, 247, 242, 0.78);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.adm-nav-link:hover { background: rgba(255, 255, 255, 0.07); color: var(--cream); }
+.adm-nav-link.active { background: var(--gold); color: var(--navy-darker); }
+.adm-side-spacer { flex: 1; }
+.adm-logout {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: none;
+  border: 1px solid rgba(250, 247, 242, 0.2);
+  color: rgba(250, 247, 242, 0.8);
+  cursor: pointer;
+  font-size: 13px;
+  text-align: left;
+}
+.adm-logout:hover { border-color: var(--gold-soft); color: var(--gold-soft); }
+.adm-view-site { font-size: 12px; color: rgba(250,247,242,0.55); padding: 6px 12px; }
+.adm-view-site:hover { color: var(--gold-soft); }
+
+.adm-main { padding: 36px clamp(20px, 4vw, 52px); }
+.adm-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; gap: 16px; flex-wrap: wrap; }
+.adm-head h1 { font-family: var(--display); font-weight: 300; font-size: 32px; }
+.adm-head p { color: var(--muted); margin-top: 4px; }
+
+/* ── Dashboard cards ── */
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.adm-card {
+  display: block;
+  background: #fff;
+  border: 1px solid #e6e0d6;
+  border-radius: 12px;
+  padding: 22px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.adm-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px -22px rgba(0,0,0,0.3); }
+.adm-card h3 { font-size: 16px; margin-bottom: 6px; font-weight: 600; }
+.adm-card p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.adm-card .adm-card-count { font-family: var(--display); font-size: 30px; color: var(--navy); margin-bottom: 2px; }
+
+/* ── Generic panel / forms ── */
+.adm-panel { background: #fff; border: 1px solid #e6e0d6; border-radius: 12px; padding: 26px; margin-bottom: 22px; }
+.adm-row { display: flex; gap: 16px; flex-wrap: wrap; }
+.adm-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; flex: 1; min-width: 200px; }
+.adm-field label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.adm-field input,
+.adm-field textarea,
+.adm-field select {
+  border: 1px solid #d9d2c6;
+  border-radius: 8px;
+  padding: 11px 13px;
+  font: inherit;
+  background: #fff;
+  color: var(--ink);
+  width: 100%;
+}
+.adm-field textarea { min-height: 92px; resize: vertical; }
+.adm-field input:focus,
+.adm-field textarea:focus,
+.adm-field select:focus { outline: none; border-color: var(--navy); }
+.adm-checkbox { flex-direction: row; align-items: center; gap: 10px; }
+.adm-checkbox input { width: auto; }
+.adm-checkbox label { text-transform: none; letter-spacing: 0; font-size: 14px; }
+
+/* ── Spec / repeatable rows ── */
+.adm-specrow { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; margin-bottom: 8px; align-items: center; }
+.adm-icon-btn {
+  width: 40px; height: 40px; border-radius: 8px;
+  border: 1px solid #d9d2c6; background: #fff; cursor: pointer;
+  color: var(--muted); font-size: 18px; line-height: 1; flex: none;
+}
+.adm-icon-btn:hover { border-color: #c0392b; color: #c0392b; }
+
+/* ── Buttons ── */
+.adm-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 22px;
+  border-radius: 999px;
+  background: var(--navy); color: var(--cream);
+  border: none; cursor: pointer;
+  font: inherit; font-weight: 600; letter-spacing: .02em;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+.adm-btn:hover { background: var(--navy-deep); }
+.adm-btn:disabled { opacity: 0.55; cursor: default; }
+.adm-btn--ghost { background: #fff; color: var(--navy); border: 1px solid #d9d2c6; }
+.adm-btn--ghost:hover { background: #f4f1ec; }
+.adm-btn--danger { background: #fff; color: #c0392b; border: 1px solid #e3b6b0; }
+.adm-btn--danger:hover { background: #fdecea; }
+.adm-btn--sm { height: 36px; padding: 0 14px; font-size: 13px; }
+.adm-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+.adm-bar { position: sticky; bottom: 0; background: rgba(244,241,236,0.94); backdrop-filter: blur(6px); padding: 16px 0; display: flex; gap: 12px; align-items: center; border-top: 1px solid #e6e0d6; margin-top: 8px; }
+.adm-msg { font-size: 13px; }
+.adm-msg.ok { color: #1d8a4e; }
+.adm-msg.err { color: #c0392b; }
+
+/* ── Product list table ── */
+.adm-list { background: #fff; border: 1px solid #e6e0d6; border-radius: 12px; overflow: hidden; }
+.adm-list-item { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-bottom: 1px solid #efeae1; }
+.adm-list-item:last-child { border-bottom: none; }
+.adm-thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--ivory); flex: none; }
+.adm-list-item .adm-li-name { font-weight: 600; }
+.adm-list-item .adm-li-meta { color: var(--muted); font-size: 12.5px; }
+.adm-li-grow { flex: 1; min-width: 0; }
+.adm-badge { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; background: var(--gold-soft); color: var(--navy-darker); padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+
+/* ── Image uploader ── */
+.adm-uploader { display: flex; flex-wrap: wrap; gap: 12px; }
+.adm-imgcell { position: relative; width: 96px; height: 96px; border-radius: 10px; overflow: hidden; border: 1px solid #d9d2c6; background: var(--ivory); }
+.adm-imgcell img { width: 100%; height: 100%; object-fit: cover; }
+.adm-imgcell .adm-imgcell-x {
+  position: absolute; top: 4px; right: 4px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(0,0,0,0.6); color: #fff; border: none; cursor: pointer;
+  font-size: 13px; line-height: 1; display: grid; place-items: center;
+}
+.adm-upload-tile {
+  width: 96px; height: 96px; border-radius: 10px;
+  border: 1.5px dashed #c8bfae; background: #fff; cursor: pointer;
+  display: grid; place-items: center; color: var(--muted);
+  font-size: 12px; text-align: center; padding: 6px;
+}
+.adm-upload-tile:hover { border-color: var(--navy); color: var(--navy); }
+.adm-upload-tile input { display: none; }
+.adm-cover-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+@media (max-width: 800px) {
+  .adm-wrap { grid-template-columns: 1fr; }
+  .adm-side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .adm-side-spacer { display: none; }
+  .adm-brand { width: 100%; padding-bottom: 10px; }
+}

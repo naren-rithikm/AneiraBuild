@@ -38,6 +38,8 @@ import {
 } from '@/lib/shopify/catalog';
 import type { FEProduct, FEVariant } from '@/lib/catalog-types';
 import type { Product as StaticProduct } from './products';
+import { readCms } from '@/lib/cms/store';
+import { cmsToFE } from '@/lib/cms/to-fe';
 
 export type { FEProduct } from '@/lib/catalog-types';
 export type { CatalogRequestContext } from '@/lib/shopify/catalog';
@@ -66,6 +68,27 @@ function staticToFE(p: StaticProduct): FEProduct {
 const STATIC_BY_ID = new Map(STATIC_PRODUCTS.map((p) => [p.id, staticToFE(p)]));
 const STATIC_FE: FEProduct[] = STATIC_PRODUCTS.map(staticToFE);
 
+// ---------------------------------------------------------------------------
+// Admin-created products (custom /admin panel). These are merged on top of the
+// catalog so they appear on the site immediately, taking precedence by handle.
+// ---------------------------------------------------------------------------
+
+async function cmsProducts(): Promise<FEProduct[]> {
+  try {
+    const data = await readCms();
+    return data.products.map(cmsToFE);
+  } catch {
+    return [];
+  }
+}
+
+/** Merge CMS products into a base list; CMS entries win on duplicate id. */
+function mergeCms(base: FEProduct[], cms: FEProduct[]): FEProduct[] {
+  if (cms.length === 0) return base;
+  const cmsIds = new Set(cms.map((p) => p.id));
+  return [...cms, ...base.filter((p) => !cmsIds.has(p.id))];
+}
+
 /**
  * Returns true when the environment is dev OR the Shopify token is still a
  * placeholder. In either case we render static seed on Shopify failures so
@@ -87,20 +110,24 @@ function fallbackOrThrow<T>(err: unknown, fallback: () => T, ctx: string): T {
 export async function loadAllProducts(
   ctx: CatalogRequestContext = {}
 ): Promise<FEProduct[]> {
+  const cms = await cmsProducts();
   try {
     const products = await fetchProducts({
       first: 100,
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    if (products.length > 0) return products.map(toFEProduct);
-    return fallbackOrThrow(
-      new Error('Shopify returned zero products'),
-      () => STATIC_FE,
-      'loadAllProducts'
+    if (products.length > 0) return mergeCms(products.map(toFEProduct), cms);
+    return mergeCms(
+      fallbackOrThrow(
+        new Error('Shopify returned zero products'),
+        () => STATIC_FE,
+        'loadAllProducts'
+      ),
+      cms
     );
   } catch (err) {
-    return fallbackOrThrow(err, () => STATIC_FE, 'loadAllProducts');
+    return mergeCms(fallbackOrThrow(err, () => STATIC_FE, 'loadAllProducts'), cms);
   }
 }
 
@@ -115,24 +142,31 @@ export async function loadProductsByCollection(
   // that way; if a future refactor breaks the invariant, add an explicit guard.
   if (collectionKey === 'all') return loadAllProducts(ctx);
 
+  const cms = (await cmsProducts()).filter((p) => p.collectionKey === collectionKey);
   try {
     const collection = await fetchCollectionByHandle(collectionKey, {
       first: 100,
       buyerIp: ctx.buyerIp,
     });
     if (collection && collection.products.nodes.length > 0) {
-      return collection.products.nodes.map(toFEProduct);
+      return mergeCms(collection.products.nodes.map(toFEProduct), cms);
     }
-    return fallbackOrThrow(
-      new Error(`Shopify collection "${collectionKey}" empty`),
-      () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
-      'loadProductsByCollection'
+    return mergeCms(
+      fallbackOrThrow(
+        new Error(`Shopify collection "${collectionKey}" empty`),
+        () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
+        'loadProductsByCollection'
+      ),
+      cms
     );
   } catch (err) {
-    return fallbackOrThrow(
-      err,
-      () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
-      'loadProductsByCollection'
+    return mergeCms(
+      fallbackOrThrow(
+        err,
+        () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
+        'loadProductsByCollection'
+      ),
+      cms
     );
   }
 }
@@ -141,6 +175,10 @@ export async function loadProductByHandle(
   handle: string,
   ctx: CatalogRequestContext = {}
 ): Promise<FEProduct | undefined> {
+  // Admin-created products take precedence and short-circuit Shopify.
+  const cms = await cmsProducts();
+  const cmsHit = cms.find((p) => p.id === handle);
+  if (cmsHit) return cmsHit;
   try {
     const product = await fetchProductByHandle(handle, ctx);
     if (product) return toFEProduct(product);
@@ -161,6 +199,12 @@ export async function loadProductByHandle(
 export async function loadSignatureProducts(
   ctx: CatalogRequestContext = {}
 ): Promise<FEProduct[]> {
+  // Admin products flagged "signature" lead the grid; pad up to 6 with catalog.
+  const cmsAll = await readCms().catch(() => null);
+  const cmsSig = (cmsAll?.products ?? [])
+    .filter((p) => p.signature)
+    .map(cmsToFE);
+  const pad = (base: FEProduct[]) => mergeCms(base, cmsSig).slice(0, 6);
   try {
     const products = await fetchProducts({
       first: 6,
@@ -168,23 +212,27 @@ export async function loadSignatureProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    if (products.length > 0) return products.map(toFEProduct);
-    return fallbackOrThrow(
-      new Error('Shopify returned no signature products'),
-      () =>
-        HOME_SIGNATURE_IDS.map((id) => STATIC_BY_ID.get(id)).filter(
-          (p): p is FEProduct => Boolean(p)
-        ),
-      'loadSignatureProducts'
+    if (products.length > 0) return pad(products.map(toFEProduct));
+    return pad(
+      fallbackOrThrow(
+        new Error('Shopify returned no signature products'),
+        () =>
+          HOME_SIGNATURE_IDS.map((id) => STATIC_BY_ID.get(id)).filter(
+            (p): p is FEProduct => Boolean(p)
+          ),
+        'loadSignatureProducts'
+      )
     );
   } catch (err) {
-    return fallbackOrThrow(
-      err,
-      () =>
-        HOME_SIGNATURE_IDS.map((id) => STATIC_BY_ID.get(id)).filter(
-          (p): p is FEProduct => Boolean(p)
-        ),
-      'loadSignatureProducts'
+    return pad(
+      fallbackOrThrow(
+        err,
+        () =>
+          HOME_SIGNATURE_IDS.map((id) => STATIC_BY_ID.get(id)).filter(
+            (p): p is FEProduct => Boolean(p)
+          ),
+        'loadSignatureProducts'
+      )
     );
   }
 }
@@ -196,8 +244,9 @@ export async function loadRelatedFor(
   const product = await loadProductByHandle(handle, ctx);
   if (!product) return [];
   if (product.related && product.related.length > 0) {
+    const cmsById = new Map((await cmsProducts()).map((p) => [p.id, p]));
     return product.related
-      .map((id) => STATIC_BY_ID.get(id))
+      .map((id) => cmsById.get(id) ?? STATIC_BY_ID.get(id))
       .filter((p): p is FEProduct => Boolean(p));
   }
   // Fall back to other products in the same collection (max 4).

@@ -3,6 +3,13 @@ import ProductCard from '@/components/ProductCard';
 import HeroParallax from '@/components/HeroParallax';
 import { loadSignatureProducts } from '@/lib/catalog-adapter';
 import { getCatalogCtx } from '@/lib/request-context';
+import {
+  getCollections,
+  getHero,
+  getJournals,
+  getTestimonials,
+  getTrust
+} from '@/lib/cms/public';
 
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>
@@ -14,14 +21,39 @@ const StarRow = ({ size = 14 }: { size?: number }) => (
   </>
 );
 
+// Trust items only store title + body; these icons are applied by position so
+// the strip keeps its crafted look even after edits.
+const TRUST_ICONS = [
+  <svg key="0" width="36" height="36" viewBox="0 0 36 36" fill="none"><path d="M18 3 6 8v8c0 8 5.5 13.5 12 16 6.5-2.5 12-8 12-16V8L18 3Z" stroke="currentColor" strokeWidth="1.2" /><path d="m13 18 4 4 8-9" stroke="currentColor" strokeWidth="1.2" /></svg>,
+  <svg key="1" width="36" height="36" viewBox="0 0 36 36" fill="none"><polygon points="18,4 30,12 18,32 6,12" stroke="currentColor" strokeWidth="1.2" /><line x1="6" y1="12" x2="30" y2="12" stroke="currentColor" strokeWidth="1.2" /><line x1="18" y1="12" x2="12" y2="22" stroke="currentColor" strokeWidth="1.2" /><line x1="18" y1="12" x2="24" y2="22" stroke="currentColor" strokeWidth="1.2" /></svg>,
+  <svg key="2" width="36" height="36" viewBox="0 0 36 36" fill="none"><path d="M4 18a14 14 0 1 1 28 0 14 14 0 0 1-28 0Z" stroke="currentColor" strokeWidth="1.2" /><path d="M18 4v28M4 18h28" stroke="currentColor" strokeWidth="1.2" strokeOpacity=".4" /><path d="m12 14 6 6 6-6" stroke="currentColor" strokeWidth="1.2" /></svg>,
+  <svg key="3" width="36" height="36" viewBox="0 0 36 36" fill="none"><rect x="4" y="9" width="20" height="14" rx="1" stroke="currentColor" strokeWidth="1.2" /><path d="M24 13h5l3 4v6h-8" stroke="currentColor" strokeWidth="1.2" /><circle cx="10" cy="25" r="3" stroke="currentColor" strokeWidth="1.2" /><circle cx="26" cy="25" r="3" stroke="currentColor" strokeWidth="1.2" /></svg>
+];
+
 export default async function HomePage() {
-  const signature = await loadSignatureProducts(await getCatalogCtx());
+  const [signature, hero, journals, testimonials, collections, trust] =
+    await Promise.all([
+      loadSignatureProducts(await getCatalogCtx()),
+      getHero(),
+      getJournals(),
+      getTestimonials(),
+      getCollections(),
+      getTrust()
+    ]);
 
   return (
     <div id="view-home" className="view">
       <HeroParallax />
       <header className="hero">
-        <div className="hero-bg" aria-hidden="true" />
+        <div
+          className="hero-bg"
+          aria-hidden="true"
+          style={
+            hero.backgroundImage
+              ? { backgroundImage: `url('${hero.backgroundImage}')` }
+              : undefined
+          }
+        />
         <div className="hero-overlay" aria-hidden="true" />
         <div className="hero-grain" aria-hidden="true" />
 
@@ -30,21 +62,27 @@ export default async function HomePage() {
             <div className="hero-logo">
               <span className="logo-img logo-img--hero is-white" />
             </div>
-            <div className="hero-label">Since 1986 · Chennai</div>
+            <div className="hero-label">{hero.label}</div>
             <h1 className="h-display hero-title">
-              <span className="word">A</span>{' '}
-              <span className="word"><em>quiet</em></span>
-              <br />
-              <span className="word">language</span>{' '}
-              <span className="word">of</span>{' '}
-              <span className="word">luxury.</span>
+              {hero.titleLines.map((line, li) => (
+                <span key={li}>
+                  {li > 0 && <br />}
+                  {line.split(' ').map((word, wi) => (
+                    <span
+                      key={wi}
+                      className="word"
+                      dangerouslySetInnerHTML={{ __html: word + ' ' }}
+                    />
+                  ))}
+                </span>
+              ))}
             </h1>
             <div className="hero-cta-row">
-              <Link className="btn btn--on-dark-fill" href="/shop">
-                Explore the Collection <span className="arrow">→</span>
+              <Link className="btn btn--on-dark-fill" href={hero.primaryCtaHref}>
+                {hero.primaryCtaText} <span className="arrow">→</span>
               </Link>
-              <Link className="btn btn--on-dark" href="/#story">
-                Our Story
+              <Link className="btn btn--on-dark" href={hero.secondaryCtaHref}>
+                {hero.secondaryCtaText}
               </Link>
             </div>
           </div>
@@ -70,82 +108,30 @@ export default async function HomePage() {
           </div>
 
           <div className="collections-grid collections-grid--four">
-            <Link className="col-card reveal" data-delay="1" href="/shop/everyday-gold">
-              <div
-                className="col-card-img"
-                style={{
-                  backgroundImage:
-                    "url('https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=1400&q=80&auto=format&fit=crop')"
-                }}
-              />
-              <div className="col-card-overlay" />
-              <div className="col-card-content">
-                <div className="col-card-eyebrow">No. 01</div>
-                <h3 className="col-card-title">
-                  <em>Everyday</em> Gold
-                </h3>
-                <span className="col-card-cta">
-                  Shop Everyday <span>→</span>
-                </span>
-              </div>
-            </Link>
-            <Link className="col-card reveal" data-delay="2" href="/shop/bridal-gold">
-              <div
-                className="col-card-img"
-                style={{
-                  backgroundImage:
-                    "url('https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=1400&q=80&auto=format&fit=crop')"
-                }}
-              />
-              <div className="col-card-overlay" />
-              <div className="col-card-content">
-                <div className="col-card-eyebrow">No. 02</div>
-                <h3 className="col-card-title">
-                  <em>Bridal</em> Lightweight
-                </h3>
-                <span className="col-card-cta">
-                  Shop Bridal <span>→</span>
-                </span>
-              </div>
-            </Link>
-            <Link className="col-card reveal" data-delay="2" href="/shop/lab-diamond">
-              <div
-                className="col-card-img"
-                style={{
-                  backgroundImage:
-                    "url('https://images.unsplash.com/photo-1535632787350-4e68ef0ac584?w=1400&q=80&auto=format&fit=crop')"
-                }}
-              />
-              <div className="col-card-overlay" />
-              <div className="col-card-content">
-                <div className="col-card-eyebrow">No. 03</div>
-                <h3 className="col-card-title">
-                  <em>Lab-Grown</em> Diamonds
-                </h3>
-                <span className="col-card-cta">
-                  Shop Diamonds <span>→</span>
-                </span>
-              </div>
-            </Link>
-            <Link className="col-card reveal" data-delay="3" href="/shop/silver">
-              <div
-                className="col-card-img"
-                style={{
-                  backgroundImage:
-                    "url('https://images.unsplash.com/photo-1602173574767-37ac01994b2a?w=1400&q=80&auto=format&fit=crop')"
-                }}
-              />
-              <div className="col-card-overlay" />
-              <div className="col-card-content">
-                <div className="col-card-eyebrow">No. 04</div>
-                <h3 className="col-card-title">
-                  <em>92.5</em> Silver
-                </h3>
-                <span className="col-card-cta">
-                  Shop Silver <span>→</span>
-                </span>
-              </div>
-            </Link>
+            {collections.map((c, i) => (
+              <Link
+                key={c.key}
+                className="col-card reveal"
+                data-delay={(i % 3) + 1}
+                href={c.href}
+              >
+                <div
+                  className="col-card-img"
+                  style={{ backgroundImage: `url('${c.image}')` }}
+                />
+                <div className="col-card-overlay" />
+                <div className="col-card-content">
+                  <div className="col-card-eyebrow">{c.eyebrow}</div>
+                  <h3
+                    className="col-card-title"
+                    dangerouslySetInnerHTML={{ __html: c.titleHtml }}
+                  />
+                  <span className="col-card-cta">
+                    {c.ctaText} <span>→</span>
+                  </span>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -165,13 +151,6 @@ export default async function HomePage() {
           <span>Same-day Chennai Delivery</span>
           <span>Since 1986</span>
         </div>
-      </div>
-
-      <div className="chapter" aria-hidden="true">
-        <span className="chapter-num">
-          I.
-          <span className="chapter-label">The Workshop</span>
-        </span>
       </div>
 
       <section className="story" id="story">
@@ -208,13 +187,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="chapter" aria-hidden="true">
-        <span className="chapter-num">
-          II.
-          <span className="chapter-label">The Pieces</span>
-        </span>
-      </div>
-
       <section className="signature">
         <div className="container">
           <div className="section-head reveal">
@@ -250,13 +222,6 @@ export default async function HomePage() {
         </blockquote>
         <span className="pullquote-attr">From the workshop, Aneira</span>
       </section>
-
-      <div className="chapter chapter--dark" aria-hidden="true">
-        <span className="chapter-num">
-          III.
-          <span className="chapter-label">The Diamonds</span>
-        </span>
-      </div>
 
       <section className="labgrown" id="labgrown-section">
         <div className="labgrown-bg" aria-hidden="true" />
@@ -362,13 +327,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="chapter" aria-hidden="true">
-        <span className="chapter-num">
-          IV.
-          <span className="chapter-label">The Journal</span>
-        </span>
-      </div>
-
       <section className="journal">
         <div className="container">
           <div className="section-head reveal">
@@ -382,34 +340,9 @@ export default async function HomePage() {
           </div>
 
           <div className="journal-grid">
-            {[
-              {
-                tag: 'Bridal Guide',
-                read: '12 min read',
-                img: 'https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=1000&q=80&auto=format&fit=crop',
-                title: 'How to layer lightweight gold for the modern wedding day.',
-                excerpt:
-                  "Why the heaviest haar isn't always the right one — a stylist's breakdown of layering, lightness, and what the camera actually loves."
-              },
-              {
-                tag: 'Diamond Education',
-                read: '8 min read',
-                img: 'https://images.unsplash.com/photo-1535632787350-4e68ef0ac584?w=1000&q=80&auto=format&fit=crop',
-                title: 'Lab-grown vs mined: a clear-eyed comparison.',
-                excerpt:
-                  "A plain-language guide to what's the same, what's different, and what the difference actually means for your ring."
-              },
-              {
-                tag: 'Jewellery Care',
-                read: '6 min read',
-                img: 'https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=1000&q=80&auto=format&fit=crop',
-                title: 'The five-minute monthly ritual every gold piece needs.',
-                excerpt:
-                  "A simple, atelier-tested cleaning routine that keeps gold luminous and silver tarnish-free — using what's already in your kitchen."
-              }
-            ].map((j, i) => (
-              <article key={i} className="journal-card reveal" data-delay={i + 1}>
-                <div className="journal-img" style={{ backgroundImage: `url('${j.img}')` }} />
+            {journals.map((j, i) => (
+              <article key={j.id} className="journal-card reveal" data-delay={i + 1}>
+                <div className="journal-img" style={{ backgroundImage: `url('${j.image}')` }} />
                 <div className="journal-meta">
                   <span className="journal-tag">{j.tag}</span>
                   <span className="journal-date">{j.read}</span>
@@ -424,13 +357,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
-      <div className="chapter chapter--dark" aria-hidden="true">
-        <span className="chapter-num">
-          V.
-          <span className="chapter-label">The Atelier</span>
-        </span>
-      </div>
 
       <section className="atelier" id="atelier-section">
         <div className="atelier-bg" aria-hidden="true" />
@@ -459,13 +385,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="chapter" aria-hidden="true">
-        <span className="chapter-num">
-          VI.
-          <span className="chapter-label">Promises</span>
-        </span>
-      </div>
-
       <section className="trust" id="trust-section">
         <div className="container">
           <div
@@ -483,82 +402,16 @@ export default async function HomePage() {
             </h2>
           </div>
           <div className="trust-grid">
-            <div className="trust-item reveal" data-delay="1">
-              <div className="trust-icon">
-                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-                  <path
-                    d="M18 3 6 8v8c0 8 5.5 13.5 12 16 6.5-2.5 12-8 12-16V8L18 3Z"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                  />
-                  <path d="m13 18 4 4 8-9" stroke="currentColor" strokeWidth="1.2" />
-                </svg>
+            {trust.map((t, i) => (
+              <div key={t.id} className="trust-item reveal" data-delay={(i % 3) + 1}>
+                <div className="trust-icon">{TRUST_ICONS[i % TRUST_ICONS.length]}</div>
+                <h4>{t.title}</h4>
+                <p>{t.body}</p>
               </div>
-              <h4>BIS Hallmarked</h4>
-              <p>Every gold gram government-certified for purity.</p>
-            </div>
-            <div className="trust-item reveal" data-delay="2">
-              <div className="trust-icon">
-                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-                  <polygon points="18,4 30,12 18,32 6,12" stroke="currentColor" strokeWidth="1.2" />
-                  <line x1="6" y1="12" x2="30" y2="12" stroke="currentColor" strokeWidth="1.2" />
-                  <line x1="18" y1="12" x2="12" y2="22" stroke="currentColor" strokeWidth="1.2" />
-                  <line x1="18" y1="12" x2="24" y2="22" stroke="currentColor" strokeWidth="1.2" />
-                </svg>
-              </div>
-              <h4>IGI &amp; GIA Certified</h4>
-              <p>Every diamond above 0.30ct independently graded.</p>
-            </div>
-            <div className="trust-item reveal" data-delay="3">
-              <div className="trust-icon">
-                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-                  <path
-                    d="M4 18a14 14 0 1 1 28 0 14 14 0 0 1-28 0Z"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d="M18 4v28M4 18h28"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeOpacity=".4"
-                  />
-                  <path d="m12 14 6 6 6-6" stroke="currentColor" strokeWidth="1.2" />
-                </svg>
-              </div>
-              <h4>Lifetime Buyback</h4>
-              <p>Trade in any piece toward a new purchase at fair value.</p>
-            </div>
-            <div className="trust-item reveal" data-delay="3">
-              <div className="trust-icon">
-                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-                  <rect
-                    x="4"
-                    y="9"
-                    width="20"
-                    height="14"
-                    rx="1"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                  />
-                  <path d="M24 13h5l3 4v6h-8" stroke="currentColor" strokeWidth="1.2" />
-                  <circle cx="10" cy="25" r="3" stroke="currentColor" strokeWidth="1.2" />
-                  <circle cx="26" cy="25" r="3" stroke="currentColor" strokeWidth="1.2" />
-                </svg>
-              </div>
-              <h4>Same-Day Delivery</h4>
-              <p>Complimentary within Chennai, ordered before 2 PM.</p>
-            </div>
+            ))}
           </div>
         </div>
       </section>
-
-      <div className="chapter" aria-hidden="true">
-        <span className="chapter-num">
-          VII.
-          <span className="chapter-label">In Her Words</span>
-        </span>
-      </div>
 
       <section className="testimonials testimonials--solo">
         <div className="container">
@@ -577,33 +430,8 @@ export default async function HomePage() {
           </div>
 
           <div className="testimonial-grid">
-            {[
-              {
-                quote:
-                  "My wedding choker was unlike anything I'd seen anywhere else in Chennai — and the team made the entire process feel intimate, never transactional. Three jewellers told me to come here. I see why.",
-                avatar:
-                  'https://images.unsplash.com/photo-1554151228-14d9def656e4?w=200&q=80&auto=format&fit=crop',
-                name: 'Anika R.',
-                context: 'Bridal Choker · 2024'
-              },
-              {
-                quote:
-                  'Switched to lab-grown for our anniversary band and got a noticeably better stone for less money. The IGI report was in the box, the explanation was patient, the ring is gorgeous.',
-                avatar:
-                  'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=200&q=80&auto=format&fit=crop',
-                name: 'Karthik & Meera S.',
-                context: 'Lab-Grown Anniversary Band'
-              },
-              {
-                quote:
-                  "Ordered the Ila stack at 11am, delivered the same evening, gift-boxed and immaculate. My mother thought I'd flown to Chennai. Quietly the most thoughtful jewellery house in the city.",
-                avatar:
-                  'https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=200&q=80&auto=format&fit=crop',
-                name: 'Divya N.',
-                context: 'Everyday Gold · Same-day delivery'
-              }
-            ].map((t, i) => (
-              <article key={i} className="testimonial reveal" data-delay={i + 1}>
+            {testimonials.map((t, i) => (
+              <article key={t.id} className="testimonial reveal" data-delay={i + 1}>
                 <div className="testimonial-stars" aria-label="5 stars">
                   <StarRow />
                 </div>
