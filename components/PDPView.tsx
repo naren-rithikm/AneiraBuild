@@ -6,6 +6,7 @@ import { useState } from 'react';
 import ProductCard from './ProductCard';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
+import { deriveBreakup } from '@/lib/price-breakup';
 import type { FEProduct } from '@/lib/catalog-types';
 
 const HEART = (
@@ -18,6 +19,18 @@ const HEART = (
   </svg>
 );
 
+const CHEVRON = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path
+      d="M6 3l5 5-5 5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 export default function PDPView({
   product,
   related = []
@@ -26,16 +39,28 @@ export default function PDPView({
   related?: FEProduct[];
 }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWished } = useStore();
+  const { addToCart, toggleWishlist, isWished, checkoutUrl } = useStore();
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0]
   );
+  const [qty, setQty] = useState(1);
+  const [activeImg, setActiveImg] = useState(0);
+  const [showBreakup, setShowBreakup] = useState(false);
   const [accordion, setAccordion] = useState<Record<string, boolean>>({
-    specs: true,
     shipping: false
   });
 
   const fav = isWished(product.id);
+  const breakup = deriveBreakup(product);
+  const imgCount = product.images.length;
+
+  const stepImg = (dir: number) =>
+    setActiveImg((i) => (i + dir + imgCount) % imgCount);
+
+  const buyNow = () => {
+    addToCart(product.id, qty, selectedSize);
+    if (checkoutUrl) window.location.href = checkoutUrl;
+  };
 
   return (
     <div id="view-pdp" className="view">
@@ -67,30 +92,120 @@ export default function PDPView({
         </nav>
 
         <div className="pdp-grid">
-          <div className="pdp-gallery">
-            {product.images.map((img, i) => (
-              <div className="pdp-img-wrap" key={i}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img}
-                  alt={`${product.name} — view ${i + 1}`}
-                  loading={i < 2 ? 'eager' : 'lazy'}
-                  onClick={() => window.open(img, '_blank')}
-                />
+          {/* ── Gallery: carousel stage + thumbnail rail ── */}
+          <div className="pdp-gallery2">
+            <div className="pdp-stage">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={activeImg}
+                src={product.images[activeImg]}
+                alt={`${product.name} — view ${activeImg + 1}`}
+                className="pdp-stage-img"
+                onClick={() => window.open(product.images[activeImg], '_blank')}
+              />
+              {imgCount > 1 && (
+                <>
+                  <button
+                    className="pdp-nav pdp-nav--prev"
+                    onClick={() => stepImg(-1)}
+                    aria-label="Previous image"
+                  >
+                    <span className="pdp-nav-flip">{CHEVRON}</span>
+                  </button>
+                  <button
+                    className="pdp-nav pdp-nav--next"
+                    onClick={() => stepImg(1)}
+                    aria-label="Next image"
+                  >
+                    {CHEVRON}
+                  </button>
+                </>
+              )}
+            </div>
+            {imgCount > 1 && (
+              <div className="pdp-thumbs" role="tablist" aria-label="Product images">
+                {product.images.map((img, i) => (
+                  <button
+                    key={i}
+                    className={'pdp-thumb' + (activeImg === i ? ' active' : '')}
+                    onClick={() => setActiveImg(i)}
+                    aria-label={`View image ${i + 1}`}
+                    aria-selected={activeImg === i}
+                    role="tab"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img} alt="" loading="lazy" />
+                  </button>
+                ))}
               </div>
-            ))}
+            )}
           </div>
+
+          {/* ── Info column ── */}
           <div className="pdp-info">
             <div className="pdp-collection">{product.collection}</div>
             <h1 className="pdp-name">{product.name}</h1>
-            <div className="pdp-price">{inr(product.price)}</div>
+
+            <div className="pdp-pricebox">
+              <div className="pdp-pricebox-top">
+                <span className="pdp-price">{inr(product.price)}</span>
+                <span className="pdp-tax">Inclusive of all taxes</span>
+              </div>
+              <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
+            </div>
+
+            <button
+              className="pdp-breakup-trigger"
+              onClick={() => setShowBreakup(true)}
+            >
+              <span>See Price Breakup</span>
+              <span className="arrow">→</span>
+            </button>
+
             <p className="pdp-desc">{product.description}</p>
+
+            <ul className="pdp-spec-list">
+              {product.specs.map((s) => (
+                <li key={s.label}>
+                  <span className="pdp-spec-key">{s.label}:</span>
+                  <span className="pdp-spec-val">{s.value}</span>
+                </li>
+              ))}
+            </ul>
+
+            {/* Variant card — metal · size · customise */}
+            <div className="pdp-variant-card">
+              <div className="pdp-variant-meta">
+                <span className="pdp-variant-dot" />
+                <span className="pdp-variant-metal">
+                  {product.specs.find((s) => /metal/i.test(s.label))?.value ??
+                    'Gold'}
+                </span>
+                {selectedSize && (
+                  <>
+                    <span className="pdp-variant-sep">|</span>
+                    <span className="pdp-variant-size">Size: {selectedSize}</span>
+                  </>
+                )}
+              </div>
+              <a
+                className="pdp-customize"
+                href={`mailto:hello@aneira.co?subject=${encodeURIComponent(
+                  'Customise ' + product.name
+                )}`}
+              >
+                Customize
+              </a>
+            </div>
 
             {product.sizes && (
               <div className="pdp-size">
                 <div className="pdp-size-label">
                   <span>Size</span>
-                  <a className="remove-link" href="mailto:hello@aneira.co?subject=Size%20guide">
+                  <a
+                    className="remove-link"
+                    href="mailto:hello@aneira.co?subject=Size%20guide"
+                  >
                     Size guide
                   </a>
                 </div>
@@ -98,7 +213,9 @@ export default function PDPView({
                   {product.sizes.map((s) => (
                     <button
                       key={s}
-                      className={'pdp-size-opt' + (selectedSize === s ? ' active' : '')}
+                      className={
+                        'pdp-size-opt' + (selectedSize === s ? ' active' : '')
+                      }
                       onClick={() => setSelectedSize(s)}
                     >
                       {s}
@@ -108,13 +225,24 @@ export default function PDPView({
               </div>
             )}
 
-            <div className="pdp-actions">
-              <button
-                className="btn btn--primary"
-                onClick={() => addToCart(product.id, 1, selectedSize)}
-              >
-                Add to Cart <span className="arrow">→</span>
-              </button>
+            {/* Quantity + buy controls */}
+            <div className="pdp-buy-row">
+              <div className="pdp-qty" aria-label="Quantity">
+                <button
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  disabled={qty <= 1}
+                >
+                  −
+                </button>
+                <span className="pdp-qty-val">{qty}</span>
+                <button
+                  onClick={() => setQty((q) => q + 1)}
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
+              </div>
               <button
                 className={'pdp-wishlist-btn' + (fav ? ' active' : '')}
                 onClick={() => toggleWishlist(product.id)}
@@ -123,6 +251,19 @@ export default function PDPView({
                 {HEART}
               </button>
             </div>
+
+            <div className="pdp-actions">
+              <button
+                className="btn btn--secondary"
+                onClick={() => addToCart(product.id, qty, selectedSize)}
+              >
+                Add to Cart
+              </button>
+              <button className="btn btn--primary" onClick={buyNow}>
+                Buy It Now <span className="arrow">→</span>
+              </button>
+            </div>
+
             <a
               className="pdp-enquire"
               href={`mailto:hello@aneira.co?subject=Enquiry%20about%20${encodeURIComponent(
@@ -133,33 +274,14 @@ export default function PDPView({
             </a>
 
             <div className="accordion">
-              <div className={'accordion-item' + (accordion.specs ? ' open' : '')}>
+              <div
+                className={'accordion-item' + (accordion.shipping ? ' open' : '')}
+              >
                 <button
                   className="accordion-trigger"
-                  onClick={() => setAccordion((a) => ({ ...a, specs: !a.specs }))}
-                >
-                  Specifications
-                  <span className="plus" />
-                </button>
-                <div className="accordion-content">
-                  <div className="accordion-inner">
-                    <table className="specs-table">
-                      <tbody>
-                        {product.specs.map((s) => (
-                          <tr key={s.label}>
-                            <td>{s.label}</td>
-                            <td>{s.value}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-              <div className={'accordion-item' + (accordion.shipping ? ' open' : '')}>
-                <button
-                  className="accordion-trigger"
-                  onClick={() => setAccordion((a) => ({ ...a, shipping: !a.shipping }))}
+                  onClick={() =>
+                    setAccordion((a) => ({ ...a, shipping: !a.shipping }))
+                  }
                 >
                   Shipping &amp; Care
                   <span className="plus" />
@@ -174,7 +296,9 @@ export default function PDPView({
                           strokeWidth="1.2"
                         />
                       </svg>
-                      <span>BIS hallmarked. All certifications shipped with the piece.</span>
+                      <span>
+                        BIS hallmarked. All certifications shipped with the piece.
+                      </span>
                     </div>
                     <div className="trust-line">
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -187,9 +311,16 @@ export default function PDPView({
                           stroke="currentColor"
                           strokeWidth="1.2"
                         />
-                        <path d="M11 6h2.5L15 8v3h-4" stroke="currentColor" strokeWidth="1.2" />
+                        <path
+                          d="M11 6h2.5L15 8v3h-4"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                        />
                       </svg>
-                      <span>Free insured shipping across India. International from ₹2,500.</span>
+                      <span>
+                        Free insured shipping across India. International from
+                        ₹2,500.
+                      </span>
                     </div>
                     <div className="trust-line">
                       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -198,7 +329,11 @@ export default function PDPView({
                           stroke="currentColor"
                           strokeWidth="1.2"
                         />
-                        <path d="M8 5v3l2 2" stroke="currentColor" strokeWidth="1.2" />
+                        <path
+                          d="M8 5v3l2 2"
+                          stroke="currentColor"
+                          strokeWidth="1.2"
+                        />
                       </svg>
                       <span>15-day exchange policy.</span>
                     </div>
@@ -222,6 +357,83 @@ export default function PDPView({
           </div>
         )}
       </section>
+
+      {/* ── Price breakup panel ── */}
+      <div
+        className={'breakup-overlay' + (showBreakup ? ' show' : '')}
+        onClick={() => setShowBreakup(false)}
+        aria-hidden={!showBreakup}
+      />
+      <aside
+        className={'breakup-panel' + (showBreakup ? ' show' : '')}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Price breakup"
+        aria-hidden={!showBreakup}
+      >
+        <div className="breakup-head">
+          <h3>Price Breakup</h3>
+          <button
+            className="breakup-close"
+            onClick={() => setShowBreakup(false)}
+            aria-label="Close"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path
+                d="M4 4l10 10M14 4 4 14"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div className="breakup-body">
+          <table className="breakup-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Weight</th>
+                <th className="num">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {breakup.components.map((c) => (
+                <tr key={c.label}>
+                  <td>{c.label}</td>
+                  <td>{c.weight ?? '—'}</td>
+                  <td className="num">{inr(c.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="breakup-rows">
+            <div className="breakup-row">
+              <span>Making Charges</span>
+              <span>{inr(breakup.makingCharges)}</span>
+            </div>
+            <div className="breakup-row">
+              <span>Sub-total</span>
+              <span>{inr(breakup.subtotal)}</span>
+            </div>
+            <div className="breakup-row">
+              <span>GST ({Math.round(breakup.gstRate * 100)}%)</span>
+              <span>{inr(breakup.gst)}</span>
+            </div>
+            <div className="breakup-row breakup-row--total">
+              <span>Final Value</span>
+              <span>{inr(breakup.finalValue)}</span>
+            </div>
+          </div>
+
+          <p className="breakup-note">
+            Weight and prices are subject to minor changes. Final invoice is
+            raised against the actual piece.
+          </p>
+        </div>
+      </aside>
     </div>
   );
 }

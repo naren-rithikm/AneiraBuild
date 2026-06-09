@@ -18,3 +18,7 @@ lib/shopify/generated/
 test-results/
 playwright-report/
 playwright/.cache/
+
+# Local CMS content store + uploaded media (custom admin)
+.data/
+public/uploads/
