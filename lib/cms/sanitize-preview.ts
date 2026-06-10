@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
+import { CMS_SANITIZE_OPTIONS } from './sanitize-allowlist';
 
 /**
  * Client-safe twin of `cleanCmsHtml` used only by admin previews.
@@ -14,16 +15,5 @@ import sanitizeHtml from 'sanitize-html';
  */
 export function cleanCmsHtmlPreview(html: string | null | undefined): string {
   if (!html) return '';
-  return sanitizeHtml(html, {
-    allowedTags: ['em', 'strong', 'br', 'span'],
-    allowedAttributes: {
-      span: ['class'],
-    },
-    allowedClasses: {
-      span: ['word'],
-    },
-    disallowedTagsMode: 'discard',
-    allowedSchemes: [],
-    enforceHtmlBoundary: true,
-  });
+  return sanitizeHtml(html, CMS_SANITIZE_OPTIONS);
 }

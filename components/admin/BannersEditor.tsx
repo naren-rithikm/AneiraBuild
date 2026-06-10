@@ -82,10 +82,13 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
   const update = (i: number, patch: Partial<CmsBanner>) => {
     setBanners((prev) => prev.map((b, idx) => (idx === i ? { ...b, ...patch } : b)));
   };
-  const remove = (i: number) =>
+  const remove = (i: number) => {
+    setPickerIndex(null);
     setBanners((prev) => prev.filter((_, idx) => idx !== i));
+  };
   const add = () => setBanners((prev) => [...prev, newBanner()]);
-  const duplicate = (i: number) =>
+  const duplicate = (i: number) => {
+    setPickerIndex(null);
     setBanners((prev) => {
       const src = prev[i];
       if (!src) return prev;
@@ -97,20 +100,25 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
       next.splice(i + 1, 0, copy);
       return next;
     });
-  const moveUp = (i: number) =>
+  };
+  const moveUp = (i: number) => {
+    setPickerIndex(null);
     setBanners((prev) => {
       if (i <= 0 || i >= prev.length) return prev;
       const next = prev.slice();
       [next[i - 1], next[i]] = [next[i], next[i - 1]];
       return next;
     });
-  const moveDown = (i: number) =>
+  };
+  const moveDown = (i: number) => {
+    setPickerIndex(null);
     setBanners((prev) => {
       if (i < 0 || i >= prev.length - 1) return prev;
       const next = prev.slice();
       [next[i + 1], next[i]] = [next[i], next[i + 1]];
       return next;
     });
+  };
 
   const save = async () => {
     setBusy(true);
