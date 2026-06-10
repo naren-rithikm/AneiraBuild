@@ -562,3 +562,17 @@ export async function saveArticlesAction(articles: CmsJournalArticle[]): Promise
   revalidatePath('/journal');
   revalidatePath('/');
 }
+
+// ── Stage B: media library delete action ─────────────────────────────
+
+import { deleteMedia } from '@/lib/cms/media';
+
+const mediaPathSchema = z.string().min(1).max(512);
+
+export async function deleteMediaAction(path: string): Promise<void> {
+  await requireAdmin();
+  const parsed = mediaPathSchema.safeParse(path);
+  if (!parsed.success) throw new Error('invalid path');
+  await deleteMedia(parsed.data);
+  revalidatePath('/admin/media');
+}
