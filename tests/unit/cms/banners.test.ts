@@ -100,6 +100,19 @@ describe('getBannerForSlot — date window', () => {
     expect(r?.id).toBe('b1');
   });
 
+  test('plp-top with mismatched collectionKey returns null', async () => {
+    vi.mocked(readCms).mockResolvedValue({
+      banners: [{
+        id: 'b1', slot: 'plp-top', enabled: true,
+        validFrom: null, validUntil: null,
+        variant: 'rich', eyebrow: '', titleHtml: '', body: 'Bridal',
+        ctaText: '', ctaHref: '/', textColor: 'cream', surface: 'navy',
+        collectionKey: 'bridal-gold'
+      }]
+    } as never);
+    expect(await getBannerForSlot('plp-top', { collectionKey: 'silver' })).toBeNull();
+  });
+
   test('returns null when no banners present', async () => {
     vi.mocked(readCms).mockResolvedValue({ banners: null } as never);
     expect(await getBannerForSlot('announce')).toBeNull();
