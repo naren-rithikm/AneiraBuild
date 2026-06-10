@@ -3,6 +3,8 @@ import PDPView from '@/components/PDPView';
 import { PRODUCTS } from '@/lib/products';
 import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
 import { getCatalogCtx } from '@/lib/request-context';
+import { safeJsonLd } from '@/lib/cms/sanitize';
+import BannerSlot from '@/components/banners/BannerSlot';
 
 export function generateStaticParams() {
   // Static seed handles guarantee a build-time snapshot. Real Shopify products
@@ -81,13 +83,13 @@ export default async function ProductPage({ params }: { params: Params }) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd(product)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(productJsonLd(product)) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd(product)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd(product)) }}
       />
-      <PDPView product={product} related={related} />
+      <PDPView product={product} related={related} pdpMidBanner={<BannerSlot slot="pdp-mid" />} />
     </>
   );
 }

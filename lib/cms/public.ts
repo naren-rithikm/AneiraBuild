@@ -10,10 +10,14 @@ import type {
 } from './types';
 
 /**
- * Public content readers. Each returns the admin-edited value when present,
- * otherwise the original hard-coded default — so the site is unchanged until
- * something is edited in /admin. These defaults are the single source of truth
- * the admin editors pre-fill from too.
+ * Public content readers. Each returns the admin-edited value when present
+ * AND non-empty, otherwise the original hard-coded default — so the site is
+ * unchanged on a fresh CMS until something is intentionally edited.
+ *
+ * The "non-empty" treatment matters because `EMPTY_CMS` / a Supabase row
+ * could carry an empty array (`journals: []`) that is technically present
+ * but visually equivalent to "not set." We treat both as "fall back to
+ * defaults" so the site never renders an empty grid.
  */
 
 export const DEFAULT_HERO: CmsHero = {
@@ -147,20 +151,32 @@ export const DEFAULT_TRUST: CmsTrustItem[] = [
   }
 ];
 
+function nonEmpty<T>(value: T[] | null | undefined): T[] | null {
+  if (!value || value.length === 0) return null;
+  return value;
+}
+
+function nonEmptyHero(value: CmsHero | null): CmsHero | null {
+  if (!value) return null;
+  // A hero that has no title lines is effectively unset; fall back.
+  if (!value.titleLines || value.titleLines.length === 0) return null;
+  return value;
+}
+
 export async function getHero(): Promise<CmsHero> {
-  return (await readCms()).hero ?? DEFAULT_HERO;
+  return nonEmptyHero((await readCms()).hero) ?? DEFAULT_HERO;
 }
 export async function getJournals(): Promise<CmsJournal[]> {
-  return (await readCms()).journals ?? DEFAULT_JOURNALS;
+  return nonEmpty((await readCms()).journals) ?? DEFAULT_JOURNALS;
 }
 export async function getTestimonials(): Promise<CmsTestimonial[]> {
-  return (await readCms()).testimonials ?? DEFAULT_TESTIMONIALS;
+  return nonEmpty((await readCms()).testimonials) ?? DEFAULT_TESTIMONIALS;
 }
 export async function getCollections(): Promise<CmsCollectionCard[]> {
-  return (await readCms()).collections ?? DEFAULT_COLLECTIONS;
+  return nonEmpty((await readCms()).collections) ?? DEFAULT_COLLECTIONS;
 }
 export async function getTrust(): Promise<CmsTrustItem[]> {
-  return (await readCms()).trust ?? DEFAULT_TRUST;
+  return nonEmpty((await readCms()).trust) ?? DEFAULT_TRUST;
 }
 export async function getMetalPrices(): Promise<CmsMetalPrices | null> {
   return (await readCms()).metalPrices ?? null;

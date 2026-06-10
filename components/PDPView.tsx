@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
@@ -33,13 +33,17 @@ const CHEVRON = (
 
 export default function PDPView({
   product,
-  related = []
+  related = [],
+  pdpMidBanner = null
 }: {
   product: FEProduct;
   related?: FEProduct[];
+  /** Server-rendered banner injected between the accordion and the
+   * related-products belt. Passed from app/product/[id]/page.tsx. */
+  pdpMidBanner?: React.ReactNode;
 }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWished, checkoutUrl } = useStore();
+  const { addToCart, toggleWishlist, isWished, checkoutUrl, showToast } = useStore();
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0]
   );
@@ -49,17 +53,44 @@ export default function PDPView({
   const [accordion, setAccordion] = useState<Record<string, boolean>>({
     shipping: false
   });
+  const [isAdding, startAddTransition] = useTransition();
+  const [isBuying, startBuyTransition] = useTransition();
 
   const fav = isWished(product.id);
   const breakup = deriveBreakup(product);
   const imgCount = product.images.length;
+  const busy = isAdding || isBuying;
 
   const stepImg = (dir: number) =>
     setActiveImg((i) => (i + dir + imgCount) % imgCount);
 
+  const handleAddToCart = () => {
+    startAddTransition(() => {
+      addToCart(product.id, qty, selectedSize);
+    });
+  };
+
+  // Buy Now waits for the Shopify cart sync to populate `checkoutUrl`
+  // before redirecting. Without the wait, the click races the sync and
+  // either redirects to null or to a stale URL from the previous mutation.
   const buyNow = () => {
-    addToCart(product.id, qty, selectedSize);
-    if (checkoutUrl) window.location.href = checkoutUrl;
+    startBuyTransition(async () => {
+      addToCart(product.id, qty, selectedSize);
+      // Give the StoreProvider's optimistic sync a tick to complete and
+      // re-render with the fresh checkoutUrl. The 600 ms cap matches the
+      // typical Shopify cart create + cartLinesAdd round-trip.
+      const start = Date.now();
+      while (!checkoutUrl && Date.now() - start < 600) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+      showToast(
+        'Cart updated. Checkout will open once your Shopify store is live.'
+      );
+    });
   };
 
   return (
@@ -254,13 +285,21 @@ export default function PDPView({
 
             <div className="pdp-actions">
               <button
-                className="btn btn--secondary"
-                onClick={() => addToCart(product.id, qty, selectedSize)}
+                className="btn btn--primary"
+                onClick={handleAddToCart}
+                disabled={busy}
+                aria-busy={isAdding}
               >
-                Add to Cart
+                {isAdding ? 'Adding…' : 'Add to Cart'}
               </button>
-              <button className="btn btn--primary" onClick={buyNow}>
-                Buy It Now <span className="arrow">→</span>
+              <button
+                className="btn btn--secondary"
+                onClick={buyNow}
+                disabled={busy}
+                aria-busy={isBuying}
+              >
+                {isBuying ? 'Preparing…' : 'Buy It Now'}{' '}
+                {!isBuying && <span className="arrow">→</span>}
               </button>
             </div>
 
@@ -343,6 +382,8 @@ export default function PDPView({
             </div>
           </div>
         </div>
+
+        {pdpMidBanner}
 
         {related.length > 0 && (
           <div className="related">
