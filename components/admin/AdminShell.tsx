@@ -21,7 +21,9 @@ const LINKS = [
   { href: '/admin/maison', label: 'Maison' },
   { href: '/admin/care', label: 'Care Guides' },
   { href: '/admin/press', label: 'Press' },
-  { href: '/admin/media', label: 'Media Library' }
+  { href: '/admin/media', label: 'Media Library' },
+  { href: '/admin/history', label: 'History' },
+  { href: '/admin/audit', label: 'Audit Log' }
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {

@@ -698,3 +698,25 @@ export async function deleteMediaAction(path: string): Promise<void> {
     diff: null,
   });
 }
+
+// ── Stage C: CMS restore from history ────────────────────────────────
+
+import { getHistoryVersion } from '@/lib/cms/history';
+
+const restoreVersionSchema = z.number().int().positive();
+
+export async function restoreCmsVersionAction(version: number): Promise<void> {
+  const actor = await requireAdmin('owner');
+  const parsed = restoreVersionSchema.safeParse(version);
+  if (!parsed.success) throw new Error('Invalid version.');
+  const snapshot = await getHistoryVersion(parsed.data);
+  if (!snapshot) throw new Error('Version not found.');
+  await updateCms(() => snapshot.data);
+  revalidatePath('/', 'layout');
+  await logAdminAction({
+    actor,
+    action: 'restore_cms',
+    target: `version:${parsed.data}`,
+    diff: { restoredVersion: parsed.data },
+  });
+}
