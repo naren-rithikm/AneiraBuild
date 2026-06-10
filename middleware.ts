@@ -1,20 +1,16 @@
 /**
  * Edge middleware.
  *
- * Phase 6 (Shopify Customer Account API migration):
- *   - /account/* requires a sealed iron-session cookie. We only check
- *     presence at the edge; the actual access token (and its expiry) is
- *     validated inside the page or route handler via
- *     `getCustomerAccessTokenReadOnly` / `…InRouteHandler`. Decoding the
- *     iron-session payload here would require importing `iron-session`
- *     into the Edge runtime — fragile, and the presence check is enough
- *     to bounce anonymous users to /api/auth/login.
- *   - /admin/* — custom content admin. Requires the `aneira_admin` cookie
- *     (a signed JWT, set by /admin/login). The edge only checks presence;
- *     the signature is verified in the admin layout (lib/cms/auth). The
- *     /admin/login page itself is always reachable.
+ *   /account/* — requires the sealed Shopify customer iron-session cookie.
+ *     Edge does presence-only; the layout (`app/account/layout.tsx`) does
+ *     the deep verify via `getCustomerAccessTokenReadOnly`.
  *
- * Matcher (see export below) is scoped to /admin/* and /account/* only —
+ *   /admin/* — requires the admin JWT cookie in production.
+ *     In dev (`NODE_ENV !== 'production'`) the gate is OFF — the floating
+ *     Admin launcher on the storefront opens the panel without a password.
+ *     Production keeps the strict bcrypt path from Stage 1.
+ *
+ * The matcher (export below) is scoped to /admin/* and /account/* only —
  * middleware is not invoked for any other path.
  */
 
@@ -27,6 +23,8 @@ const ADMIN_LOGIN = '/admin/login';
 const ACCOUNT_PREFIX = '/account';
 const LOGIN_PATH = '/api/auth/login';
 
+const IS_PROD = process.env.NODE_ENV === 'production';
+
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAdmin = pathname.startsWith(ADMIN_PREFIX);
@@ -34,6 +32,9 @@ export function middleware(req: NextRequest) {
 
   if (isAdmin) {
     if (pathname === ADMIN_LOGIN) return NextResponse.next();
+    // Dev: skip the cookie gate entirely. The layout still renders the shell;
+    // operators can iterate without hitting the login form.
+    if (!IS_PROD) return NextResponse.next();
     const adminCookie = req.cookies.get(ADMIN_COOKIE)?.value;
     if (!adminCookie) {
       const url = new URL(ADMIN_LOGIN, req.url);
@@ -57,5 +58,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/account/:path*'],
+  matcher: ['/admin/:path*', '/account/:path*']
 };

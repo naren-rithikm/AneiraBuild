@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { loginAction } from '@/actions/admin';
 
-export default function LoginForm({ showHint }: { showHint: boolean }) {
+export default function LoginForm({ configured }: { configured: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [password, setPassword] = useState('');
@@ -13,6 +13,12 @@ export default function LoginForm({ showHint }: { showHint: boolean }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!configured) {
+      setError(
+        'Admin is not configured for this deployment. Set ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET in the environment.'
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     const res = await loginAction(password);
@@ -21,7 +27,9 @@ export default function LoginForm({ showHint }: { showHint: boolean }) {
       router.push(returnTo.startsWith('/admin') ? returnTo : '/admin');
       router.refresh();
     } else {
-      setError(res.error || 'Login failed.');
+      // Always show a generic message — never reveal whether the password
+      // or the username was the wrong one.
+      setError('Invalid credentials.');
       setBusy(false);
     }
   };
@@ -37,19 +45,30 @@ export default function LoginForm({ showHint }: { showHint: boolean }) {
           type="password"
           value={password}
           autoFocus
+          autoComplete="current-password"
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
         />
       </div>
-      {error && <div className="adm-msg err" style={{ marginBottom: 12 }}>{error}</div>}
-      <button className="adm-btn" type="submit" disabled={busy} style={{ width: '100%' }}>
+      {error && (
+        <div className="adm-msg err" role="alert" style={{ marginBottom: 12 }}>
+          {error}
+        </div>
+      )}
+      <button
+        className="adm-btn"
+        type="submit"
+        disabled={busy || !configured}
+        style={{ width: '100%' }}
+      >
         {busy ? 'Signing in…' : 'Sign In'}
       </button>
-      {showHint && (
-        <div className="adm-hint">
-          No <code>ADMIN_PASSWORD</code> is set, so the local default
-          <strong> aneira-admin</strong> works. Set <code>ADMIN_PASSWORD</code>{' '}
-          (and <code>ADMIN_SESSION_SECRET</code>) before going live.
+      {!configured && (
+        <div className="adm-hint" role="status">
+          Admin is not configured. Generate a password hash with{' '}
+          <code>npm run admin:hash &lt;your-password&gt;</code>, then set{' '}
+          <code>ADMIN_PASSWORD_HASH</code> and <code>ADMIN_SESSION_SECRET</code>{' '}
+          (32+ chars) in the environment.
         </div>
       )}
     </form>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { cartSubtotal, inr, lineKey, useStore } from './StoreProvider';
 import { getProduct } from '@/lib/products';
 
@@ -28,6 +29,33 @@ export default function Drawers() {
   } = useStore();
   const router = useRouter();
 
+  const mobileCloseRef = useRef<HTMLButtonElement>(null);
+  const cartCloseRef = useRef<HTMLButtonElement>(null);
+  const wishlistCloseRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+
+  // Move focus into the opened drawer; restore on close.
+  useEffect(() => {
+    if (drawer === null) {
+      lastFocusedRef.current?.focus?.();
+      lastFocusedRef.current = null;
+      return;
+    }
+    if (
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+    ) {
+      lastFocusedRef.current = document.activeElement;
+    }
+    // Defer to next tick so the drawer mount has applied.
+    const id = requestAnimationFrame(() => {
+      if (drawer === 'mobile') mobileCloseRef.current?.focus();
+      else if (drawer === 'cart') cartCloseRef.current?.focus();
+      else if (drawer === 'wishlist') wishlistCloseRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [drawer]);
+
   const cartQty = cart.reduce((s, l) => s + l.qty, 0);
   const subtotal = cartSubtotal(cart);
 
@@ -36,14 +64,25 @@ export default function Drawers() {
     router.push('/product/' + id);
   };
 
+  const mobileHidden = drawer !== 'mobile';
+  const cartHidden = drawer !== 'cart';
+  const wishlistHidden = drawer !== 'wishlist';
+
   return (
     <>
-      <aside className={'drawer-mobile' + (drawer === 'mobile' ? ' open' : '')} id="drawer-mobile">
+      <aside
+        className={'drawer-mobile' + (drawer === 'mobile' ? ' open' : '')}
+        id="drawer-mobile"
+        aria-hidden={mobileHidden}
+        // React 18+ supports `inert` natively; pass as string to satisfy DOM.
+        {...(mobileHidden ? { inert: '' as unknown as boolean } : {})}
+      >
         <div className="drawer-mobile-head">
           <Link href="/" onClick={closeDrawers} className="logo" aria-label="Aneira">
             <span className="logo-img logo-img--drawer" />
           </Link>
           <button
+            ref={mobileCloseRef}
             className="drawer-mobile-close"
             onClick={closeDrawers}
             aria-label="Close"
@@ -70,11 +109,18 @@ export default function Drawers() {
         className={'drawer-side' + (drawer === 'cart' ? ' open' : '')}
         id="drawer-cart"
         aria-label="Shopping cart"
+        aria-hidden={cartHidden}
+        {...(cartHidden ? { inert: '' as unknown as boolean } : {})}
       >
         <div className="drawer-side-head">
           <h3>Cart</h3>
           <span className="count">{cartQty + (cartQty === 1 ? ' item' : ' items')}</span>
-          <button className="drawer-side-close" onClick={closeDrawers} aria-label="Close">
+          <button
+            ref={cartCloseRef}
+            className="drawer-side-close"
+            onClick={closeDrawers}
+            aria-label="Close"
+          >
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
               <path d="M2 2l14 14M2 16 16 2" stroke="currentColor" strokeWidth="1.2" />
             </svg>
@@ -179,11 +225,18 @@ export default function Drawers() {
         className={'drawer-side' + (drawer === 'wishlist' ? ' open' : '')}
         id="drawer-wishlist"
         aria-label="Wishlist"
+        aria-hidden={wishlistHidden}
+        {...(wishlistHidden ? { inert: '' as unknown as boolean } : {})}
       >
         <div className="drawer-side-head">
           <h3>Wishlist</h3>
           <span className="count">{wishlist.size} saved</span>
-          <button className="drawer-side-close" onClick={closeDrawers} aria-label="Close">
+          <button
+            ref={wishlistCloseRef}
+            className="drawer-side-close"
+            onClick={closeDrawers}
+            aria-label="Close"
+          >
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
               <path d="M2 2l14 14M2 16 16 2" stroke="currentColor" strokeWidth="1.2" />
             </svg>

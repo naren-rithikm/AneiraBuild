@@ -10,6 +10,8 @@ export default function DiscountModal() {
   const [status, setStatus] = useState<Status>('hidden');
   const [email, setEmail] = useState('');
   const dismissedRef = useRef(false);
+  const firstInputRef = useRef<HTMLInputElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.localStorage.getItem(DISMISS_KEY)) {
@@ -22,14 +24,21 @@ export default function DiscountModal() {
       setStatus((s) => (s === 'hidden' ? 'visible' : s));
     };
 
-    let scrollFired = false;
+    // FLAG-18: tighten triggers — require scroll past 65% AND age > 10s.
+    let scrollReady = false;
+    let ageReady = false;
+    const ageTimer = setTimeout(() => {
+      ageReady = true;
+      if (scrollReady) show();
+    }, 10_000);
+
     const onScroll = () => {
-      if (scrollFired || dismissedRef.current) return;
+      if (scrollReady || dismissedRef.current) return;
       const pct =
         (window.scrollY + window.innerHeight) / document.documentElement.scrollHeight;
       if (pct > 0.65) {
-        scrollFired = true;
-        show();
+        scrollReady = true;
+        if (ageReady) show();
       }
     };
 
@@ -42,21 +51,54 @@ export default function DiscountModal() {
     if (window.matchMedia('(min-width: 768px)').matches) {
       document.addEventListener('mouseout', onMouseOut);
     }
-    const timer = setTimeout(show, 45000);
+    const fallbackTimer = setTimeout(show, 60_000);
 
     return () => {
       window.removeEventListener('scroll', onScroll);
       document.removeEventListener('mouseout', onMouseOut);
-      clearTimeout(timer);
+      clearTimeout(ageTimer);
+      clearTimeout(fallbackTimer);
     };
   }, []);
 
+  // Body scroll lock + focus management.
   useEffect(() => {
     if (status === 'visible' || status === 'success') {
       document.body.classList.add('no-scroll');
+      // Save the element that triggered the modal (most recent active focus).
+      if (
+        document.activeElement &&
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+      ) {
+        lastFocusedRef.current = document.activeElement;
+      }
+      // Move focus inside the modal on open. Defer to next tick so the
+      // input is mounted.
+      if (status === 'visible') {
+        requestAnimationFrame(() => {
+          firstInputRef.current?.focus();
+        });
+      }
     } else {
       document.body.classList.remove('no-scroll');
+      // Restore focus to the opener.
+      lastFocusedRef.current?.focus?.();
+      lastFocusedRef.current = null;
     }
+  }, [status]);
+
+  // ESC closes (local handler — global ESC in StoreProvider only handles drawers).
+  useEffect(() => {
+    if (status !== 'visible' && status !== 'success') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
   useEffect(() => {
@@ -94,6 +136,7 @@ export default function DiscountModal() {
               className="discount-modal-close"
               onClick={dismiss}
               aria-label="Close"
+              type="button"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M2 2l12 12M2 14 14 2" stroke="currentColor" strokeWidth="1.4" />
@@ -117,21 +160,32 @@ export default function DiscountModal() {
                     setStatus('success');
                   }}
                 >
+                  <label htmlFor="dm-email" className="sr-only">
+                    Email address
+                  </label>
                   <input
+                    id="dm-email"
+                    ref={firstInputRef}
                     className="discount-modal-input"
                     type="email"
                     placeholder="Your email"
+                    autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
+                  <label htmlFor="dm-phone" className="sr-only">
+                    Phone (optional)
+                  </label>
                   <input
+                    id="dm-phone"
                     className="discount-modal-input"
                     type="tel"
                     placeholder="Phone (optional)"
+                    autoComplete="tel"
                   />
                   <button className="btn btn--primary" type="submit">
-                    Send My Code <span className="arrow">→</span>
+                    Send My Code <span className="arrow" aria-hidden="true">→</span>
                   </button>
                 </form>
                 <button className="discount-modal-no" type="button" onClick={dismiss}>
@@ -143,7 +197,7 @@ export default function DiscountModal() {
               </>
             ) : (
               <>
-                <span className="label" style={{ color: 'var(--gold)' }}>
+                <span className="label" style={{ color: 'var(--navy)' }}>
                   Welcome to the list
                 </span>
                 <h3 style={{ marginTop: 14 }}>

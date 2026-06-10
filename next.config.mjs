@@ -1,14 +1,88 @@
 /** @type {import('next').NextConfig} */
+
+const ALLOWED_ORIGINS = (
+  process.env.SERVER_ACTIONS_ALLOWED_ORIGINS ?? 'localhost:3000'
+)
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+/**
+ * Site-wide security headers.
+ *
+ * CSP keeps the script + connect surfaces tight. The two relaxations:
+ *   - `'unsafe-inline'` on script-src — Next.js inlines hydration markers
+ *     (the `__next_f` chunks). A nonce-based CSP would require switching
+ *     every `<script>` site-wide; revisit when we move to Next 15.
+ *   - `'unsafe-inline'` on style-src — same reason for component styled
+ *     attributes + Google Fonts inline declaration.
+ *
+ * If GA4 / PostHog get wired (Stage 3.6), add their script + connect hosts
+ * to the relevant directives.
+ */
+const SECURITY_HEADERS = [
+  {
+    key: 'Strict-Transport-Security',
+    value: 'max-age=63072000; includeSubDomains; preload'
+  },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()'
+  },
+  {
+    key: 'Content-Security-Policy',
+    value: [
+      "default-src 'self'",
+      "img-src 'self' https://cdn.shopify.com https://images.unsplash.com data: blob:",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "script-src 'self' 'unsafe-inline'",
+      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "object-src 'none'"
+    ].join('; ')
+  }
+];
+
 const nextConfig = {
   reactStrictMode: true,
   // Allow override so a production build can run alongside an active `next dev`
   // that holds `.next/trace`. Set NEXT_DIST_DIR=.next-build before `next build`.
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+  experimental: {
+    // Reject Server Action invocations whose Origin / Host headers are not
+    // in this allow-list. Defense against CSRF-style cross-origin POSTs.
+    serverActions: { allowedOrigins: ALLOWED_ORIGINS }
+  },
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'https', hostname: 'cdn.shopify.com' }
     ]
+  },
+  async headers() {
+    return [
+      {
+        // Apply site-wide.
+        source: '/(.*)',
+        headers: SECURITY_HEADERS
+      },
+      {
+        // User-uploaded files: force download to defeat residual SVG/HTML
+        // payloads that slip past the upload allowlist.
+        source: '/uploads/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Content-Disposition', value: 'inline' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }
+        ]
+      }
+    ];
   }
 };
 

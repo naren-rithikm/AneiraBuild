@@ -8,6 +8,7 @@ const LINKS = [
   { href: '/admin', label: 'Dashboard', exact: true },
   { href: '/admin/products', label: 'Products' },
   { href: '/admin/banner', label: 'Hero Banner' },
+  { href: '/admin/banners', label: 'Campaign Banners' },
   { href: '/admin/journals', label: 'Journal' },
   { href: '/admin/testimonials', label: 'Testimonials' },
   { href: '/admin/collections', label: 'Collections' },

@@ -10,6 +10,8 @@ import {
   getTestimonials,
   getTrust
 } from '@/lib/cms/public';
+import { cleanCmsHtml } from '@/lib/cms/sanitize';
+import BannerSlot from '@/components/banners/BannerSlot';
 
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>
@@ -43,6 +45,7 @@ export default async function HomePage() {
 
   return (
     <div id="view-home" className="view">
+      <BannerSlot slot="home-pre-hero" />
       <HeroParallax />
       <header className="hero">
         <div
@@ -73,7 +76,7 @@ export default async function HomePage() {
                       <span key={wi}>
                         <span
                           className="word"
-                          dangerouslySetInnerHTML={{ __html: word }}
+                          dangerouslySetInnerHTML={{ __html: cleanCmsHtml(word) }}
                         />
                         {wi < words.length - 1 ? ' ' : null}
                       </span>
@@ -129,7 +132,7 @@ export default async function HomePage() {
                   <div className="col-card-eyebrow">{c.eyebrow}</div>
                   <h3
                     className="col-card-title"
-                    dangerouslySetInnerHTML={{ __html: c.titleHtml }}
+                    dangerouslySetInnerHTML={{ __html: cleanCmsHtml(c.titleHtml) }}
                   />
                   <span className="col-card-cta">
                     {c.ctaText} <span>→</span>

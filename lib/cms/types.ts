@@ -84,6 +84,63 @@ export type CmsMetalPrices = {
   show: boolean; // toggle the public rate bar
 };
 
+/**
+ * Merchandising banner slots. The site renders these by reading
+ * `cms.banners` and matching on `slot`. Multiple banners per slot are
+ * supported — `BannerSlot` picks the first one whose `enabled` is true
+ * and whose date window covers `now`.
+ *
+ * Slot semantics:
+ *   announce       — sticky top bar above the nav, site-wide. Dismissible.
+ *   home-pre-hero  — between the announcement bar and the hero on `/`.
+ *   plp-top        — above the product grid on `/shop` and `/shop/[filter]`.
+ *   pdp-mid        — between PDP specs/accordion and related products.
+ *   cart-upsell    — inside the cart drawer, below the lines.
+ *   footer-pre     — between the last storefront section and the footer.
+ */
+export type BannerSlot =
+  | 'announce'
+  | 'home-pre-hero'
+  | 'plp-top'
+  | 'pdp-mid'
+  | 'cart-upsell'
+  | 'footer-pre';
+
+export const BANNER_SLOTS: BannerSlot[] = [
+  'announce',
+  'home-pre-hero',
+  'plp-top',
+  'pdp-mid',
+  'cart-upsell',
+  'footer-pre'
+];
+
+export type BannerVariant = 'minimal' | 'rich' | 'image';
+export type BannerSurface = 'cream' | 'ivory' | 'navy' | 'navy-deep' | 'gold';
+export type BannerTextColor = 'navy' | 'cream' | 'gold-soft' | 'ink';
+
+export type CmsBanner = {
+  id: string;
+  slot: BannerSlot;
+  enabled: boolean;
+  /** ISO timestamp. Null means "valid since forever". */
+  validFrom: string | null;
+  /** ISO timestamp. Null means "no end date". */
+  validUntil: string | null;
+  variant: BannerVariant;
+  eyebrow: string;
+  titleHtml: string;
+  body: string;
+  ctaText: string;
+  ctaHref: string;
+  /** Only used by variant === 'image'. */
+  image?: string;
+  textColor: BannerTextColor;
+  surface: BannerSurface;
+  /** Optional collection filter for `plp-top` — empty means show on every PLP. */
+  collectionKey?: CollectionKey | null;
+};
+
 export type CmsData = {
   products: CmsProduct[];
   hero: CmsHero | null;
@@ -92,6 +149,7 @@ export type CmsData = {
   collections: CmsCollectionCard[] | null;
   trust: CmsTrustItem[] | null;
   metalPrices: CmsMetalPrices | null;
+  banners: CmsBanner[] | null;
 };
 
 export const EMPTY_CMS: CmsData = {
@@ -101,7 +159,8 @@ export const EMPTY_CMS: CmsData = {
   testimonials: null,
   collections: null,
   trust: null,
-  metalPrices: null
+  metalPrices: null,
+  banners: null
 };
 
 export const COLLECTION_OPTIONS: { key: CollectionKey; label: string }[] = [

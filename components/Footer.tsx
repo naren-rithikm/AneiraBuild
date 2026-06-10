@@ -66,8 +66,19 @@ export default function Footer() {
                     setSubscribed(true);
                   }}
                 >
-                  <input type="email" placeholder="Your email" required />
-                  <button type="submit">Subscribe <span>→</span></button>
+                  <label htmlFor="footer-email" className="sr-only">
+                    Email address
+                  </label>
+                  <input
+                    id="footer-email"
+                    type="email"
+                    placeholder="Your email"
+                    autoComplete="email"
+                    required
+                  />
+                  <button type="submit">
+                    Subscribe <span aria-hidden="true">→</span>
+                  </button>
                 </form>
                 <p>
                   <span className="offer">Enjoy 10% off your first piece</span> when you subscribe.

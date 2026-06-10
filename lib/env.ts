@@ -46,6 +46,21 @@ export const env = createEnv({
     RESEND_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().email().optional(),
     EMAIL_NOTIFY_TO: z.string().email().optional(),
+
+    // Custom admin CMS auth.
+    //   - ADMIN_PASSWORD_HASH: bcrypt hash of the admin password. Generate
+    //     via `npm run admin:hash <yourPassword>`.
+    //   - ADMIN_SESSION_SECRET: HS256 key for the admin JWT cookie. ≥32 chars.
+    //   - ADMIN_USERNAME: cosmetic display name in the panel; auth ignores it.
+    //
+    // BOTH _HASH and _SESSION_SECRET are optional in dev / test so the panel
+    // is usable on a fresh checkout, but `lib/cms/auth.ts` REFUSES to verify
+    // any login when NODE_ENV === 'production' and either is unset. Boot is
+    // still allowed (so deploy probes don't hang), but every login attempt
+    // returns "Admin not configured" until the operator sets them.
+    ADMIN_PASSWORD_HASH: z.string().min(60).optional(),
+    ADMIN_SESSION_SECRET: z.string().min(32).optional(),
+    ADMIN_USERNAME: z.string().min(1).default('admin'),
   },
   client: {
     NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: z.string().min(1),
@@ -69,6 +84,9 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_NOTIFY_TO: process.env.EMAIL_NOTIFY_TO,
+    ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH,
+    ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
+    ADMIN_USERNAME: process.env.ADMIN_USERNAME,
     NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
