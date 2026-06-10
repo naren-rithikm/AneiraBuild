@@ -78,7 +78,7 @@ export default function EditsEditor({ initial }: { initial: CmsEdit[] }) {
 
       <div className="adm-grid">
         {items.map((e, i) => (
-          <article key={e.id + ':' + i} className="adm-card">
+          <article key={e.id} className="adm-card">
             <header className="adm-card-head">
               <strong>{e.title || e.slug || 'New edit'}</strong>
               <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
