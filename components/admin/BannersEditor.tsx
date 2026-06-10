@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { saveBannersAction } from '@/actions/admin';
 import ImageUploader from './ImageUploader';
+import MediaPicker from './MediaPicker';
+import BannerPreview from './BannerPreview';
 import type {
   BannerSlot,
   BannerSurface,
@@ -75,6 +77,7 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
   const [banners, setBanners] = useState<CmsBanner[]>(initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [pickerIndex, setPickerIndex] = useState<number | null>(null);
 
   const update = (i: number, patch: Partial<CmsBanner>) => {
     setBanners((prev) => prev.map((b, idx) => (idx === i ? { ...b, ...patch } : b)));
@@ -82,6 +85,32 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
   const remove = (i: number) =>
     setBanners((prev) => prev.filter((_, idx) => idx !== i));
   const add = () => setBanners((prev) => [...prev, newBanner()]);
+  const duplicate = (i: number) =>
+    setBanners((prev) => {
+      const src = prev[i];
+      if (!src) return prev;
+      const copy: CmsBanner = {
+        ...src,
+        id: 'b' + Math.random().toString(36).slice(2, 8)
+      };
+      const next = prev.slice();
+      next.splice(i + 1, 0, copy);
+      return next;
+    });
+  const moveUp = (i: number) =>
+    setBanners((prev) => {
+      if (i <= 0 || i >= prev.length) return prev;
+      const next = prev.slice();
+      [next[i - 1], next[i]] = [next[i], next[i - 1]];
+      return next;
+    });
+  const moveDown = (i: number) =>
+    setBanners((prev) => {
+      if (i < 0 || i >= prev.length - 1) return prev;
+      const next = prev.slice();
+      [next[i + 1], next[i]] = [next[i], next[i + 1]];
+      return next;
+    });
 
   const save = async () => {
     setBusy(true);
@@ -134,15 +163,49 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
           <article key={b.id + ':' + i} className="adm-card">
             <header className="adm-card-head">
               <strong>{b.eyebrow || b.body || b.titleHtml || 'New banner'}</strong>
-              <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-                <input
-                  type="checkbox"
-                  checked={b.enabled}
-                  onChange={(e) => update(i, { enabled: e.target.checked })}
-                />
-                Enabled
-              </label>
+              <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="adm-btn-ghost adm-btn-tiny"
+                  onClick={() => moveUp(i)}
+                  disabled={i === 0}
+                  aria-label="Move banner up"
+                  title="Move up"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="adm-btn-ghost adm-btn-tiny"
+                  onClick={() => moveDown(i)}
+                  disabled={i === banners.length - 1}
+                  aria-label="Move banner down"
+                  title="Move down"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="adm-btn-ghost adm-btn-tiny"
+                  onClick={() => duplicate(i)}
+                  aria-label="Duplicate banner"
+                  title="Duplicate"
+                >
+                  ⎘
+                </button>
+                <label style={{ display: 'inline-flex', gap: 8, alignItems: 'center', marginLeft: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={b.enabled}
+                    onChange={(e) => update(i, { enabled: e.target.checked })}
+                  />
+                  Enabled
+                </label>
+              </div>
             </header>
+
+            <div className="adm-card-grid">
+              <div className="adm-card-body">
 
             <div className="adm-row">
               <label>
@@ -285,6 +348,29 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
             {b.variant === 'image' && (
               <div>
                 <span className="adm-field-label">Image</span>
+                <div className="adm-image-row">
+                  {b.image ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      className="adm-image-thumb"
+                      src={b.image}
+                      alt="Selected banner background"
+                    />
+                  ) : (
+                    <div
+                      className="adm-image-thumb"
+                      aria-hidden="true"
+                      style={{ background: 'var(--ivory)' }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="adm-btn-ghost adm-btn-tiny"
+                    onClick={() => setPickerIndex(i)}
+                  >
+                    Choose from library
+                  </button>
+                </div>
                 <ImageUploader
                   value={b.image ? [b.image] : []}
                   onChange={(next) => update(i, { image: next[0] ?? '' })}
@@ -333,6 +419,12 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
               </label>
             </div>
 
+              </div>
+              <div className="adm-card-preview">
+                <BannerPreview banner={b} />
+              </div>
+            </div>
+
             <div className="adm-card-foot">
               <button
                 type="button"
@@ -345,6 +437,17 @@ export default function BannersEditor({ initial }: { initial: CmsBanner[] }) {
           </article>
         ))}
       </div>
+
+      {pickerIndex !== null && (
+        <MediaPicker
+          onPick={(url) => {
+            update(pickerIndex, { image: url });
+            setPickerIndex(null);
+          }}
+          onClose={() => setPickerIndex(null)}
+          prefix={'banner-' + (banners[pickerIndex]?.slot ?? 'home-pre-hero')}
+        />
+      )}
     </div>
   );
 }

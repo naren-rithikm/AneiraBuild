@@ -304,3 +304,48 @@
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
+
+/* --- Banners editor: two-column card with live preview --- */
+.adm-card-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+@media (max-width: 1024px) {
+  .adm-card-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.adm-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.adm-card-preview {
+  background: var(--ivory);
+  border: 1px solid var(--line, rgba(15, 26, 44, 0.1));
+  border-radius: 8px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  overflow: hidden;
+}
+.adm-image-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.adm-image-thumb {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--line, rgba(15, 26, 44, 0.12));
+}
+.adm-btn-tiny {
+  padding: 6px 10px;
+  font-size: 12px;
+}
