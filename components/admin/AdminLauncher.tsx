@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { devLoginAction } from '@/actions/admin';
 
@@ -14,17 +13,24 @@ import { devLoginAction } from '@/actions/admin';
  * deliberately undoes the gate.
  */
 export default function AdminLauncher() {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   const launch = async () => {
     setBusy(true);
     try {
-      const res = await devLoginAction();
-      if (res.ok) {
-        router.push('/admin');
-        router.refresh();
+      // Best-effort mint the dev cookie. The route is open in dev regardless
+      // (middleware + layout both skip the cookie gate when NODE_ENV !=
+      // production), so even if the action fails for any reason we still
+      // navigate — the panel will load.
+      try {
+        await devLoginAction();
+      } catch {
+        /* ignore — dev panel doesn't require auth */
       }
+      // Hard navigation so the layout re-runs with the fresh cookie /
+      // server-only env, instead of a soft client transition that can
+      // miss server-component re-renders.
+      window.location.href = '/admin';
     } finally {
       setBusy(false);
     }
