@@ -4,22 +4,27 @@ import bcrypt from 'bcryptjs';
 import { env } from '@/lib/env';
 
 /**
- * Lightweight admin auth — independent of the Shopify customer iron-session.
+ * Admin auth.
  *
  *   ADMIN_PASSWORD_HASH    bcrypt hash of the admin password (≥60 chars).
- *   ADMIN_SESSION_SECRET   HS256 secret for signing the admin JWT cookie.
+ *   ADMIN_SESSION_SECRET   HS256 secret for the admin JWT cookie.
  *
- * In production, BOTH must be set. Without them, `verifyAdminPassword` and
- * `createAdminToken` refuse to operate — login returns "Admin not configured"
- * and existing tokens fail verification on the next request. In dev / test,
- * if a hash is unset we still refuse to verify (no implicit default password)
- * but the bound JWT secret falls back to a deterministic-but-warned dev value
- * so other test code that mints tokens directly does not break.
+ * Behaviour:
+ *   - production with both vars set    → strict bcrypt verify + JWT.
+ *   - production without vars          → login refused ("not configured").
+ *   - dev / test / preview             → passwordless. Any login attempt
+ *     succeeds; cookie presence alone authenticates the admin. The
+ *     floating "Admin" launcher on the storefront jumps straight in.
  *
- * Generate a hash via `npm run admin:hash <password>`.
+ * The dev-only relaxation is gated on `NODE_ENV !== 'production'`, so
+ * deployments to Vercel / a prod-like host keep the strict path automatically.
  */
 
 export const ADMIN_COOKIE = 'aneira_admin';
+
+export function isDevAdminBypass(): boolean {
+  return env.NODE_ENV !== 'production';
+}
 
 function adminConfigured(): boolean {
   return Boolean(env.ADMIN_PASSWORD_HASH && env.ADMIN_SESSION_SECRET);
@@ -41,19 +46,22 @@ function secretKey(): Uint8Array {
 }
 
 /**
- * True only when the operator has actually configured admin credentials.
- * UI uses this to decide whether to even render the login form or to show a
- * "Set ADMIN_PASSWORD_HASH + ADMIN_SESSION_SECRET to enable admin" notice.
+ * In dev: always true (auth is bypassed).
+ * In prod: only true when both ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET
+ * are present in the env.
  */
 export function isAdminConfigured(): boolean {
+  if (isDevAdminBypass()) return true;
   return adminConfigured();
 }
 
 /**
  * Returns true when the supplied password matches the configured bcrypt hash.
- * Returns false on any mismatch, missing hash, or bcrypt error.
+ * In dev, every non-empty password passes (the panel is meant to be friction-free
+ * during local iteration; the floating Admin button skips the form entirely).
  */
 export async function verifyAdminPassword(password: string): Promise<boolean> {
+  if (isDevAdminBypass()) return password.length > 0;
   if (!env.ADMIN_PASSWORD_HASH) return false;
   try {
     return await bcrypt.compare(password, env.ADMIN_PASSWORD_HASH);

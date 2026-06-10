@@ -18,6 +18,7 @@ import PageFade from '@/components/PageFade';
 import MetalPriceBar from '@/components/MetalPriceBar';
 import AnnouncementBarSlot from '@/components/banners/AnnouncementBarSlot';
 import BannerSlot from '@/components/banners/BannerSlot';
+import AdminLauncherSlot from '@/components/admin/AdminLauncherSlot';
 import { getMetalPrices } from '@/lib/cms/public';
 
 export const metadata: Metadata = {
@@ -60,6 +61,7 @@ export default async function RootLayout({
           <RevealObserver />
           <HashScroll />
           <BackToTop />
+          <AdminLauncherSlot />
           <a
             href="https://wa.me/919000000000?text=Hello%20Aneira%2C%20I%27m%20interested%20in"
             className="whatsapp-float"

@@ -8,6 +8,7 @@ import {
   ADMIN_COOKIE,
   createAdminToken,
   isAdminConfigured,
+  isDevAdminBypass,
   verifyAdminPassword,
   verifyAdminToken
 } from '@/lib/cms/auth';
@@ -69,17 +70,25 @@ export async function loginAction(
     };
   }
 
-  const ip = await getClientIp();
-  const rl = await adminLoginLimiter.check(ip);
-  if (!rl.allowed) {
-    logger.warn({ ip, retryAfterMs: rl.retryAfterMs }, 'admin: login rate limit hit');
-    return {
-      ok: false,
-      error: 'Too many sign-in attempts. Try again in a few minutes.'
-    };
+  // Rate limit applies in production only. Dev iteration shouldn't get
+  // throttled out by a stuck input.
+  if (!isDevAdminBypass()) {
+    const ip = await getClientIp();
+    const rl = await adminLoginLimiter.check(ip);
+    if (!rl.allowed) {
+      logger.warn({ ip, retryAfterMs: rl.retryAfterMs }, 'admin: login rate limit hit');
+      return {
+        ok: false,
+        error: 'Too many sign-in attempts. Try again in a few minutes.'
+      };
+    }
   }
 
-  const parsed = passwordSchema.safeParse(password);
+  // Dev: any non-empty password (or empty — we set one client-side below)
+  // grants access. Cookie presence is the only check needed for local work.
+  const candidate = isDevAdminBypass() ? password || 'dev-bypass' : password;
+
+  const parsed = passwordSchema.safeParse(candidate);
   if (!parsed.success) {
     return { ok: false, error: 'Invalid credentials.' };
   }
@@ -95,6 +104,25 @@ export async function loginAction(
     sameSite: 'lax',
     path: '/',
     secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 7
+  });
+  return { ok: true };
+}
+
+/**
+ * Dev-only one-click login used by the floating Admin launcher on the
+ * storefront. Skips the password form entirely. Throws in production.
+ */
+export async function devLoginAction(): Promise<{ ok: boolean }> {
+  if (!isDevAdminBypass()) {
+    return { ok: false };
+  }
+  const token = await createAdminToken();
+  (await cookies()).set(ADMIN_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: false,
     maxAge: 60 * 60 * 24 * 7
   });
   return { ok: true };

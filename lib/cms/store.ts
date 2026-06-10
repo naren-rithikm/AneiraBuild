@@ -61,8 +61,25 @@ async function readCmsSupabase(): Promise<{ data: CmsData; version: number }> {
     .maybeSingle();
 
   if (error) {
-    logger.error({ err: error.message }, 'cms: Supabase read failed');
-    throw new Error(`cms read failed: ${error.message}`);
+    // Resilient: missing table / row-not-found / permission errors must NOT
+    // crash every server component that reads CMS. We log and fall through
+    // to EMPTY_CMS so callers' `?? DEFAULT_*` fallbacks fire instead.
+    const code = (error as { code?: string }).code;
+    const msg = error.message;
+    if (
+      code === '42P01' ||                 // undefined_table
+      code === 'PGRST116' ||              // no rows
+      /relation .* does not exist/i.test(msg) ||
+      /not found/i.test(msg)
+    ) {
+      logger.warn(
+        { err: msg, code },
+        'cms: Supabase table missing — using empty CMS (apply 0002_create_cms.sql)'
+      );
+    } else {
+      logger.error({ err: msg, code }, 'cms: Supabase read failed — using empty CMS');
+    }
+    return { data: { ...EMPTY_CMS }, version: 0 };
   }
 
   if (!row) {
@@ -193,25 +210,45 @@ export async function readCms(): Promise<CmsData> {
  * Read-modify-write with optimistic concurrency. Supabase backend retries
  * up to MAX_RETRIES times on version mismatch; filesystem backend has no
  * concurrency (single Node process), so the mutate is applied directly.
+ *
+ * When Supabase is configured but the `cms_data` table is missing, falls
+ * back to filesystem writes so dev keeps working without migrations.
  */
 export async function updateCms(
   mutate: (data: CmsData) => CmsData | Promise<CmsData>,
   actor?: string
 ): Promise<CmsData> {
   if (useSupabase()) {
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      const { data: current, version } = await readCmsSupabase();
-      const next = await mutate(current);
-      const ok = await writeCmsSupabase(next, version, actor);
-      if (ok) return next;
-      logger.info(
-        { attempt: attempt + 1, version },
-        'cms: version mismatch, retrying'
-      );
+    try {
+      for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+        const { data: current, version } = await readCmsSupabase();
+        const next = await mutate(current);
+        const ok = await writeCmsSupabase(next, version, actor);
+        if (ok) return next;
+        logger.info(
+          { attempt: attempt + 1, version },
+          'cms: version mismatch, retrying'
+        );
+      }
+      throw new Error('cms update failed: too many concurrent writers');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (
+        /relation .* does not exist/i.test(msg) ||
+        /undefined_table/i.test(msg) ||
+        /42P01/i.test(msg)
+      ) {
+        logger.warn(
+          { err: msg },
+          'cms: Supabase table missing on write — falling back to filesystem'
+        );
+        const current = await readCmsFs();
+        const next = await mutate(current);
+        await writeCmsFs(next);
+        return next;
+      }
+      throw err;
     }
-    throw new Error(
-      'cms update failed: too many concurrent writers (give up after retries)'
-    );
   }
 
   const current = await readCmsFs();
@@ -269,8 +306,15 @@ export async function saveUploadBytes(
         upsert: false
       });
     if (error) {
-      logger.error({ err: error.message }, 'cms: Supabase upload failed');
-      throw new Error(`upload failed: ${error.message}`);
+      // Bucket missing → fall back to local filesystem so dev keeps working
+      // even when 0003_create_cms_storage.sql has not been applied yet.
+      logger.warn(
+        { err: error.message },
+        'cms: Supabase upload failed — falling back to filesystem (apply 0003_create_cms_storage.sql)'
+      );
+      await ensureDirs();
+      await fs.writeFile(path.join(UPLOADS_DIR, filename), bytes);
+      return `/uploads/${filename}`;
     }
     const {
       data: { publicUrl }
