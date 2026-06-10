@@ -9,11 +9,19 @@ const LINKS = [
   { href: '/admin/products', label: 'Products' },
   { href: '/admin/banner', label: 'Hero Banner' },
   { href: '/admin/banners', label: 'Campaign Banners' },
-  { href: '/admin/journals', label: 'Journal' },
+  { href: '/admin/journals', label: 'Journal cards' },
+  { href: '/admin/edits', label: 'Editorial Edits' },
   { href: '/admin/testimonials', label: 'Testimonials' },
   { href: '/admin/collections', label: 'Collections' },
   { href: '/admin/trust', label: 'Trust Strip' },
-  { href: '/admin/metal-prices', label: 'Gold / Silver Rates' }
+  { href: '/admin/metal-prices', label: 'Gold / Silver Rates' },
+  { href: '/admin/faq', label: 'FAQ' },
+  { href: '/admin/policies', label: 'Policies' },
+  { href: '/admin/atelier', label: 'Atelier' },
+  { href: '/admin/maison', label: 'Maison' },
+  { href: '/admin/care', label: 'Care Guides' },
+  { href: '/admin/press', label: 'Press' },
+  { href: '/admin/media', label: 'Media Library' }
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
