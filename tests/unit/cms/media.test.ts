@@ -65,4 +65,19 @@ describe('deleteMedia', () => {
     mockBucket({ removeError: { message: 'forbidden' } });
     await expect(deleteMedia('a.jpg')).rejects.toThrow('forbidden');
   });
+
+  test('rejects path with traversal segment', async () => {
+    mockBucket({});
+    await expect(deleteMedia('../etc/passwd')).rejects.toThrow('invalid path');
+  });
+
+  test('rejects path starting with /', async () => {
+    mockBucket({});
+    await expect(deleteMedia('/abs.jpg')).rejects.toThrow('invalid path');
+  });
+
+  test('rejects path with backslash', async () => {
+    mockBucket({});
+    await expect(deleteMedia('a\\b.jpg')).rejects.toThrow('invalid path');
+  });
 });

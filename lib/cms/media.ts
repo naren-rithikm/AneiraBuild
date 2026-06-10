@@ -12,19 +12,28 @@ export type MediaItem = {
 
 export async function listMedia(limit = 200, offset = 0): Promise<MediaItem[]> {
   const supabase = getSupabase();
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .list('', { limit, offset, sortBy: { column: 'created_at', order: 'desc' } });
-  if (error) return [];
+  const bucket = supabase.storage.from(BUCKET);
+  const { data, error } = await bucket.list('', {
+    limit,
+    offset,
+    sortBy: { column: 'created_at', order: 'desc' },
+  });
+  if (error) {
+    console.error('[media] listMedia failed:', error.message);
+    return [];
+  }
   return (data ?? []).map((o) => ({
     path: o.name,
-    publicUrl: supabase.storage.from(BUCKET).getPublicUrl(o.name).data.publicUrl,
+    publicUrl: bucket.getPublicUrl(o.name).data.publicUrl,
     bytes: o.metadata?.size ?? 0,
     createdAt: o.created_at ?? new Date().toISOString(),
   }));
 }
 
 export async function deleteMedia(path: string): Promise<void> {
+  if (path.includes('..') || path.startsWith('/') || path.includes('\\')) {
+    throw new Error('invalid path');
+  }
   const supabase = getSupabase();
   const { error } = await supabase.storage.from(BUCKET).remove([path]);
   if (error) throw new Error(error.message);
