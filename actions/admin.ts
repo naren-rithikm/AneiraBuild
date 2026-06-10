@@ -63,6 +63,12 @@ const adminUploadLimiter = rateLimiter({
   prefix: 'admin:upload'
 });
 
+const adminDeleteLimiter = rateLimiter({
+  windowMs: 60 * 60_000,
+  max: 60,
+  prefix: 'admin:delete'
+});
+
 async function getClientIp(): Promise<string> {
   const h = await headers();
   const xff = h.get('x-forwarded-for');
@@ -571,6 +577,13 @@ const mediaPathSchema = z.string().min(1).max(512);
 
 export async function deleteMediaAction(path: string): Promise<void> {
   await requireAdmin();
+  if (!isDevAdminBypass()) {
+    const ip = await getClientIp();
+    const rl = await adminDeleteLimiter.check(ip);
+    if (!rl.allowed) {
+      throw new Error('Delete rate limit reached. Try again in an hour.');
+    }
+  }
   const parsed = mediaPathSchema.safeParse(path);
   if (!parsed.success) throw new Error('invalid path');
   await deleteMedia(parsed.data);
