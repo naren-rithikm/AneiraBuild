@@ -6,6 +6,18 @@ import { useEffect, useRef } from 'react';
 import { cartSubtotal, inr, lineKey, useStore } from './StoreProvider';
 import { getProduct } from '@/lib/products';
 
+export type CartUpsellPayload = {
+  id: string;
+  eyebrow: string;
+  body: string;
+  ctaText: string;
+  ctaHref: string;
+  surface: import('@/lib/cms/types').BannerSurface;
+  textColor: import('@/lib/cms/types').BannerTextColor;
+  /** Pre-sanitized title HTML, server-side. Empty string if no title. */
+  titleHtmlSafe: string;
+};
+
 const goToCheckout = (checkoutUrl: string | null, fallbackToast: (m: string) => void) => {
   if (checkoutUrl) {
     window.location.href = checkoutUrl;
@@ -14,7 +26,30 @@ const goToCheckout = (checkoutUrl: string | null, fallbackToast: (m: string) => 
   fallbackToast('Checkout opens once a real Shopify cart is wired');
 };
 
-export default function Drawers() {
+function DrawerBanner({ banner }: { banner: CartUpsellPayload }) {
+  return (
+    <aside
+      className={`drawer-banner drawer-banner--${banner.surface} drawer-banner-text--${banner.textColor}`}
+      data-banner-id={banner.id}
+    >
+      {banner.eyebrow && <span className="drawer-banner-eyebrow">{banner.eyebrow}</span>}
+      {banner.titleHtmlSafe && (
+        <h4
+          className="drawer-banner-title"
+          dangerouslySetInnerHTML={{ __html: banner.titleHtmlSafe }}
+        />
+      )}
+      {banner.body && <p className="drawer-banner-body">{banner.body}</p>}
+      {banner.ctaText && banner.ctaHref && (
+        <a className="drawer-banner-cta" href={banner.ctaHref}>
+          {banner.ctaText} <span aria-hidden="true">→</span>
+        </a>
+      )}
+    </aside>
+  );
+}
+
+export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload | null }) {
   const {
     drawer,
     cart,
@@ -193,6 +228,7 @@ export default function Drawers() {
               );
             })
           )}
+          {cart.length > 0 && cartUpsell && <DrawerBanner banner={cartUpsell} />}
         </div>
         {cart.length > 0 && (
           <div className="drawer-side-foot">
