@@ -111,7 +111,7 @@ export default function MediaPicker({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={m.publicUrl}
-                  alt={m.path}
+                  alt={`Media file ${m.path}`}
                   width={120}
                   height={120}
                   loading="lazy"
@@ -119,7 +119,9 @@ export default function MediaPicker({
               </button>
             ))}
             {filtered.length === 0 && (
-              <p className="adm-modal-msg">No media matches your search.</p>
+              <p className="adm-modal-msg" role="status" aria-live="polite">
+                No media matches your search.
+              </p>
             )}
           </div>
         )}
