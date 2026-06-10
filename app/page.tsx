@@ -10,6 +10,7 @@ import {
   getTestimonials,
   getTrust
 } from '@/lib/cms/public';
+import { cleanCmsHtml } from '@/lib/cms/sanitize';
 
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>
@@ -71,7 +72,7 @@ export default async function HomePage() {
                     <span
                       key={wi}
                       className="word"
-                      dangerouslySetInnerHTML={{ __html: word + ' ' }}
+                      dangerouslySetInnerHTML={{ __html: cleanCmsHtml(word) + ' ' }}
                     />
                   ))}
                 </span>
@@ -124,7 +125,7 @@ export default async function HomePage() {
                   <div className="col-card-eyebrow">{c.eyebrow}</div>
                   <h3
                     className="col-card-title"
-                    dangerouslySetInnerHTML={{ __html: c.titleHtml }}
+                    dangerouslySetInnerHTML={{ __html: cleanCmsHtml(c.titleHtml) }}
                   />
                   <span className="col-card-cta">
                     {c.ctaText} <span>→</span>

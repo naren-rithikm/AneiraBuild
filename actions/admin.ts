@@ -1,15 +1,24 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import {
   ADMIN_COOKIE,
   createAdminToken,
-  getAdminPassword,
+  isAdminConfigured,
+  verifyAdminPassword,
   verifyAdminToken
 } from '@/lib/cms/auth';
-import { readCms, saveUpload, updateCms } from '@/lib/cms/store';
+import { readCms, saveUploadBytes, updateCms } from '@/lib/cms/store';
+import {
+  ALLOWED_EXTENSIONS,
+  UploadValidationError,
+  validateImageUpload
+} from '@/lib/cms/upload-validate';
+import { rateLimiter } from '@/lib/rate-limit';
+import { logger } from '@/lib/logger';
 import type {
   CmsCollectionCard,
   CmsHero,
@@ -20,16 +29,67 @@ import type {
   CmsTrustItem
 } from '@/lib/cms/types';
 
+// ── rate limiters ───────────────────────────────────────────────────────
+
+const adminLoginLimiter = rateLimiter({
+  windowMs: 15 * 60_000,
+  max: 5,
+  prefix: 'admin:login'
+});
+
+const adminUploadLimiter = rateLimiter({
+  windowMs: 60 * 60_000,
+  max: 30,
+  prefix: 'admin:upload'
+});
+
+async function getClientIp(): Promise<string> {
+  const h = await headers();
+  const xff = h.get('x-forwarded-for');
+  if (xff) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return h.get('x-real-ip') ?? 'anonymous';
+}
+
 // ── auth ────────────────────────────────────────────────────────────────
+
+const passwordSchema = z.string().min(1).max(200);
 
 export async function loginAction(
   password: string
 ): Promise<{ ok: boolean; error?: string }> {
-  if (password !== getAdminPassword()) {
-    return { ok: false, error: 'Incorrect password.' };
+  if (!isAdminConfigured()) {
+    return {
+      ok: false,
+      error:
+        'Admin is not configured for this deployment. Set ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET.'
+    };
   }
+
+  const ip = await getClientIp();
+  const rl = await adminLoginLimiter.check(ip);
+  if (!rl.allowed) {
+    logger.warn({ ip, retryAfterMs: rl.retryAfterMs }, 'admin: login rate limit hit');
+    return {
+      ok: false,
+      error: 'Too many sign-in attempts. Try again in a few minutes.'
+    };
+  }
+
+  const parsed = passwordSchema.safeParse(password);
+  if (!parsed.success) {
+    return { ok: false, error: 'Invalid credentials.' };
+  }
+
+  const ok = await verifyAdminPassword(parsed.data);
+  if (!ok) {
+    return { ok: false, error: 'Invalid credentials.' };
+  }
+
   const token = await createAdminToken();
-  cookies().set(ADMIN_COOKIE, token, {
+  (await cookies()).set(ADMIN_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
@@ -40,41 +100,79 @@ export async function loginAction(
 }
 
 export async function logoutAction(): Promise<void> {
-  cookies().delete(ADMIN_COOKIE);
+  (await cookies()).delete(ADMIN_COOKIE);
   redirect('/admin/login');
 }
 
 async function requireAdmin(): Promise<void> {
-  const token = cookies().get(ADMIN_COOKIE)?.value;
+  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
   if (!(await verifyAdminToken(token))) {
     throw new Error('Not authorised.');
   }
 }
 
-// Refresh every public surface that reads CMS content.
+// ── revalidation helpers ────────────────────────────────────────────────
+
+const COLLECTION_HANDLES = ['everyday-gold', 'bridal-gold', 'lab-diamond', 'silver'];
+
 function revalidatePublic() {
-  revalidatePath('/');
+  revalidatePath('/', 'layout');
   revalidatePath('/shop');
-  revalidatePath('/shop/[filter]', 'page');
-  revalidatePath('/product/[id]', 'page');
+  for (const h of COLLECTION_HANDLES) {
+    revalidatePath(`/shop/${h}`);
+  }
+}
+
+function revalidateProduct(handle: string) {
+  revalidatePath(`/product/${handle}`);
+  revalidatePath('/shop');
 }
 
 // ── image upload ─────────────────────────────────────────────────────────
+
+const uploadPrefixSchema = z
+  .string()
+  .max(40)
+  .regex(/^[a-z0-9-]*$/i, 'Prefix may only contain letters, digits, and hyphens.')
+  .optional();
 
 export async function uploadImageAction(
   formData: FormData
 ): Promise<{ url?: string; error?: string }> {
   await requireAdmin();
+
+  const ip = await getClientIp();
+  const rl = await adminUploadLimiter.check(ip);
+  if (!rl.allowed) {
+    return { error: 'Upload rate limit reached. Try again in an hour.' };
+  }
+
   const file = formData.get('file');
-  if (!(file instanceof File) || file.size === 0) {
-    return { error: 'No file provided.' };
+  if (!(file instanceof File)) return { error: 'No file provided.' };
+
+  const prefixRaw = formData.get('prefix');
+  const prefixParsed = uploadPrefixSchema.safeParse(
+    typeof prefixRaw === 'string' ? prefixRaw : undefined
+  );
+  if (!prefixParsed.success) {
+    return { error: 'Prefix may only contain letters, digits, and hyphens.' };
   }
-  if (file.size > 8 * 1024 * 1024) {
-    return { error: 'Image must be under 8 MB.' };
+
+  try {
+    const validated = await validateImageUpload(file);
+    const url = await saveUploadBytes(
+      validated.bytes,
+      validated.ext,
+      prefixParsed.data || 'img'
+    );
+    return { url };
+  } catch (err) {
+    if (err instanceof UploadValidationError) {
+      return { error: err.message };
+    }
+    logger.error({ err }, 'admin: upload unexpected error');
+    return { error: 'Upload failed. Please try again.' };
   }
-  const prefix = (formData.get('prefix') as string) || 'img';
-  const url = await saveUpload(file, prefix);
-  return { url };
 }
 
 // ── products ───────────────────────────────────────────────────────────
@@ -87,31 +185,83 @@ const slugify = (s: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
 
-export type ProductInput = Omit<CmsProduct, 'createdAt'> & { createdAt?: string };
+const collectionKeySchema = z.enum([
+  'everyday-gold',
+  'bridal-gold',
+  'lab-diamond',
+  'silver'
+]);
+
+const handleSchema = z
+  .string()
+  .min(2)
+  .max(80)
+  .regex(/^[a-z0-9-]+$/, 'Handle may only contain lowercase letters, digits, and hyphens.');
+
+const relativeImageUrl = z
+  .string()
+  .max(300)
+  .refine(
+    (v) => v === '' || /^(\/uploads\/|https:\/\/)/.test(v),
+    'Image URL must be either an /uploads/ path or an https URL.'
+  );
+
+const specSchema = z.object({
+  label: z.string().max(80),
+  value: z.string().max(200)
+});
+
+const productSchema = z.object({
+  id: z.string().max(80).optional(),
+  name: z.string().min(1).max(120),
+  collection: z.string().min(1).max(120),
+  collectionKey: collectionKeySchema,
+  price: z.coerce.number().nonnegative().max(100_000_000),
+  description: z.string().max(5000).default(''),
+  coverImage: relativeImageUrl.default(''),
+  images: z.array(relativeImageUrl).max(20).default([]),
+  specs: z.array(specSchema).max(40).default([]),
+  sizes: z.array(z.string().max(40)).max(20).default([]),
+  signature: z.coerce.boolean().default(false),
+  related: z.array(handleSchema).max(20).default([])
+});
+
+export type ProductInput = z.input<typeof productSchema>;
 
 export async function saveProductAction(
   input: ProductInput
 ): Promise<{ ok: boolean; id: string; error?: string }> {
   await requireAdmin();
-  if (!input.name.trim()) return { ok: false, id: '', error: 'Name is required.' };
+  const parsed = productSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      id: '',
+      error: parsed.error.issues[0]?.message ?? 'Invalid product input.'
+    };
+  }
+  const v = parsed.data;
+  const id = v.id?.trim() || slugify(v.name);
+  if (!handleSchema.safeParse(id).success) {
+    return { ok: false, id: '', error: 'Invalid product handle.' };
+  }
 
-  const id = input.id?.trim() || slugify(input.name);
   const data = await readCms();
   const existing = data.products.find((p) => p.id === id);
 
   const product: CmsProduct = {
     id,
-    name: input.name.trim(),
-    collection: input.collection,
-    collectionKey: input.collectionKey,
-    price: Number(input.price) || 0,
-    description: input.description ?? '',
-    coverImage: input.coverImage ?? '',
-    images: input.images ?? [],
-    specs: (input.specs ?? []).filter((s) => s.label.trim() || s.value.trim()),
-    sizes: (input.sizes ?? []).filter((s) => s.trim()),
-    signature: Boolean(input.signature),
-    related: input.related ?? [],
+    name: v.name.trim(),
+    collection: v.collection,
+    collectionKey: v.collectionKey,
+    price: v.price,
+    description: v.description,
+    coverImage: v.coverImage,
+    images: v.images,
+    specs: v.specs.filter((s) => s.label.trim() || s.value.trim()),
+    sizes: v.sizes.filter((s) => s.trim()),
+    signature: v.signature,
+    related: v.related,
     createdAt: existing?.createdAt ?? new Date().toISOString()
   };
 
@@ -121,30 +271,98 @@ export async function saveProductAction(
       ? d.products.map((p) => (p.id === id ? product : p))
       : [product, ...d.products]
   }));
-  revalidatePublic();
+  revalidateProduct(id);
   return { ok: true, id };
 }
 
 export async function deleteProductAction(id: string): Promise<void> {
   await requireAdmin();
+  const parsed = handleSchema.safeParse(id);
+  if (!parsed.success) throw new Error('Invalid product handle.');
   await updateCms((d) => ({
     ...d,
-    products: d.products.filter((p) => p.id !== id)
+    products: d.products.filter((p) => p.id !== parsed.data)
   }));
-  revalidatePublic();
+  revalidateProduct(parsed.data);
 }
 
 // ── site content (whole-list saves keep the editors simple) ──────────────
 
+const relativeHref = z
+  .string()
+  .max(300)
+  .refine(
+    (v) => v.startsWith('/') || v.startsWith('mailto:') || v.startsWith('tel:'),
+    'Must be a relative path or mailto:/tel: URI.'
+  );
+
+const heroSchema = z.object({
+  label: z.string().max(120),
+  titleLines: z.array(z.string().max(200)).max(6),
+  primaryCtaText: z.string().max(80),
+  primaryCtaHref: relativeHref,
+  secondaryCtaText: z.string().max(80),
+  secondaryCtaHref: relativeHref,
+  backgroundImage: relativeImageUrl
+});
+
+const journalSchema = z.object({
+  id: z.string().max(80),
+  tag: z.string().max(80),
+  read: z.string().max(40),
+  image: relativeImageUrl,
+  title: z.string().max(200),
+  excerpt: z.string().max(800)
+});
+
+const testimonialSchema = z.object({
+  id: z.string().max(80),
+  quote: z.string().max(1000),
+  name: z.string().max(120),
+  context: z.string().max(200),
+  avatar: relativeImageUrl
+});
+
+const collectionCardSchema = z.object({
+  key: collectionKeySchema,
+  eyebrow: z.string().max(40),
+  titleHtml: z.string().max(200),
+  ctaText: z.string().max(80),
+  href: relativeHref,
+  image: relativeImageUrl
+});
+
+const trustItemSchema = z.object({
+  id: z.string().max(80),
+  title: z.string().max(120),
+  body: z.string().max(400)
+});
+
+const metalPricesSchema = z.object({
+  gold24: z.coerce.number().nonnegative().max(1_000_000),
+  gold22: z.coerce.number().nonnegative().max(1_000_000),
+  gold18: z.coerce.number().nonnegative().max(1_000_000),
+  silver: z.coerce.number().nonnegative().max(1_000_000),
+  show: z.coerce.boolean()
+});
+
+function firstIssue(parsed: { error: z.ZodError }): string {
+  return parsed.error.issues[0]?.message ?? 'Invalid input.';
+}
+
 export async function saveHeroAction(hero: CmsHero): Promise<void> {
   await requireAdmin();
-  await updateCms((d) => ({ ...d, hero }));
+  const parsed = heroSchema.safeParse(hero);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, hero: parsed.data }));
   revalidatePath('/');
 }
 
 export async function saveJournalsAction(journals: CmsJournal[]): Promise<void> {
   await requireAdmin();
-  await updateCms((d) => ({ ...d, journals }));
+  const parsed = z.array(journalSchema).max(20).safeParse(journals);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, journals: parsed.data }));
   revalidatePath('/');
 }
 
@@ -152,7 +370,9 @@ export async function saveTestimonialsAction(
   testimonials: CmsTestimonial[]
 ): Promise<void> {
   await requireAdmin();
-  await updateCms((d) => ({ ...d, testimonials }));
+  const parsed = z.array(testimonialSchema).max(20).safeParse(testimonials);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, testimonials: parsed.data }));
   revalidatePath('/');
 }
 
@@ -160,13 +380,17 @@ export async function saveCollectionsAction(
   collections: CmsCollectionCard[]
 ): Promise<void> {
   await requireAdmin();
-  await updateCms((d) => ({ ...d, collections }));
+  const parsed = z.array(collectionCardSchema).max(8).safeParse(collections);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, collections: parsed.data }));
   revalidatePath('/');
 }
 
 export async function saveTrustAction(trust: CmsTrustItem[]): Promise<void> {
   await requireAdmin();
-  await updateCms((d) => ({ ...d, trust }));
+  const parsed = z.array(trustItemSchema).max(8).safeParse(trust);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, trust: parsed.data }));
   revalidatePath('/');
 }
 
@@ -174,9 +398,11 @@ export async function saveMetalPricesAction(
   prices: Omit<CmsMetalPrices, 'updatedAt'>
 ): Promise<void> {
   await requireAdmin();
+  const parsed = metalPricesSchema.safeParse(prices);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({
     ...d,
-    metalPrices: { ...prices, updatedAt: new Date().toISOString() }
+    metalPrices: { ...parsed.data, updatedAt: new Date().toISOString() }
   }));
   revalidatePath('/', 'layout');
 }

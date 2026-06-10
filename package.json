@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "check:shopify": "tsx scripts/check-shopify.ts",
+    "admin:hash": "tsx scripts/admin-hash.ts",
     "codegen": "graphql-codegen",
     "codegen:watch": "graphql-codegen --watch",
     "test": "vitest",
@@ -22,6 +23,7 @@
     "@t3-oss/env-nextjs": "^0.13.11",
     "@upstash/ratelimit": "^2.0.8",
     "@upstash/redis": "^1.38.0",
+    "bcryptjs": "^3.0.3",
     "cookies-next": "^4.3.0",
     "iron-session": "^8.0.4",
     "jose": "^6.2.3",
@@ -39,6 +41,7 @@
   "devDependencies": {
     "@graphql-codegen/cli": "^7.1.1",
     "@shopify/api-codegen-preset": "^2.0.0",
+    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^20.14.10",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",

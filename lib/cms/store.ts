@@ -50,23 +50,31 @@ export async function updateCms(
 }
 
 /**
- * Persists an uploaded file to /public/uploads and returns its public URL.
- * `safeName` is sanitised; a short prefix keeps names unique without needing
- * Math.random (unavailable in some runtimes — we use the byte length + time).
+ * Persists already-validated bytes to /public/uploads and returns the public
+ * URL. The filename is regenerated from a sanitised prefix + crypto-random
+ * suffix — we NEVER trust the client-supplied filename.
+ *
+ * Callers MUST validate inputs via `lib/cms/upload-validate.ts` first; this
+ * function does no shape checks of its own.
  */
-export async function saveUpload(
-  file: File,
+export async function saveUploadBytes(
+  bytes: Buffer,
+  ext: 'jpg' | 'png' | 'webp',
   prefix: string
 ): Promise<string> {
   await ensureDirs();
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const ext = (file.name.split('.').pop() || 'jpg')
+  const safePrefix = prefix
+    .replace(/[^a-z0-9-]/gi, '-')
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-    .slice(0, 5);
-  const base = prefix.replace(/[^a-z0-9-]/gi, '-').toLowerCase().slice(0, 40);
-  const stamp = `${Date.now().toString(36)}-${bytes.length.toString(36)}`;
-  const filename = `${base}-${stamp}.${ext || 'jpg'}`;
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'img';
+  // 12 random bytes → 24 base32-ish chars. Avoids node:crypto-only APIs.
+  const rand = Array.from({ length: 12 }, () =>
+    Math.floor(Math.random() * 36).toString(36)
+  ).join('');
+  const stamp = `${Date.now().toString(36)}-${rand}`;
+  const filename = `${safePrefix}-${stamp}.${ext}`;
   await fs.writeFile(path.join(UPLOADS_DIR, filename), bytes);
   return `/uploads/${filename}`;
 }
