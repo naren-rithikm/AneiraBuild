@@ -90,3 +90,89 @@ describe('Stage B Zod schemas — rejection', () => {
     } as never)).toThrow();
   });
 });
+
+describe('Stage B Zod schemas — XSS / URL safety', () => {
+  test('editSchema rejects javascript: scheme in heroImage', () => {
+    expect(() => editSchema.parse({
+      id: 'e1', slug: 'x', title: 'x', eyebrow: '',
+      heroImage: 'javascript:alert(1)',
+      body: '', pieces: [], validFrom: null, validUntil: null, enabled: true,
+    })).toThrow();
+  });
+
+  test('editSchema rejects data: scheme in heroImage', () => {
+    expect(() => editSchema.parse({
+      id: 'e1', slug: 'x', title: 'x', eyebrow: '',
+      heroImage: 'data:text/html,<script>',
+      body: '', pieces: [], validFrom: null, validUntil: null, enabled: true,
+    })).toThrow();
+  });
+
+  test('editSchema accepts https URL in heroImage', () => {
+    expect(() => editSchema.parse({
+      id: 'e1', slug: 'x', title: 'x', eyebrow: '',
+      heroImage: 'https://cdn.example/h.jpg',
+      body: '', pieces: [], validFrom: null, validUntil: null, enabled: true,
+    })).not.toThrow();
+  });
+
+  test('editSchema accepts relative path /uploads/x.jpg in heroImage', () => {
+    expect(() => editSchema.parse({
+      id: 'e1', slug: 'x', title: 'x', eyebrow: '',
+      heroImage: '/uploads/x.jpg',
+      body: '', pieces: [], validFrom: null, validUntil: null, enabled: true,
+    })).not.toThrow();
+  });
+
+  test('atelierSchema rejects non-map URL in flagshipMapEmbed', () => {
+    expect(() => atelierSchema.parse({
+      flagshipAddress: '', flagshipMapEmbed: 'https://evil.example/iframe',
+      hours: [], phone: '', whatsapp: '', email: '',
+      bookingNote: '',
+      travelOptions: { inStore: false, videoCall: false, homeVisit: false, homeVisitNote: '' },
+    })).toThrow();
+  });
+
+  test('atelierSchema rejects javascript: in flagshipMapEmbed', () => {
+    expect(() => atelierSchema.parse({
+      flagshipAddress: '', flagshipMapEmbed: 'javascript:alert(1)',
+      hours: [], phone: '', whatsapp: '', email: '',
+      bookingNote: '',
+      travelOptions: { inStore: false, videoCall: false, homeVisit: false, homeVisitNote: '' },
+    })).toThrow();
+  });
+
+  test('atelierSchema accepts Google Maps embed URL', () => {
+    expect(() => atelierSchema.parse({
+      flagshipAddress: 'Chennai', flagshipMapEmbed: 'https://www.google.com/maps/embed?pb=foo',
+      hours: [], phone: '', whatsapp: '', email: 'h@a.co',
+      bookingNote: '',
+      travelOptions: { inStore: true, videoCall: false, homeVisit: false, homeVisitNote: '' },
+    })).not.toThrow();
+  });
+
+  test('atelierSchema rejects malformed email', () => {
+    expect(() => atelierSchema.parse({
+      flagshipAddress: 'x', flagshipMapEmbed: '',
+      hours: [], phone: '', whatsapp: '', email: 'not-an-email',
+      bookingNote: '',
+      travelOptions: { inStore: true, videoCall: false, homeVisit: false, homeVisitNote: '' },
+    })).toThrow();
+  });
+
+  test('atelierSchema accepts empty email (unset)', () => {
+    expect(() => atelierSchema.parse({
+      flagshipAddress: 'x', flagshipMapEmbed: '',
+      hours: [], phone: '', whatsapp: '', email: '',
+      bookingNote: '',
+      travelOptions: { inStore: true, videoCall: false, homeVisit: false, homeVisitNote: '' },
+    })).not.toThrow();
+  });
+
+  test('careTopicSchema rejects vbscript: in image', () => {
+    expect(() => careTopicSchema.parse({
+      id: 'c1', slug: 'gold', title: 'x', excerpt: '',
+      bodyHtml: '', image: 'vbscript:msgbox',
+    })).toThrow();
+  });
+});

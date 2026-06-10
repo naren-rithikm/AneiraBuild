@@ -19,12 +19,49 @@ const isoDateOrNull = z
   .or(z.literal('').transform(() => null));
 const trimmed = (max: number) =>
   z.string().trim().max(max);
-const url = z.string().trim().url().or(z.literal(''));
+
+/**
+ * Safe URL allowlist for CMS-supplied URLs that flow into `<img src>`,
+ * `<a href>`, or `<iframe src>`. Allows:
+ *   - http: / https: absolute URLs
+ *   - mailto: / tel: contact URLs (a/href only — never src)
+ *   - leading-slash relative paths
+ *   - empty string (means "unset")
+ *
+ * Rejects: javascript:, data:, vbscript:, file:, blob:, about:, etc.
+ */
+const SAFE_URL_RE = /^(?:https?:\/\/|mailto:|tel:|\/[^/])/;
+const url = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine(
+    (s) => s === '' || SAFE_URL_RE.test(s),
+    'must be http/https, mailto:, tel:, or a relative path starting with /',
+  );
+
+/**
+ * Map-embed URLs are dropped straight into `<iframe src>`. Restrict to
+ * known map providers' embed endpoints. Empty string = no map.
+ */
+const MAP_EMBED_HOST_RE =
+  /^https:\/\/(?:www\.)?(?:google\.com\/maps\/embed|openstreetmap\.org\/export\/embed)/i;
+const mapEmbedUrl = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine(
+    (s) => s === '' || MAP_EMBED_HOST_RE.test(s),
+    'must be a Google Maps or OpenStreetMap embed URL',
+  );
+
 const handle = z
   .string()
   .trim()
   .regex(/^[a-z0-9-]*$/, 'lowercase, digits, hyphen only')
   .max(80);
+
+const email = z.string().trim().email().max(160).or(z.literal(''));
 
 export const editSchema = z.object({
   id: trimmed(64).min(1),
@@ -71,14 +108,14 @@ export const faqSchema = z.array(faqEntrySchema).max(500);
 
 export const atelierSchema = z.object({
   flagshipAddress: trimmed(400),
-  flagshipMapEmbed: url,
+  flagshipMapEmbed: mapEmbedUrl,
   hours: z.array(z.object({
     day: trimmed(40),
     hours: trimmed(60),
   })).max(14),
   phone: trimmed(40),
   whatsapp: trimmed(40),
-  email: trimmed(160),
+  email,
   bookingNote: trimmed(400),
   travelOptions: z.object({
     inStore: z.boolean(),
@@ -143,7 +180,7 @@ export const journalArticleSchema = z.object({
   image: url,
   title: trimmed(200),
   excerpt: trimmed(400),
-  bodyHtml: trimmed(60_000),
+  bodyHtml: trimmed(40_000),
   author: trimmed(120),
   publishedAt: z.string().datetime({ offset: true }).or(z.literal('')),
   pullquote: trimmed(800).optional(),
@@ -151,7 +188,7 @@ export const journalArticleSchema = z.object({
   enabled: z.boolean(),
 }) satisfies z.ZodType<CmsJournalArticle>;
 
-export const journalArticlesSchema = z.array(journalArticleSchema).max(500);
+export const journalArticlesSchema = z.array(journalArticleSchema).max(200);
 
 // Extend the existing testimonial schema (optional rating now)
 export const testimonialSchema = z.object({
