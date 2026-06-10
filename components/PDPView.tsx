@@ -33,10 +33,14 @@ const CHEVRON = (
 
 export default function PDPView({
   product,
-  related = []
+  related = [],
+  pdpMidBanner = null
 }: {
   product: FEProduct;
   related?: FEProduct[];
+  /** Server-rendered banner injected between the accordion and the
+   * related-products belt. Passed from app/product/[id]/page.tsx. */
+  pdpMidBanner?: React.ReactNode;
 }) {
   const router = useRouter();
   const { addToCart, toggleWishlist, isWished, checkoutUrl, showToast } = useStore();
@@ -378,6 +382,8 @@ export default function PDPView({
             </div>
           </div>
         </div>
+
+        {pdpMidBanner}
 
         {related.length > 0 && (
           <div className="related">

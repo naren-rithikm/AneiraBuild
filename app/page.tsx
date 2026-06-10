@@ -11,6 +11,7 @@ import {
   getTrust
 } from '@/lib/cms/public';
 import { cleanCmsHtml } from '@/lib/cms/sanitize';
+import BannerSlot from '@/components/banners/BannerSlot';
 
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>
@@ -44,6 +45,7 @@ export default async function HomePage() {
 
   return (
     <div id="view-home" className="view">
+      <BannerSlot slot="home-pre-hero" />
       <HeroParallax />
       <header className="hero">
         <div

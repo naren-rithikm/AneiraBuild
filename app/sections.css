@@ -1,0 +1,242 @@
+/* ============================================================
+ * Stage 2 — Section primitives + design-token extensions.
+ *
+ * Adds: `.container--narrow`, `.pad-*`, `.surface-*`, `.section-head--center`,
+ * `.account-nav` / `.account-nav-item`, semantic color tokens.
+ *
+ * Imported AFTER globals.css and enhancements.css so it can override
+ * narrow patterns without re-declaring every brand rule.
+ * ========================================================== */
+
+:root {
+  /* Narrow editorial container — for journal body, legal pages, atelier copy. */
+  --container-narrow: 880px;
+  /* Padding scale tokens — replaces inline section padding overrides. */
+  --pad-tight: clamp(48px, 8vh, 88px);
+  --pad-normal: clamp(72px, 12vh, 140px);
+  --pad-tall: clamp(120px, 18vh, 200px);
+  /* Semantic color tokens — used across components instead of raw hex. */
+  --danger: #B7434E;        /* warm coral, complements gold */
+  --success: #4A6B5C;       /* deep moss */
+  --warn: #B0813A;          /* aged brass */
+  --danger-soft: rgba(183, 67, 78, 0.12);
+  --success-soft: rgba(74, 107, 92, 0.12);
+}
+
+/* ── Container variants ───────────────────────────────────── */
+.container--narrow {
+  max-width: var(--container-narrow);
+}
+
+/* ── Section padding helpers (use on a Container with `pad="..."`) ── */
+.pad-tight .pad-block,
+.pad-tight {
+  padding-top: var(--pad-tight);
+  padding-bottom: var(--pad-tight);
+}
+.pad-normal,
+.pad-normal .pad-block {
+  padding-top: var(--pad-normal);
+  padding-bottom: var(--pad-normal);
+}
+.pad-tall,
+.pad-tall .pad-block {
+  padding-top: var(--pad-tall);
+  padding-bottom: var(--pad-tall);
+}
+
+/* ── Surface tinting (use on Section). `.container` always recenters. ── */
+.surface-cream { background: var(--cream); color: var(--ink); }
+.surface-ivory { background: var(--ivory); color: var(--ink); }
+.surface-navy { background: var(--navy); color: var(--cream); }
+.surface-navy-deep { background: var(--navy-deep); color: var(--cream); }
+.surface-navy .h-display em,
+.surface-navy-deep .h-display em { color: var(--gold-soft); }
+
+/* ── Centered section-head variant (replaces inline flex/textAlign overrides) ── */
+.section-head--center {
+  text-align: center;
+  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+}
+.section-head--center .h-display { text-align: center; }
+.section-head--center .label { text-align: center; }
+
+/* ============================================================
+ * Account navigation (BLOCK-1).
+ *
+ * Previously `.account-nav` + `.account-nav-item` were referenced from
+ * `app/account/page.tsx` but defined in zero stylesheets. The signed-in
+ * customer lands on an unstyled scaffold. Brand styling below.
+ * ========================================================== */
+.account-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  margin-top: 24px;
+}
+.account-nav-item {
+  display: block;
+  padding: 28px 28px 24px;
+  background: var(--cream);
+  text-decoration: none;
+  color: var(--ink);
+  transition: background var(--d-med) var(--ease), transform var(--d-med) var(--ease);
+  cursor: pointer;
+  text-align: left;
+}
+.account-nav-item:hover {
+  background: var(--ivory);
+}
+.account-nav-item .label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+  font-weight: 500;
+}
+.account-nav-item h3 {
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: clamp(22px, 2.4vw, 28px);
+  line-height: 1.15;
+  color: var(--navy);
+  margin-bottom: 16px;
+  letter-spacing: -0.005em;
+}
+.account-nav-item .link {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--navy);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--navy);
+  padding-bottom: 3px;
+  transition: gap var(--d-med) var(--ease);
+}
+.account-nav-item:hover .link {
+  gap: 14px;
+}
+
+/* Account container — replaces inline padding override. */
+.account-wrap {
+  padding-top: clamp(80px, 12vh, 120px);
+  padding-bottom: clamp(60px, 9vh, 96px);
+}
+.account-wrap > header {
+  margin-bottom: clamp(40px, 6vh, 60px);
+}
+.account-wrap > header > .label {
+  margin-bottom: 14px;
+  display: block;
+}
+.account-meta {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ============================================================
+ * Branded error / not-found / loading routes (Stage 2.2).
+ *
+ * Shared layout for app/not-found, app/error, app/global-error,
+ * app/loading. Replaces Next.js's default unbranded shells.
+ * ========================================================== */
+.brand-bleed {
+  min-height: 70vh;
+  display: grid;
+  place-items: center;
+  padding: clamp(60px, 10vh, 120px) var(--gutter);
+  background: var(--cream);
+}
+.brand-bleed--dark {
+  background: var(--navy);
+  color: var(--cream);
+}
+.brand-bleed-inner {
+  max-width: 560px;
+  text-align: center;
+}
+.brand-bleed-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 24px;
+  font-weight: 500;
+}
+.brand-bleed-title {
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: clamp(40px, 6vw, 76px);
+  line-height: 1.05;
+  color: var(--navy);
+  margin-bottom: 24px;
+  letter-spacing: -0.01em;
+}
+.brand-bleed--dark .brand-bleed-title {
+  color: var(--cream);
+}
+.brand-bleed-title em {
+  font-style: italic;
+  color: var(--navy);
+}
+.brand-bleed--dark .brand-bleed-title em {
+  color: var(--gold-soft);
+}
+.brand-bleed-copy {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin-bottom: 36px;
+}
+.brand-bleed-actions {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* ============================================================
+ * Loading skeletons (Stage 2.2).
+ * ========================================================== */
+.skeleton {
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    var(--ivory) 0%,
+    rgba(229, 223, 212, 0.6) 50%,
+    var(--ivory) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+  border-radius: 0;
+}
+.skeleton-card {
+  aspect-ratio: 4 / 5;
+  margin-bottom: 14px;
+}
+.skeleton-line {
+  height: 12px;
+  margin-bottom: 8px;
+}
+.skeleton-line.lg { height: 18px; width: 70%; }
+.skeleton-line.sm { height: 10px; width: 40%; }
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

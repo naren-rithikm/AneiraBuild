@@ -1,9 +1,16 @@
 import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
+import BannerSlot from '@/components/banners/BannerSlot';
 import { COLLECTION_LABELS, loadProductsByCollection } from '@/lib/catalog-adapter';
 import { getCatalogCtx } from '@/lib/request-context';
+import type { CollectionKey } from '@/lib/cms/types';
 
-const VALID = new Set(['everyday-gold', 'bridal-gold', 'lab-diamond', 'silver']);
+const VALID = new Set<CollectionKey>([
+  'everyday-gold',
+  'bridal-gold',
+  'lab-diamond',
+  'silver'
+]);
 
 export function generateStaticParams() {
   return [...VALID].map((filter) => ({ filter }));
@@ -17,7 +24,13 @@ export function generateMetadata({ params }: { params: Params }) {
 }
 
 export default async function ShopFilterPage({ params }: { params: Params }) {
-  if (!VALID.has(params.filter)) notFound();
-  const products = await loadProductsByCollection(params.filter, await getCatalogCtx());
-  return <ShopView filter={params.filter} products={products} />;
+  if (!VALID.has(params.filter as CollectionKey)) notFound();
+  const filter = params.filter as CollectionKey;
+  const products = await loadProductsByCollection(filter, await getCatalogCtx());
+  return (
+    <>
+      <BannerSlot slot="plp-top" collectionKey={filter} />
+      <ShopView filter={filter} products={products} />
+    </>
+  );
 }

@@ -1,0 +1,242 @@
+/* ============================================================
+ * Stage 2.4 — Banner architecture styling.
+ *
+ * Surface variants: cream, ivory, navy, navy-deep, gold.
+ * Text variants:    navy, cream, gold-soft, ink.
+ * Layout variants:  minimal (single-line strip), rich (eyebrow + title + body),
+ *                   image (full-bleed background with overlay).
+ *
+ * Slot-specific overrides at the end let each insertion point breathe
+ * with its surroundings without re-declaring the entire banner.
+ * ========================================================== */
+
+/* ── Announcement bar (sticky top, dismissible) ───────────── */
+.announce {
+  position: relative;
+  z-index: 95;
+  width: 100%;
+}
+.announce-inner {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: 10px var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+.announce-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.announce-body { font-weight: 400; }
+.announce-cta {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 500;
+  transition: opacity var(--d-fast) var(--ease);
+}
+.announce-cta:hover { opacity: 0.8; }
+.announce-close {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--d-fast) var(--ease);
+  padding: 6px;
+}
+.announce-close:hover { opacity: 1; }
+
+.announce--navy        { background: var(--navy); }
+.announce--navy-deep   { background: var(--navy-deep); }
+.announce--cream       { background: var(--cream); border-bottom: 1px solid var(--line); }
+.announce--ivory       { background: var(--ivory); border-bottom: 1px solid var(--line); }
+.announce--gold        { background: var(--gold); }
+
+.announce-text--navy       { color: var(--navy); }
+.announce-text--ink        { color: var(--ink); }
+.announce-text--cream      { color: var(--cream); }
+.announce-text--gold-soft  { color: var(--gold-soft); }
+
+/* ── Body banners (in-flow) ───────────────────────────────── */
+.banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.banner-inner {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: clamp(36px, 5vh, 56px) var(--gutter);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: relative;
+  z-index: 2;
+}
+.banner-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.banner-title {
+  font-family: var(--display);
+  font-weight: 300;
+  font-size: clamp(28px, 3.4vw, 42px);
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+.banner-title em { font-style: italic; }
+.banner-body {
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 540px;
+}
+.banner-cta {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 500;
+  padding-bottom: 3px;
+  border-bottom: 1px solid currentColor;
+  transition: gap var(--d-med) var(--ease);
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
+.banner-cta:hover { gap: 16px; }
+.banner-cta-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-left: 10px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid currentColor;
+  text-decoration: none;
+  color: inherit;
+}
+
+/* ── Variants ─────────────────────────────────────────────── */
+
+.banner--minimal .banner-inner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px var(--gutter);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.banner--rich {
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+}
+
+.banner--image {
+  min-height: clamp(280px, 36vh, 420px);
+  display: grid;
+  place-items: center;
+  color: var(--cream);
+}
+.banner-bg {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  z-index: 0;
+}
+.banner-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(36, 57, 73, 0.35) 0%,
+    rgba(36, 57, 73, 0.6) 100%
+  );
+  z-index: 1;
+}
+.banner--image .banner-inner {
+  text-align: center;
+  align-items: center;
+  max-width: 720px;
+}
+.banner--image .banner-title {
+  font-size: clamp(32px, 4.4vw, 58px);
+}
+
+/* ── Surfaces ─────────────────────────────────────────────── */
+.banner--cream       { background: var(--cream); }
+.banner--ivory       { background: var(--ivory); }
+.banner--navy        { background: var(--navy); }
+.banner--navy-deep   { background: var(--navy-deep); }
+.banner--gold        { background: var(--gold); }
+
+.banner-text--navy       { color: var(--navy); }
+.banner-text--ink        { color: var(--ink); }
+.banner-text--cream      { color: var(--cream); }
+.banner-text--gold-soft  { color: var(--gold-soft); }
+
+/* ── Slot overrides ───────────────────────────────────────── */
+.banner--slot-home-pre-hero {
+  border-bottom: 1px solid var(--line);
+}
+.banner--slot-plp-top .banner-inner {
+  padding-top: 36px;
+  padding-bottom: 36px;
+}
+.banner--slot-pdp-mid {
+  margin: 24px 0;
+}
+.banner--slot-pdp-mid .banner-inner {
+  padding: 22px 24px;
+  text-align: left;
+  border-left: 2px solid var(--gold);
+}
+.banner--slot-cart-upsell .banner-inner {
+  padding: 18px 20px;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.banner--slot-footer-pre .banner-inner {
+  padding: clamp(56px, 8vh, 96px) var(--gutter);
+  text-align: center;
+  align-items: center;
+}
+.banner--slot-footer-pre .banner-cta {
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .announce-inner {
+    padding-right: 40px;
+    text-align: center;
+  }
+  .banner--minimal .banner-inner {
+    flex-direction: column;
+    text-align: center;
+  }
+}

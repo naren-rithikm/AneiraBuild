@@ -20,6 +20,7 @@ import {
 import { rateLimiter } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import type {
+  CmsBanner,
   CmsCollectionCard,
   CmsHero,
   CmsJournal,
@@ -404,5 +405,42 @@ export async function saveMetalPricesAction(
     ...d,
     metalPrices: { ...parsed.data, updatedAt: new Date().toISOString() }
   }));
+  revalidatePath('/', 'layout');
+}
+
+// ── banners ──────────────────────────────────────────────────────────────
+
+const bannerSlotEnum = z.enum([
+  'announce',
+  'home-pre-hero',
+  'plp-top',
+  'pdp-mid',
+  'cart-upsell',
+  'footer-pre'
+]);
+
+const bannerSchema = z.object({
+  id: z.string().min(1).max(80),
+  slot: bannerSlotEnum,
+  enabled: z.coerce.boolean(),
+  validFrom: z.string().datetime().nullable(),
+  validUntil: z.string().datetime().nullable(),
+  variant: z.enum(['minimal', 'rich', 'image']),
+  eyebrow: z.string().max(120),
+  titleHtml: z.string().max(400),
+  body: z.string().max(600),
+  ctaText: z.string().max(80),
+  ctaHref: relativeHref,
+  image: relativeImageUrl.optional(),
+  textColor: z.enum(['navy', 'cream', 'gold-soft', 'ink']),
+  surface: z.enum(['cream', 'ivory', 'navy', 'navy-deep', 'gold']),
+  collectionKey: collectionKeySchema.nullable().optional()
+});
+
+export async function saveBannersAction(banners: CmsBanner[]): Promise<void> {
+  await requireAdmin();
+  const parsed = z.array(bannerSchema).max(60).safeParse(banners);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, banners: parsed.data as CmsBanner[] }));
   revalidatePath('/', 'layout');
 }

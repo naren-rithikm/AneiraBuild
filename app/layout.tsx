@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './enhancements.css';
 import './cinema.css';
+import './sections.css';
+import './banners.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
@@ -14,6 +16,8 @@ import ScrollProgress from '@/components/ScrollProgress';
 import BackToTop from '@/components/BackToTop';
 import PageFade from '@/components/PageFade';
 import MetalPriceBar from '@/components/MetalPriceBar';
+import AnnouncementBarSlot from '@/components/banners/AnnouncementBarSlot';
+import BannerSlot from '@/components/banners/BannerSlot';
 import { getMetalPrices } from '@/lib/cms/public';
 
 export const metadata: Metadata = {
@@ -42,11 +46,13 @@ export default async function RootLayout({
       <body>
         <StoreProvider>
           <ScrollProgress />
+          <AnnouncementBarSlot />
           <MetalPriceBar prices={metalPrices} />
           <Nav />
           <main>
             <PageFade>{children}</PageFade>
           </main>
+          <BannerSlot slot="footer-pre" />
           <Footer />
           <Drawers />
           <Toast />
