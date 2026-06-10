@@ -367,7 +367,8 @@ const testimonialSchema = z.object({
   quote: z.string().max(1000),
   name: z.string().max(120),
   context: z.string().max(200),
-  avatar: relativeImageUrl
+  avatar: relativeImageUrl,
+  rating: z.number().int().min(1).max(5).optional()
 });
 
 const collectionCardSchema = z.object({
