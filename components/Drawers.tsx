@@ -26,7 +26,13 @@ const goToCheckout = (checkoutUrl: string | null, fallbackToast: (m: string) => 
   fallbackToast('Checkout opens once a real Shopify cart is wired');
 };
 
-function DrawerBanner({ banner }: { banner: CartUpsellPayload }) {
+function DrawerBanner({
+  banner,
+  onCtaClick
+}: {
+  banner: CartUpsellPayload;
+  onCtaClick: () => void;
+}) {
   return (
     <aside
       className={`drawer-banner drawer-banner--${banner.surface} drawer-banner-text--${banner.textColor}`}
@@ -41,9 +47,13 @@ function DrawerBanner({ banner }: { banner: CartUpsellPayload }) {
       )}
       {banner.body && <p className="drawer-banner-body">{banner.body}</p>}
       {banner.ctaText && banner.ctaHref && (
-        <a className="drawer-banner-cta" href={banner.ctaHref}>
+        <Link
+          className="drawer-banner-cta"
+          href={banner.ctaHref}
+          onClick={onCtaClick}
+        >
           {banner.ctaText} <span aria-hidden="true">→</span>
-        </a>
+        </Link>
       )}
     </aside>
   );
@@ -228,7 +238,9 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
               );
             })
           )}
-          {cart.length > 0 && cartUpsell && <DrawerBanner banner={cartUpsell} />}
+          {cart.length > 0 && cartUpsell && (
+            <DrawerBanner banner={cartUpsell} onCtaClick={closeDrawers} />
+          )}
         </div>
         {cart.length > 0 && (
           <div className="drawer-side-foot">
