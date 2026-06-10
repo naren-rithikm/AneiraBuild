@@ -64,18 +64,23 @@ export default async function HomePage() {
             </div>
             <div className="hero-label">{hero.label}</div>
             <h1 className="h-display hero-title">
-              {hero.titleLines.map((line, li) => (
-                <span key={li}>
-                  {li > 0 && <br />}
-                  {line.split(' ').map((word, wi) => (
-                    <span
-                      key={wi}
-                      className="word"
-                      dangerouslySetInnerHTML={{ __html: word + ' ' }}
-                    />
-                  ))}
-                </span>
-              ))}
+              {hero.titleLines.map((line, li) => {
+                const words = line.split(' ').filter((w) => w.length > 0);
+                return (
+                  <span key={li}>
+                    {li > 0 && <br />}
+                    {words.map((word, wi) => (
+                      <span key={wi}>
+                        <span
+                          className="word"
+                          dangerouslySetInnerHTML={{ __html: word }}
+                        />
+                        {wi < words.length - 1 ? ' ' : null}
+                      </span>
+                    ))}
+                  </span>
+                );
+              })}
             </h1>
             <div className="hero-cta-row">
               <Link className="btn btn--on-dark-fill" href={hero.primaryCtaHref}>
