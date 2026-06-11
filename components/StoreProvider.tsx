@@ -15,8 +15,25 @@ import {
   resolveVariantId,
   type Product,
 } from '@/lib/products';
+import type { CartSnapshot } from '@/lib/shopify/cart-shape';
 
-export type CartLine = { id: string; qty: number; size?: string };
+export type CartLine = {
+  /** Product handle. Stays as the primary identifier for backward compat
+   *  with code that does `getProduct(line.id)` (Drawers, AddToCartButton). */
+  id: string;
+  qty: number;
+  size?: string;
+  /** Shopify extensions, populated when the server cart is active. S2.2
+   *  Drawers refactor will start consuming these. */
+  lineId?: string;
+  variantId?: string;
+  productTitle?: string;
+  variantTitle?: string;
+  image?: string;
+  unitPrice?: number;
+  lineTotal?: number;
+  availableForSale?: boolean;
+};
 export type DrawerName = 'cart' | 'wishlist' | 'mobile' | null;
 
 type StoreContextValue = {
@@ -27,7 +44,12 @@ type StoreContextValue = {
   cartBump: number;
   /** Shopify-hosted checkout URL, populated once a real server cart exists. */
   checkoutUrl: string | null;
-  addToCart: (id: string, qty?: number, size?: string) => void;
+  addToCart: (
+    id: string,
+    qty?: number,
+    size?: string,
+    variantIdOverride?: string
+  ) => void;
   changeCartQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
   toggleWishlist: (id: string) => void;
@@ -54,39 +76,80 @@ const loadJSON = <T,>(key: string, fallback: T): T => {
 };
 
 /**
- * Best-effort dynamic import of the Shopify cart action wrapper.
+ * Translate a CartSnapshot into the backward-compatible CartLine[] view.
+ *
+ * The server cart wins when present — existing call sites (Drawers,
+ * AddToCartButton) keep working because `id` is still the product handle.
+ * S2.2 will start reading the extension fields (lineId, variantId, image,
+ * unitPrice, lineTotal) directly off the cart line.
+ */
+function deriveCart(server: CartSnapshot | null, local: CartLine[]): CartLine[] {
+  if (!server) return local;
+  return server.lines.map((l) => ({
+    id: l.productHandle,
+    qty: l.quantity,
+    size: l.selectedOptions?.find((o) => o.name.toLowerCase() === 'size')?.value,
+    lineId: l.id,
+    variantId: l.merchandiseId,
+    productTitle: l.productTitle,
+    variantTitle: l.variantTitle,
+    image: l.image?.url,
+    unitPrice: l.price ? Number(l.price.amount) : undefined,
+    lineTotal: Number(l.totalAmount.amount),
+    availableForSale: l.availableForSale,
+  }));
+}
+
+/**
+ * Best-effort dynamic imports of the Shopify cart action wrappers.
  *
  * When the env still uses stub tokens or the user isn't authenticated, every
- * action call rejects — we swallow the error and keep the local cart usable.
- * Once real env arrives, the same code path silently lights up: the next
- * `getCheckoutUrl()` returns a working `cart.checkoutUrl`, and Phase 5's
- * checkout button starts redirecting to Shopify.
+ * action call rejects — we swallow the error and the caller treats it as
+ * "no server cart", keeping the local cart usable. Once real env arrives,
+ * the same code path silently lights up.
  */
-async function syncAddToCart(variantId: string, quantity: number): Promise<string | null> {
+async function syncAddToCart(
+  variantId: string,
+  quantity: number
+): Promise<CartSnapshot | null> {
   if (isStubVariantId(variantId)) return null;
   try {
     const { addToCartAction } = await import('@/actions/shopify-cart');
     const result = await addToCartAction({ merchandiseId: variantId, quantity });
-    return result?.data?.cart.checkoutUrl ?? null;
+    return result?.data?.cart ?? null;
   } catch {
     return null;
   }
 }
 
-async function syncRemoveFromCart(lineId: string): Promise<void> {
+async function syncUpdateCartLine(
+  lineId: string,
+  quantity: number
+): Promise<CartSnapshot | null> {
   try {
-    const { removeFromCartAction } = await import('@/actions/shopify-cart');
-    await removeFromCartAction({ lineIds: [lineId] });
+    const { updateCartLineAction } = await import('@/actions/shopify-cart');
+    const result = await updateCartLineAction({ id: lineId, quantity });
+    return result?.data?.cart ?? null;
   } catch {
-    /* swallow */
+    return null;
   }
 }
 
-async function fetchCheckoutUrl(): Promise<string | null> {
+async function syncRemoveFromCart(lineId: string): Promise<CartSnapshot | null> {
+  try {
+    const { removeFromCartAction } = await import('@/actions/shopify-cart');
+    const result = await removeFromCartAction({ lineIds: [lineId] });
+    return result?.data?.cart ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchServerCart(): Promise<CartSnapshot | null> {
   try {
     const { getCartAction } = await import('@/actions/shopify-cart');
     const result = await getCartAction();
-    return result?.data?.cart?.checkoutUrl ?? null;
+    return result?.data?.cart ?? null;
   } catch {
     return null;
   }
@@ -102,39 +165,57 @@ async function syncToggleWishlist(variantId: string): Promise<void> {
   }
 }
 
+/** Match a CartLine view-key (`handle` or `handle:size`) to a server cart line. */
+function findServerLineByKey(
+  server: CartSnapshot,
+  key: string
+): CartSnapshot['lines'][number] | undefined {
+  return server.lines.find((l) => {
+    const sizeOpt = l.selectedOptions?.find(
+      (o) => o.name.toLowerCase() === 'size'
+    )?.value;
+    const k = sizeOpt ? `${l.productHandle}:${sizeOpt}` : l.productHandle;
+    return k === key;
+  });
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [localCart, setLocalCart] = useState<CartLine[]>([]);
+  const [serverCart, setServerCart] = useState<CartSnapshot | null>(null);
   const [wishlist, setWishlist] = useState<Set<string>>(() => new Set());
   const [drawer, setDrawer] = useState<DrawerName>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [cartBump, setCartBump] = useState(0);
-  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
 
-  // Hydrate from localStorage after mount (avoids SSR mismatch)
-  useEffect(() => {
-    setCart(loadJSON<CartLine[]>(STORAGE_KEYS.cart, []));
-    setWishlist(new Set(loadJSON<string[]>(STORAGE_KEYS.wishlist, [])));
-  }, []);
+  // Server cart is the source of truth when present; otherwise stub mode
+  // falls back to the optimistic local cart that backs the localStorage.
+  const cart = useMemo(
+    () => deriveCart(serverCart, localCart),
+    [serverCart, localCart]
+  );
+  const checkoutUrl = serverCart?.checkoutUrl ?? null;
 
-  // Pull initial checkout URL from any existing server cart. Stub env →
-  // returns null silently and Drawers falls back to its toast.
+  // Hydrate from localStorage + pull initial server cart after mount
+  // (avoids SSR mismatch). Stub env → fetchServerCart returns null silently
+  // and the localStorage cart drives the UI.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const url = await fetchCheckoutUrl();
-      if (!cancelled) setCheckoutUrl(url);
-    })();
+    setLocalCart(loadJSON<CartLine[]>(STORAGE_KEYS.cart, []));
+    setWishlist(new Set(loadJSON<string[]>(STORAGE_KEYS.wishlist, [])));
+    void fetchServerCart().then((c) => {
+      if (!cancelled) setServerCart(c);
+    });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Persist on change
+  // Persist local cart only — server cart rehydrates from Shopify on next mount.
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
+      window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(localCart));
     } catch {}
-  }, [cart]);
+  }, [localCart]);
 
   useEffect(() => {
     try {
@@ -171,10 +252,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    (id: string, qty = 1, size?: string) => {
+    (id: string, qty = 1, size?: string, variantIdOverride?: string) => {
       const p = getProduct(id);
       if (!p) return;
-      setCart((prev) => {
+      // Optimistic local update — covers stub mode and the moment before
+      // the server cart round-trips.
+      setLocalCart((prev) => {
         const key = size ? id + ':' + size : id;
         const found = prev.find((l) => lineKey(l) === key);
         if (found) {
@@ -186,33 +269,61 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDrawer('cart');
       showToast(p.name + ' added');
 
-      // Best-effort Shopify cart sync. Stub variant IDs short-circuit;
-      // real variant IDs (once Shopify env is live + products carry real
-      // variants) populate the checkoutUrl for the Phase 5 redirect button.
-      const variantId = resolveVariantId(id, size);
-      void syncAddToCart(variantId, qty).then((url) => {
-        if (url) setCheckoutUrl(url);
+      // Best-effort Shopify cart sync. When the PDP supplies a real
+      // variant override (multi-option products), use it directly;
+      // otherwise resolve via the seed lookup. Stub variant IDs
+      // short-circuit; real variant IDs replace the view with the
+      // server snapshot.
+      const variantId = variantIdOverride ?? resolveVariantId(id, size);
+      void syncAddToCart(variantId, qty).then((updated) => {
+        if (updated) setServerCart(updated);
       });
     },
     [showToast]
   );
 
-  const changeCartQty = useCallback((key: string, delta: number) => {
-    setCart((prev) => {
-      const next = prev
-        .map((l) => (lineKey(l) === key ? { ...l, qty: l.qty + delta } : l))
-        .filter((l) => l.qty > 0);
-      return next;
-    });
-  }, []);
+  const changeCartQty = useCallback(
+    (key: string, delta: number) => {
+      if (serverCart) {
+        const line = findServerLineByKey(serverCart, key);
+        if (!line) return;
+        const nextQty = line.quantity + delta;
+        if (nextQty <= 0) {
+          void syncRemoveFromCart(line.id).then((updated) => {
+            if (updated) setServerCart(updated);
+          });
+        } else {
+          void syncUpdateCartLine(line.id, nextQty).then((updated) => {
+            if (updated) setServerCart(updated);
+          });
+        }
+        return;
+      }
+      // Stub mode — purely local mutation.
+      setLocalCart((prev) =>
+        prev
+          .map((l) => (lineKey(l) === key ? { ...l, qty: l.qty + delta } : l))
+          .filter((l) => l.qty > 0)
+      );
+    },
+    [serverCart]
+  );
 
-  const removeFromCart = useCallback((key: string) => {
-    setCart((prev) => prev.filter((l) => lineKey(l) !== key));
-    // No mapping from local line key → Shopify line GID without the server
-    // cart snapshot; client-side remove drops the local line, server cart
-    // diverges. Resync on next addToCart.
-    void syncRemoveFromCart(key);
-  }, []);
+  const removeFromCart = useCallback(
+    (key: string) => {
+      if (serverCart) {
+        const line = findServerLineByKey(serverCart, key);
+        if (!line) return;
+        void syncRemoveFromCart(line.id).then((updated) => {
+          if (updated) setServerCart(updated);
+        });
+        return;
+      }
+      // Stub mode — drop the local line.
+      setLocalCart((prev) => prev.filter((l) => lineKey(l) !== key));
+    },
+    [serverCart]
+  );
 
   const toggleWishlist = useCallback(
     (id: string) => {
@@ -285,9 +396,10 @@ export function useStore() {
 }
 
 export function cartSubtotal(cart: CartLine[]): number {
-  return cart.reduce((s, l) => {
+  return cart.reduce((sum, l) => {
+    if (l.lineTotal != null) return sum + l.lineTotal;
     const p = getProduct(l.id);
-    return p ? s + p.price * l.qty : s;
+    return p ? sum + p.price * l.qty : sum;
   }, 0);
 }
 

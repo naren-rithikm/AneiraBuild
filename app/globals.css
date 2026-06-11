@@ -352,6 +352,8 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .qty span{width:32px;text-align:center;font-weight:500}
 .cart-line-right{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:14px}
 .cart-line-price{font-weight:500;font-size:14px;white-space:nowrap}
+.cart-line--oos{opacity:.6}
+.cart-line-oos{color:var(--muted,rgba(15,26,44,.55));font-size:11px}
 .remove-link{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-weight:500;cursor:pointer;transition:color var(--d-fast)}
 .remove-link:hover{color:var(--navy)}
 
@@ -564,6 +566,31 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
   .pdp-gallery{grid-template-columns:1fr;gap:6px}
   .pdp-gallery .pdp-img-wrap:first-child{grid-column:auto}
   .signature-cta{margin-top:32px}
+}
+
+/* ===== PDP OPTION PICKERS (multi-option variants: Size, Metal, Karat) ===== */
+.pdp-option-group { margin: 16px 0; }
+.pdp-option-label {
+  font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--muted, rgba(15,26,44,0.6));
+  margin-bottom: 8px;
+}
+.pdp-option-values { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdp-option-pill {
+  padding: 8px 14px;
+  border: 1px solid rgba(15,26,44,0.18);
+  background: transparent;
+  cursor: pointer;
+  border-radius: 2px;
+  font: inherit;
+  color: inherit;
+  transition: all .2s ease;
+}
+.pdp-option-pill:hover { border-color: var(--ink, #0F1A2C); }
+.pdp-option-pill.active {
+  background: var(--ink, #0F1A2C);
+  color: var(--cream, #FAF7F2);
+  border-color: var(--ink, #0F1A2C);
 }
 
 /* ===== REDUCED MOTION ===== */
