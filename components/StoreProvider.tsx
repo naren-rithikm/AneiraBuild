@@ -44,7 +44,12 @@ type StoreContextValue = {
   cartBump: number;
   /** Shopify-hosted checkout URL, populated once a real server cart exists. */
   checkoutUrl: string | null;
-  addToCart: (id: string, qty?: number, size?: string) => void;
+  addToCart: (
+    id: string,
+    qty?: number,
+    size?: string,
+    variantIdOverride?: string
+  ) => void;
   changeCartQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
   toggleWishlist: (id: string) => void;
@@ -247,7 +252,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    (id: string, qty = 1, size?: string) => {
+    (id: string, qty = 1, size?: string, variantIdOverride?: string) => {
       const p = getProduct(id);
       if (!p) return;
       // Optimistic local update — covers stub mode and the moment before
@@ -264,9 +269,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDrawer('cart');
       showToast(p.name + ' added');
 
-      // Best-effort Shopify cart sync. Stub variant IDs short-circuit;
-      // real variant IDs replace the view with the server snapshot.
-      const variantId = resolveVariantId(id, size);
+      // Best-effort Shopify cart sync. When the PDP supplies a real
+      // variant override (multi-option products), use it directly;
+      // otherwise resolve via the seed lookup. Stub variant IDs
+      // short-circuit; real variant IDs replace the view with the
+      // server snapshot.
+      const variantId = variantIdOverride ?? resolveVariantId(id, size);
       void syncAddToCart(variantId, qty).then((updated) => {
         if (updated) setServerCart(updated);
       });

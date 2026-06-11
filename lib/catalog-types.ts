@@ -1,5 +1,12 @@
 export type Spec = { label: string; value: string };
 
+export type FEOption = {
+  /** Option name, e.g. "Size", "Metal", "Karat". */
+  name: string;
+  /** Allowed values for this option, in display order. */
+  values: string[];
+};
+
 export type FEVariant = {
   /** Shopify GID (gid://shopify/ProductVariant/...). In static-fallback
    * mode this is a synthetic `stub:` GID — cart actions will reject it,
@@ -9,6 +16,10 @@ export type FEVariant = {
   available: boolean;
   /** Price in rupees. Falls back to product.price when variants share price. */
   price?: number;
+  /** Per-option selected values that uniquely identify this variant.
+   * For single-option products this has one entry. Optional so static-seed
+   * variants (which don't carry option metadata) keep type-checking. */
+  selectedOptions?: { name: string; value: string }[];
 };
 
 export type FEProduct = {
@@ -27,4 +38,8 @@ export type FEProduct = {
   /** Default variantId — the one to add to cart when the user hasn't
    * picked a specific option. Always the first variant. */
   defaultVariantId: string;
+  /** Product-level option list. Mirrors Shopify `options[]`. Optional —
+   * stub/single-option products omit this and PDP falls back to the
+   * legacy `sizes` picker. */
+  options?: FEOption[];
 };

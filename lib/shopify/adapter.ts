@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger';
-import type { FEProduct, FEVariant } from '@/lib/catalog-types';
+import type { FEOption, FEProduct, FEVariant } from '@/lib/catalog-types';
 
 export type ShopifyMoney = {
   amount: string;
@@ -16,6 +16,15 @@ export type ShopifyVariant = {
   title: string;
   availableForSale: boolean;
   price: ShopifyMoney;
+  /** Optional — the list-path `ProductCardFragment` omits this. PDP path
+   * uses `ProductFullFragment` which supplies per-option selections. */
+  selectedOptions?: { name: string; value: string }[];
+};
+
+export type ShopifyOption = {
+  id?: string;
+  name: string;
+  values: string[];
 };
 
 export type ShopifyCollectionRef = {
@@ -50,6 +59,11 @@ export type StorefrontProduct = {
    * Optional — same reason as `variants`. Card fragment omits metafields.
    */
   metafields?: Array<ShopifyMetafield | null>;
+  /**
+   * Optional — `ProductFullFragment` supplies the product-level option list
+   * (e.g. Size, Metal, Karat). Card fragment omits it.
+   */
+  options?: ShopifyOption[];
 };
 
 const COLLECTION_HANDLE_TO_KEY: Record<string, FEProduct['collectionKey']> = {
@@ -115,6 +129,7 @@ function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
     title: v.title,
     available: v.availableForSale,
     price: v.price ? Number(v.price.amount) : undefined,
+    selectedOptions: v.selectedOptions ?? [],
   }));
 }
 
@@ -124,6 +139,8 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
   const metafieldNodes = p.metafields ?? [];
   const variants = mapVariants(variantNodes);
   const defaultVariantId = variants[0]?.id ?? `stub:${p.handle}`;
+  const options: FEOption[] =
+    p.options?.map((o) => ({ name: o.name, values: o.values })) ?? [];
   return {
     id: p.handle,
     name: p.title,
@@ -136,5 +153,6 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     sizes: resolveSizes(variantNodes),
     variants,
     defaultVariantId,
+    options,
   };
 }

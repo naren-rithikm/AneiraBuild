@@ -191,6 +191,51 @@ describe('toFEProduct — specs from metafields', () => {
   });
 });
 
+describe('toFEProduct — options & selectedOptions', () => {
+  test('maps product options and per-variant selectedOptions', () => {
+    const fe = toFEProduct(
+      makeStorefrontProduct({
+        options: [{ name: 'Size', values: ['7', '8'] }],
+        variants: {
+          nodes: [
+            {
+              id: 'gid://shopify/ProductVariant/1',
+              title: 'Size 7',
+              availableForSale: true,
+              price: { amount: '42000.00', currencyCode: 'INR' },
+              selectedOptions: [{ name: 'Size', value: '7' }],
+            },
+            {
+              id: 'gid://shopify/ProductVariant/2',
+              title: 'Size 8',
+              availableForSale: true,
+              price: { amount: '42000.00', currencyCode: 'INR' },
+              selectedOptions: [{ name: 'Size', value: '8' }],
+            },
+          ],
+        },
+      })
+    );
+    expect(fe.options).toEqual([{ name: 'Size', values: ['7', '8'] }]);
+    expect(fe.variants[0].selectedOptions).toEqual([
+      { name: 'Size', value: '7' },
+    ]);
+    expect(fe.variants[1].selectedOptions).toEqual([
+      { name: 'Size', value: '8' },
+    ]);
+  });
+
+  test('emits empty options array when Shopify product has no options', () => {
+    const fe = toFEProduct(makeStorefrontProduct());
+    expect(fe.options).toEqual([]);
+  });
+
+  test('emits empty selectedOptions array when variant omits them (card fragment)', () => {
+    const fe = toFEProduct(makeStorefrontProduct());
+    expect(fe.variants[0].selectedOptions).toEqual([]);
+  });
+});
+
 describe('toFEProduct — defensive defaults', () => {
   test('handles empty description', () => {
     const fe = toFEProduct(makeStorefrontProduct({ description: '' }));

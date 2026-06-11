@@ -47,6 +47,29 @@ export default function PDPView({
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0]
   );
+  // Per-option selections (e.g. { Size: '7', Metal: 'Yellow Gold', Karat: '18' }).
+  // Initialized from the default variant's selectedOptions so the first
+  // render already matches a real variant.
+  const [optionSelections, setOptionSelections] = useState<Record<string, string>>(
+    () => {
+      const defaultVariant = product.variants.find(
+        (v) => v.id === product.defaultVariantId
+      );
+      const init: Record<string, string> = {};
+      (defaultVariant?.selectedOptions ?? []).forEach((o) => {
+        init[o.name] = o.value;
+      });
+      // Fall back: if the default variant didn't carry selectedOptions, pick
+      // the first value of each declared product option so all pickers have
+      // an active state on mount.
+      (product.options ?? []).forEach((opt) => {
+        if (init[opt.name] == null && opt.values[0] != null) {
+          init[opt.name] = opt.values[0];
+        }
+      });
+      return init;
+    }
+  );
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
   const [showBreakup, setShowBreakup] = useState(false);
@@ -61,12 +84,26 @@ export default function PDPView({
   const imgCount = product.images.length;
   const busy = isAdding || isBuying;
 
+  // Resolve the matching variant whenever option selections change. Falls
+  // back to the default variant when no exact match exists (e.g. stub
+  // products that never had selectedOptions populated).
+  const hasOptions = (product.options ?? []).length > 0;
+  const selectedVariant = hasOptions
+    ? product.variants.find((v) => {
+        const opts = v.selectedOptions ?? [];
+        if (opts.length === 0) return false;
+        return opts.every((opt) => optionSelections[opt.name] === opt.value);
+      })
+    : undefined;
+  const selectedVariantId = selectedVariant?.id ?? product.defaultVariantId;
+  const soldOut = selectedVariant ? selectedVariant.available === false : false;
+
   const stepImg = (dir: number) =>
     setActiveImg((i) => (i + dir + imgCount) % imgCount);
 
   const handleAddToCart = () => {
     startAddTransition(() => {
-      addToCart(product.id, qty, selectedSize);
+      addToCart(product.id, qty, selectedSize, selectedVariantId);
     });
   };
 
@@ -75,7 +112,7 @@ export default function PDPView({
   // either redirects to null or to a stale URL from the previous mutation.
   const buyNow = () => {
     startBuyTransition(async () => {
-      addToCart(product.id, qty, selectedSize);
+      addToCart(product.id, qty, selectedSize, selectedVariantId);
       // Give the StoreProvider's optimistic sync a tick to complete and
       // re-render with the fresh checkoutUrl. The 600 ms cap matches the
       // typical Shopify cart create + cartLinesAdd round-trip.
@@ -229,7 +266,35 @@ export default function PDPView({
               </a>
             </div>
 
-            {product.sizes && (
+            {/* Multi-option variant pickers (Shopify-backed products). One
+                group per product option (Size, Metal, Karat, …). */}
+            {hasOptions &&
+              (product.options ?? []).map((opt) => (
+                <div key={opt.name} className="pdp-option-group">
+                  <div className="pdp-option-label">{opt.name}</div>
+                  <div className="pdp-option-values">
+                    {opt.values.map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={
+                          'pdp-option-pill' +
+                          (optionSelections[opt.name] === val ? ' active' : '')
+                        }
+                        onClick={() =>
+                          setOptionSelections((s) => ({ ...s, [opt.name]: val }))
+                        }
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+            {/* Legacy size picker — only when no product-level options were
+                supplied (static seed / stub mode). */}
+            {!hasOptions && product.sizes && (
               <div className="pdp-size">
                 <div className="pdp-size-label">
                   <span>Size</span>
@@ -287,19 +352,23 @@ export default function PDPView({
               <button
                 className="btn btn--primary"
                 onClick={handleAddToCart}
-                disabled={busy}
+                disabled={busy || soldOut}
                 aria-busy={isAdding}
               >
-                {isAdding ? 'Adding…' : 'Add to Cart'}
+                {soldOut
+                  ? 'Sold out'
+                  : isAdding
+                    ? 'Adding…'
+                    : 'Add to Cart'}
               </button>
               <button
                 className="btn btn--secondary"
                 onClick={buyNow}
-                disabled={busy}
+                disabled={busy || soldOut}
                 aria-busy={isBuying}
               >
-                {isBuying ? 'Preparing…' : 'Buy It Now'}{' '}
-                {!isBuying && <span className="arrow">→</span>}
+                {soldOut ? 'Sold out' : isBuying ? 'Preparing…' : 'Buy It Now'}{' '}
+                {!soldOut && !isBuying && <span className="arrow">→</span>}
               </button>
             </div>
 
