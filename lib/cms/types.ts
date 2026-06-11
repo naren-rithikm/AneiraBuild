@@ -58,6 +58,8 @@ export type CmsTestimonial = {
   name: string;
   context: string;
   avatar: string;
+  /** 1–5. Optional — older entries may lack this. */
+  rating?: number;
 };
 
 export type CmsCollectionCard = {
@@ -141,6 +143,163 @@ export type CmsBanner = {
   collectionKey?: CollectionKey | null;
 };
 
+// ───────────────────────────────────────────────────────────────────
+// Stage B — extended content types (editorial surfaces)
+// ───────────────────────────────────────────────────────────────────
+
+/**
+ * Editorial "edits" — short-form merchandising stories. Title +
+ * eyebrow + hero image + body + a curated list of product handles.
+ * Date window for seasonal campaigns.
+ */
+export type CmsEdit = {
+  id: string;
+  slug: string;
+  title: string;
+  eyebrow: string;
+  heroImage: string;
+  /** Rich HTML, sanitized via cleanCmsHtml on the storefront. */
+  body: string;
+  /** Product handles, in display order. */
+  pieces: string[];
+  validFrom: string | null;
+  validUntil: string | null;
+  enabled: boolean;
+};
+
+export type CmsPolicySlug =
+  | 'privacy'
+  | 'terms'
+  | 'returns'
+  | 'shipping'
+  | 'refund'
+  | 'cookies';
+
+/**
+ * Legal / commerce policies. Stored as a fixed-shape array, one entry
+ * per slug. Editors update bodyHtml + lastUpdated; everything else is
+ * structural.
+ */
+export type CmsPolicy = {
+  slug: CmsPolicySlug;
+  title: string;
+  lastUpdated: string;
+  bodyHtml: string;
+};
+
+export type CmsFaqCategory =
+  | 'bridal'
+  | 'lab-grown'
+  | 'sizing'
+  | 'care'
+  | 'shipping'
+  | 'returns'
+  | 'custom';
+
+export type CmsFaqEntry = {
+  id: string;
+  category: CmsFaqCategory;
+  question: string;
+  answerHtml: string;
+  /** Lower = earlier in the rendered list. */
+  order: number;
+  enabled: boolean;
+};
+
+export type CmsAtelierHours = { day: string; hours: string };
+
+export type CmsAtelier = {
+  flagshipAddress: string;
+  /** Safe iframe src (Google Maps embed URL). Validated server-side. */
+  flagshipMapEmbed: string;
+  hours: CmsAtelierHours[];
+  phone: string;
+  whatsapp: string;
+  email: string;
+  bookingNote: string;
+  travelOptions: {
+    inStore: boolean;
+    videoCall: boolean;
+    homeVisit: boolean;
+    homeVisitNote: string;
+  };
+};
+
+export type CmsMaisonTimelineEntry = {
+  year: string;
+  title: string;
+  body: string;
+};
+
+export type CmsMaisonCraftsman = {
+  name: string;
+  role: string;
+  image: string;
+  tenure: string;
+};
+
+export type CmsMaison = {
+  intro: string;
+  founderName: string;
+  founderQuote: string;
+  founderImage: string;
+  timeline: CmsMaisonTimelineEntry[];
+  craftsmen: CmsMaisonCraftsman[];
+};
+
+export type CmsCareSlug = 'gold' | 'silver' | 'lab-grown' | 'pearls' | 'hallmark';
+
+export type CmsCareTopic = {
+  id: string;
+  slug: CmsCareSlug;
+  title: string;
+  excerpt: string;
+  bodyHtml: string;
+  image: string;
+};
+
+export type CmsPressOutlet = {
+  name: string;
+  logo: string;
+  href: string;
+};
+
+export type CmsPressFeature = {
+  id: string;
+  outlet: string;
+  date: string;
+  title: string;
+  href: string;
+  quote: string;
+};
+
+export type CmsPress = {
+  outlets: CmsPressOutlet[];
+  features: CmsPressFeature[];
+};
+
+/**
+ * Long-form journal article. Layered on top of the existing
+ * homepage CmsJournal cards — the cards are previews; articles are the
+ * full body.
+ */
+export type CmsJournalArticle = {
+  id: string;
+  slug: string;
+  tag: string;
+  read: string;
+  image: string;
+  title: string;
+  excerpt: string;
+  bodyHtml: string;
+  author: string;
+  /** ISO date. */
+  publishedAt: string;
+  pullquote?: string;
+  relatedSlugs?: string[];
+  enabled: boolean;
+};
+
 export type CmsData = {
   products: CmsProduct[];
   hero: CmsHero | null;
@@ -150,6 +309,14 @@ export type CmsData = {
   trust: CmsTrustItem[] | null;
   metalPrices: CmsMetalPrices | null;
   banners: CmsBanner[] | null;
+  edits: CmsEdit[] | null;
+  policies: CmsPolicy[] | null;
+  faq: CmsFaqEntry[] | null;
+  atelier: CmsAtelier | null;
+  maison: CmsMaison | null;
+  care: CmsCareTopic[] | null;
+  press: CmsPress | null;
+  articles: CmsJournalArticle[] | null;
 };
 
 export const EMPTY_CMS: CmsData = {
@@ -160,7 +327,15 @@ export const EMPTY_CMS: CmsData = {
   collections: null,
   trust: null,
   metalPrices: null,
-  banners: null
+  banners: null,
+  edits: null,
+  policies: null,
+  faq: null,
+  atelier: null,
+  maison: null,
+  care: null,
+  press: null,
+  articles: null
 };
 
 export const COLLECTION_OPTIONS: { key: CollectionKey; label: string }[] = [

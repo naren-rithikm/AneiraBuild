@@ -21,15 +21,33 @@ import {
 import { rateLimiter } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import type {
+  CmsAtelier,
   CmsBanner,
+  CmsCareTopic,
   CmsCollectionCard,
+  CmsEdit,
+  CmsFaqEntry,
   CmsHero,
   CmsJournal,
+  CmsJournalArticle,
+  CmsMaison,
   CmsMetalPrices,
+  CmsPolicy,
+  CmsPress,
   CmsProduct,
   CmsTestimonial,
   CmsTrustItem
 } from '@/lib/cms/types';
+import {
+  atelierSchema,
+  careSchema,
+  editsSchema,
+  faqSchema,
+  journalArticlesSchema,
+  maisonSchema,
+  policiesSchema,
+  pressSchema
+} from '@/lib/cms/schemas';
 
 // ── rate limiters ───────────────────────────────────────────────────────
 
@@ -43,6 +61,12 @@ const adminUploadLimiter = rateLimiter({
   windowMs: 60 * 60_000,
   max: 30,
   prefix: 'admin:upload'
+});
+
+const adminDeleteLimiter = rateLimiter({
+  windowMs: 60 * 60_000,
+  max: 60,
+  prefix: 'admin:delete'
 });
 
 async function getClientIp(): Promise<string> {
@@ -349,7 +373,8 @@ const testimonialSchema = z.object({
   quote: z.string().max(1000),
   name: z.string().max(120),
   context: z.string().max(200),
-  avatar: relativeImageUrl
+  avatar: relativeImageUrl,
+  rating: z.number().int().min(1).max(5).optional()
 });
 
 const collectionCardSchema = z.object({
@@ -471,4 +496,96 @@ export async function saveBannersAction(banners: CmsBanner[]): Promise<void> {
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, banners: parsed.data as CmsBanner[] }));
   revalidatePath('/', 'layout');
+}
+
+// ── Stage B: editorial surfaces ───────────────────────────────────────
+
+export async function saveEditsAction(edits: CmsEdit[]): Promise<void> {
+  await requireAdmin();
+  const parsed = editsSchema.safeParse(edits);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, edits: parsed.data as CmsEdit[] }));
+  revalidatePath('/');
+  revalidatePath('/edits');
+}
+
+export async function savePoliciesAction(policies: CmsPolicy[]): Promise<void> {
+  await requireAdmin();
+  const parsed = policiesSchema.safeParse(policies);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, policies: parsed.data as CmsPolicy[] }));
+  revalidatePath('/', 'layout');
+}
+
+export async function saveFaqAction(entries: CmsFaqEntry[]): Promise<void> {
+  await requireAdmin();
+  const parsed = faqSchema.safeParse(entries);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, faq: parsed.data as CmsFaqEntry[] }));
+  revalidatePath('/faq');
+}
+
+export async function saveAtelierAction(atelier: CmsAtelier): Promise<void> {
+  await requireAdmin();
+  const parsed = atelierSchema.safeParse(atelier);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, atelier: parsed.data as CmsAtelier }));
+  revalidatePath('/atelier');
+  revalidatePath('/', 'layout');
+}
+
+export async function saveMaisonAction(maison: CmsMaison): Promise<void> {
+  await requireAdmin();
+  const parsed = maisonSchema.safeParse(maison);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, maison: parsed.data as CmsMaison }));
+  revalidatePath('/maison');
+  revalidatePath('/');
+}
+
+export async function saveCareAction(topics: CmsCareTopic[]): Promise<void> {
+  await requireAdmin();
+  const parsed = careSchema.safeParse(topics);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, care: parsed.data as CmsCareTopic[] }));
+  revalidatePath('/care');
+}
+
+export async function savePressAction(press: CmsPress): Promise<void> {
+  await requireAdmin();
+  const parsed = pressSchema.safeParse(press);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, press: parsed.data as CmsPress }));
+  revalidatePath('/press');
+  revalidatePath('/');
+}
+
+export async function saveArticlesAction(articles: CmsJournalArticle[]): Promise<void> {
+  await requireAdmin();
+  const parsed = journalArticlesSchema.safeParse(articles);
+  if (!parsed.success) throw new Error(firstIssue(parsed));
+  await updateCms((d) => ({ ...d, articles: parsed.data as CmsJournalArticle[] }));
+  revalidatePath('/journal');
+  revalidatePath('/');
+}
+
+// ── Stage B: media library delete action ─────────────────────────────
+
+import { deleteMedia } from '@/lib/cms/media';
+
+const mediaPathSchema = z.string().min(1).max(512);
+
+export async function deleteMediaAction(path: string): Promise<void> {
+  await requireAdmin();
+  if (!isDevAdminBypass()) {
+    const ip = await getClientIp();
+    const rl = await adminDeleteLimiter.check(ip);
+    if (!rl.allowed) {
+      throw new Error('Delete rate limit reached. Try again in an hour.');
+    }
+  }
+  const parsed = mediaPathSchema.safeParse(path);
+  if (!parsed.success) throw new Error('invalid path');
+  await deleteMedia(parsed.data);
+  revalidatePath('/admin/media');
 }
