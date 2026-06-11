@@ -388,9 +388,10 @@ export function useStore() {
 }
 
 export function cartSubtotal(cart: CartLine[]): number {
-  return cart.reduce((s, l) => {
+  return cart.reduce((sum, l) => {
+    if (l.lineTotal != null) return sum + l.lineTotal;
     const p = getProduct(l.id);
-    return p ? s + p.price * l.qty : s;
+    return p ? sum + p.price * l.qty : sum;
   }, 0);
 }
 

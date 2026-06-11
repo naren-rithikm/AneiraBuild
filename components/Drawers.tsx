@@ -3,8 +3,53 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { cartSubtotal, inr, lineKey, useStore } from './StoreProvider';
+import { cartSubtotal, inr, lineKey, useStore, type CartLine } from './StoreProvider';
 import { getProduct } from '@/lib/products';
+
+type LineDisplay = {
+  name: string;
+  collection: string;
+  imageUrl: string;
+  unitPrice: number;
+  lineTotal: number;
+  href: string;
+  available: boolean;
+};
+
+/**
+ * Resolve the display payload for a cart line. Prefers Shopify-populated
+ * fields (when serverCart is active) and falls back to the seed product
+ * lookup when in stub mode.
+ */
+function lineDisplay(line: CartLine): LineDisplay | null {
+  // Server-cart mode: every Shopify field is populated.
+  if (line.lineId) {
+    return {
+      name: line.productTitle ?? line.id,
+      collection:
+        line.variantTitle && line.variantTitle !== 'Default Title'
+          ? line.variantTitle
+          : '',
+      imageUrl: line.image ?? '',
+      unitPrice: line.unitPrice ?? 0,
+      lineTotal: line.lineTotal ?? (line.unitPrice ?? 0) * line.qty,
+      href: '/product/' + line.id,
+      available: line.availableForSale ?? true,
+    };
+  }
+  // Stub mode: look up in seed.
+  const p = getProduct(line.id);
+  if (!p) return null;
+  return {
+    name: p.name,
+    collection: p.collection,
+    imageUrl: p.images[0] ?? '',
+    unitPrice: p.price,
+    lineTotal: p.price * line.qty,
+    href: '/product/' + p.id,
+    available: true,
+  };
+}
 
 export type CartUpsellPayload = {
   id: string;
@@ -196,26 +241,32 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
             </div>
           ) : (
             cart.map((line) => {
-              const p = getProduct(line.id);
-              if (!p) return null;
+              const display = lineDisplay(line);
+              if (!display) return null;
               const key = lineKey(line);
               return (
-                <div className="cart-line" key={key}>
+                <div
+                  className={'cart-line' + (display.available ? '' : ' cart-line--oos')}
+                  key={key}
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="cart-line-img"
-                    src={p.images[0]}
-                    alt={p.name}
-                    onClick={() => goToProduct(p.id)}
+                    src={display.imageUrl}
+                    alt={display.name}
+                    onClick={() => goToProduct(line.id)}
                   />
                   <div className="cart-line-info">
                     <div>
-                      <div className="cart-line-name" onClick={() => goToProduct(p.id)}>
-                        {p.name}
+                      <div className="cart-line-name" onClick={() => goToProduct(line.id)}>
+                        {display.name}
                       </div>
                       <div className="cart-line-collection">
-                        {p.collection}
+                        {display.collection}
                         {line.size ? ' · Size ' + line.size : ''}
+                        {!display.available && (
+                          <span className="cart-line-oos">  · Sold out</span>
+                        )}
                       </div>
                     </div>
                     <div className="qty">
@@ -223,13 +274,17 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                         −
                       </button>
                       <span>{line.qty}</span>
-                      <button onClick={() => changeCartQty(key, 1)} aria-label="Increase">
+                      <button
+                        onClick={() => changeCartQty(key, 1)}
+                        aria-label="Increase"
+                        disabled={!display.available}
+                      >
                         +
                       </button>
                     </div>
                   </div>
                   <div className="cart-line-right">
-                    <div className="cart-line-price">{inr(p.price * line.qty)}</div>
+                    <div className="cart-line-price">{inr(display.lineTotal)}</div>
                     <button className="remove-link" onClick={() => removeFromCart(key)}>
                       Remove
                     </button>
