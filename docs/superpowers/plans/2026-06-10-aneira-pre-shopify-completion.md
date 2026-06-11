@@ -2,7 +2,42 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Bring `aneira` from "personal-project" feeling to "real Indian luxury jewellery brand" — finishing every non-Shopify capability (storefront UX, editorial/service/policy pages, custom admin CMS hardening, Shiprocket-backed pincode ETA + serviceability, concurrency-safe order intent system, modular architecture, analytics, accessibility, performance) so that the day the Shopify credentials arrive, the only remaining work is plugging the Storefront + Customer Account tokens and applying two SQL migrations.
+---
+
+## 📍 ADDENDUM — 2026-06-11: Shopify Basic activated
+
+Shopify Basic plan is live. Storefront API + Customer Account API tokens available. This shifts the critical path: the Shopify-integration stages (formerly deferred) move ahead of D–M editorial work.
+
+**Status snapshot (2026-06-11):**
+- ✅ Stage A — Banner architecture (PR #6 on aneiraBack, mirrored to AneiraBuild `feat/stage-A-banner-bringup`)
+- ✅ Stage B — Admin content editors (PR #7 → `feat/stage-B-content-types`)
+- ✅ Stage C — Audit log + history + RBAC (PR #9 → `feat/stage-C-audit-rbac`)
+- ⏩ **NEXT: Stages S1–S4 (Shopify integration)** — see "Shopify integration stages" section below
+- ⏸ Stages D–M deferred until S1–S4 complete
+
+**Repository pivot:** `origin` now points to `https://github.com/PrajanS/AneiraBuild.git`. The aneiraBack repo is archived. Future PRs land on AneiraBuild.
+
+**Revised critical path:**
+```
+[shipped] A → B → C → [new] S1 → S2 → S3 → S4 → D → F → G → H → I → J → K → L → M
+```
+
+Original Stages E (Shiprocket) and F (UX upgrades) renumbered to reflect Shopify dependency. See "Shopify integration stages" below for the four new stages.
+
+**Scaffold discovery:** Most Shopify code already exists from earlier work:
+- `lib/catalog-adapter.ts` — already dispatches between Shopify Storefront API and static seed (falls back when env uses `stub_*` tokens)
+- `lib/shopify/*` — client, queries, fragments, catalog reads, cart ops, webhook verify, webhook process, GID parser, customer-discovery
+- `actions/shopify-cart.ts` — server actions wrap `next-safe-action` over cart ops
+- `actions/shopify-wishlist.ts` — Customer Account API wishlist
+- `app/api/webhooks/shopify/route.ts` — HMAC verify + Upstash idempotency dedupe + dispatcher
+
+Implication: S1–S4 are wiring + token + smoke-test work, **not greenfield build**. Estimated 2 dev-days total versus 8 if starting from scratch.
+
+---
+
+**Goal (original):** Bring `aneira` from "personal-project" feeling to "real Indian luxury jewellery brand" — finishing every non-Shopify capability (storefront UX, editorial/service/policy pages, custom admin CMS hardening, Shiprocket-backed pincode ETA + serviceability, concurrency-safe order intent system, modular architecture, analytics, accessibility, performance) so that the day the Shopify credentials arrive, the only remaining work is plugging the Storefront + Customer Account tokens and applying two SQL migrations.
+
+**Goal (updated 2026-06-11):** Shopify credentials are now live. Wire the existing scaffold to real tokens, smoke-test E2E catalog → cart → checkout → webhook, then resume editorial work (D–M).
 
 **Architecture:** Next.js 14 App Router + Storefront API for catalog/cart/checkout/customers + Supabase for non-Shopify persistence (wishlist, CMS, banners, reservations, ETA cache, audit log, analytics events) + Upstash Redis for rate limiting, webhook idempotency, distributed locks, and short-TTL caching + Shiprocket APIs for serviceability/ETA + Resend for transactional email + PostHog + GA4 + Sentry for observability. Custom admin CMS layered above Shopify so editorial chrome, banners, journal articles, atelier copy, policies, FAQ entries, metal prices, and stock-intent buffers can be edited without touching code.
 
@@ -729,6 +764,558 @@ test('requireAdmin always passes in dev', async () => { … });
 - [ ] **Step 8: Commit**
 
 ---
+
+## ──────────────────────────────────────────────────────────────
+## SHOPIFY INTEGRATION STAGES (inserted 2026-06-11)
+## ──────────────────────────────────────────────────────────────
+
+## Stage S1 — Shopify catalog adapter wiring (real catalog reads)
+
+**Goal:** Replace static seed product reads with live Shopify Storefront API responses. Verify product → collection → PDP → wishlist flows render Shopify data end-to-end.
+
+**Estimated effort:** 0.5 dev-day (mostly env + smoke tests since adapter already dispatches).
+
+**Files:**
+- Read-only verify: `lib/catalog-adapter.ts`, `lib/shopify/catalog.ts`, `lib/shopify/client.ts`, `lib/shopify/queries.ts`, `lib/shopify/fragments.ts`, `lib/shopify/adapter.ts` (toFEProduct mapper), `lib/shopify/gid.ts`
+- Modify: `lib/products.ts` — leave seed in place as dev-only fallback (no change)
+- Modify: `lib/catalog-adapter.ts` — confirm `stub_*` detection still triggers fallback in dev (no code change needed if logic is sound)
+- Create: `docs/SHOPIFY-SETUP.md` — token generation + collection-handle mapping guide
+- Create: `tests/integration/shopify-catalog.test.ts` — hits Shopify with stub VCR fixtures
+
+**Step 1: Create Shopify custom app (operator task, not coded)**
+
+Operator steps in Shopify admin:
+1. Settings → Apps and sales channels → Develop apps → Create app
+2. Configure Storefront API scopes: `unauthenticated_read_product_listings`, `unauthenticated_read_product_inventory`, `unauthenticated_read_product_tags`, `unauthenticated_write_checkouts`, `unauthenticated_read_collection_listings`
+3. Configure Customer Account API: enable, set Application URLs (https://aneira.co/api/auth/callback, etc.)
+4. Install the app
+5. Grab Storefront API token + Customer Account API Client ID
+
+Document in `docs/SHOPIFY-SETUP.md`.
+
+**Step 2: Set env vars in Vercel + local `.env.local`**
+
+```bash
+SHOPIFY_STORE_DOMAIN=<shop>.myshopify.com
+SHOPIFY_STOREFRONT_API_TOKEN=<token>
+SHOPIFY_STOREFRONT_API_VERSION=2026-04
+SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID=<id>
+SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI=https://<vercel-url>/api/auth/callback
+SHOPIFY_CUSTOMER_ACCOUNT_API_URL=https://shopify.com/<shop-id>/account/customer/api/2026-04/graphql
+SHOPIFY_WEBHOOK_SECRET=<set in next step>
+NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN=<shop>.myshopify.com
+```
+
+Drop `SKIP_ENV_VALIDATION=1` once real values are in.
+
+**Step 3: Map Shopify collections to internal keys**
+
+`lib/products.ts:COLLECTION_LABELS` defines internal keys: `everyday-gold`, `bridal-gold`, `lab-diamond`, `silver`. The Shopify catalog adapter (`lib/shopify/catalog.ts:fetchCollectionByHandle`) expects matching Shopify collection handles.
+
+In Shopify admin: create 4 collections with handles matching exactly:
+- `everyday-gold` (manual collection, add daily-wear products)
+- `bridal-gold` (manual, bridal jewellery)
+- `lab-diamond` (manual, lab-grown stones)
+- `silver` (manual, sterling silver)
+
+If Shopify uses different handles, edit `lib/products.ts:FILTERS` to add an alias map. Prefer matching handles to avoid the indirection.
+
+**Step 4: Smoke test catalog reads**
+
+```bash
+# Local
+npm run dev
+# Visit http://localhost:3000/shop → should show Shopify products
+# Visit http://localhost:3000/shop/bridal-gold → filtered to that collection
+# Visit http://localhost:3000/product/<shopify-handle> → PDP renders
+```
+
+Verification checklist:
+- [ ] Network tab shows requests to `<shop>.myshopify.com/api/2026-04/graphql.json`
+- [ ] No requests to `lib/products.ts` static array (set a debug log to confirm fallback NOT triggered)
+- [ ] PDP shows correct price (Shopify amount, formatted INR)
+- [ ] Variant selector populated from Shopify `selectedOptions`
+- [ ] Out-of-stock state shows when variant.availableForSale === false
+- [ ] Related products section reads from collection siblings
+
+**Step 5: Integration test with mocked Shopify**
+
+```ts
+// tests/integration/shopify-catalog.test.ts
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { server, http, HttpResponse } from '@/tests/msw-setup'; // install msw if not present
+
+vi.mock('@/lib/env', () => ({
+  env: {
+    SHOPIFY_STORE_DOMAIN: 'aneira.myshopify.com',
+    SHOPIFY_STOREFRONT_API_TOKEN: 'real-token-not-stub',
+    SHOPIFY_STOREFRONT_API_VERSION: '2026-04',
+    NODE_ENV: 'production', // forces no fallback
+  }
+}));
+
+import { loadAllProducts, loadProductByHandle } from '@/lib/catalog-adapter';
+
+describe('catalog-adapter — Shopify mode', () => {
+  beforeEach(() => server.resetHandlers());
+
+  test('loadAllProducts hits Storefront API and maps to FEProduct', async () => {
+    server.use(
+      http.post('https://aneira.myshopify.com/api/2026-04/graphql.json', () =>
+        HttpResponse.json({
+          data: {
+            products: {
+              edges: [{
+                node: {
+                  id: 'gid://shopify/Product/1',
+                  handle: 'classic-band',
+                  title: 'Classic Band',
+                  priceRange: { minVariantPrice: { amount: '45000', currencyCode: 'INR' } },
+                  // ... rest of fragment
+                }
+              }],
+              pageInfo: { endCursor: null, hasNextPage: false }
+            }
+          }
+        })
+      )
+    );
+    const products = await loadAllProducts();
+    expect(products[0].name).toBe('Classic Band');
+    expect(products[0].price).toBe(45000);
+  });
+});
+```
+
+If `msw` not installed: install via `npm i -D msw`.
+
+**Step 6: Commit + push**
+
+```bash
+git add docs/SHOPIFY-SETUP.md tests/integration/shopify-catalog.test.ts
+git commit -m "feat(stage-S1): document Shopify setup + catalog adapter integration test"
+git push origin feat/stage-S1-shopify-catalog
+```
+
+---
+
+## Stage S2 — Shopify cart + checkout handoff
+
+**Goal:** Wire the storefront's cart drawer to `actions/shopify-cart.ts` (already implemented). Click "Add to Cart" → Shopify cart created → drawer reflects line items → "Proceed to Checkout" redirects to Shopify-hosted `cart.checkoutUrl`.
+
+**Estimated effort:** 0.75 dev-day.
+
+**Files:**
+- Modify: `components/StoreProvider.tsx` — swap localStorage cart state for `actions/shopify-cart.ts` server-action backed cart
+- Modify: `components/Drawers.tsx` — already consumes `useStore` cart shape, no change if shape stays
+- Modify: `components/AddToCartButton.tsx` (or wherever Add to Cart lives — verify path) → call `addLinesAction` from server action
+- Modify: cart line components → support Shopify line item shape (`merchandise.id`, `quantity`, `cost.totalAmount.amount`)
+- Verify: `actions/shopify-cart.ts:getOrCreateCart`, `addLines`, `updateLines`, `removeLines`, `discardCart`
+
+**Step 1: Audit StoreProvider's cart state shape**
+
+```bash
+grep -n "cart\|addToCart\|cartSubtotal\|changeCartQty\|removeFromCart" components/StoreProvider.tsx
+```
+
+Map the existing local types (`CartLine`, etc.) to the Shopify shape returned by `lib/shopify/cart-shape.ts`. Either:
+- (a) **Adapter layer:** translate Shopify response → existing `CartLine` shape so drawer code doesn't change
+- (b) **Replace:** rewrite `StoreProvider` to use Shopify shapes natively
+
+Recommended: (a) for smaller diff. Use `lib/shopify/adapter.ts` style mapping.
+
+**Step 2: Replace `addToCart` with server-action call**
+
+```tsx
+// components/StoreProvider.tsx (sketch)
+import { addLinesAction } from '@/actions/shopify-cart';
+
+const addToCart = async (productId: string, variantId: string, qty: number = 1) => {
+  setBusy(true);
+  try {
+    const result = await addLinesAction({ lines: [{ merchandiseId: variantId, quantity: qty }] });
+    if (result?.data?.cart) {
+      setCart(mapShopifyCartToLines(result.data.cart));
+      setCheckoutUrl(result.data.cart.checkoutUrl);
+      showToast('Added to cart');
+    }
+  } finally {
+    setBusy(false);
+  }
+};
+```
+
+Persist `cart.id` in an httpOnly cookie via the server action so reloads recover the same cart.
+
+**Step 3: Wire "Proceed to Checkout"**
+
+`components/Drawers.tsx` already has:
+```ts
+const goToCheckout = (checkoutUrl: string | null) => {
+  if (checkoutUrl) window.location.href = checkoutUrl;
+};
+```
+
+No change needed — just confirm `checkoutUrl` flows from server action → store → drawer.
+
+**Step 4: Variant-selection UI**
+
+PDP needs to surface variant choices (size, metal, karat) so customer can pick before Add to Cart. Shopify product has `options[]` and `variants[]` with `selectedOptions`.
+
+```tsx
+// components/VariantSelector.tsx (new)
+'use client';
+import { useState } from 'react';
+import type { FEVariant } from '@/lib/catalog-types';
+
+export default function VariantSelector({
+  variants,
+  options,
+  onSelect,
+}: {
+  variants: FEVariant[];
+  options: { name: string; values: string[] }[];
+  onSelect: (variantId: string | null) => void;
+}) {
+  const [selections, setSelections] = useState<Record<string, string>>({});
+  const matchingVariant = variants.find((v) =>
+    v.selectedOptions.every((opt) => selections[opt.name] === opt.value)
+  );
+  // ... render option pills, on click setSelections + onSelect(matchingVariant?.id ?? null)
+}
+```
+
+Wire into PDP `app/product/[id]/page.tsx`.
+
+**Step 5: Smoke test E2E**
+
+```
+Browse → click product → select variant → Add to Cart → drawer opens with line
+→ change qty → drawer updates → click Proceed to Checkout
+→ redirected to https://<shop>.myshopify.com/cart/<cart-id>?key=…
+→ Shopify checkout loads → use Shopify test mode card (4242 4242 4242 4242)
+→ complete payment → returns to /thank-you (or Shopify-hosted thank-you)
+```
+
+Verify:
+- [ ] Cart ID persists across page reload (cookie set)
+- [ ] Two browser tabs share cart (cookie-based, single source)
+- [ ] OOS variant disables Add to Cart button
+- [ ] Cart subtotal matches Shopify (formatted INR with ₹)
+- [ ] Checkout URL has correct merchant info
+
+**Step 6: Edge cases test (Vitest + MSW)**
+
+```ts
+// tests/unit/shopify-cart.test.ts
+test('addLines creates cart on first call if no cart cookie');
+test('addLines reuses cart id from cookie on subsequent calls');
+test('discardCart clears cookie + creates fresh cart on next add');
+test('userErrors propagate (e.g. variant OOS) as ActionError');
+```
+
+**Step 7: Commit**
+
+```bash
+git add components/StoreProvider.tsx components/Drawers.tsx \
+        components/VariantSelector.tsx app/product/[id]/page.tsx \
+        tests/unit/shopify-cart.test.ts
+git commit -m "feat(stage-S2): wire cart drawer to Shopify cart actions + variant selector"
+```
+
+---
+
+## Stage S3 — Customer Account API (OAuth2 + PKCE login)
+
+**Goal:** Implement passwordless login via Shopify Customer Account API. Customers log in via Shopify-hosted page, get redirected back with an authorization code, server exchanges for tokens (JWT id_token + access_token), session stored in iron-sealed httpOnly cookie.
+
+**Estimated effort:** 0.75 dev-day.
+
+**Files:**
+- Verify: `app/api/auth/login/route.ts` (already exists), `app/api/auth/callback/route.ts` (already exists), `app/api/auth/logout/route.ts` (already exists)
+- Verify: `lib/shopify/customer-discovery.ts` (already exists — OIDC discovery cache)
+- Modify: `app/account/page.tsx`, `app/account/orders/page.tsx`, `app/account/addresses/page.tsx`, `app/account/profile/page.tsx`, `app/account/wishlist/page.tsx` — wire to Customer Account API queries
+- Create: `lib/shopify/customer-api.ts` — GraphQL queries against Customer Account API (orders list, addresses, profile)
+- Modify: `components/Nav.tsx` — show "Sign in" vs avatar + dropdown based on session
+- Create: `tests/unit/auth/customer-account.test.ts`
+
+**Step 1: Audit existing OAuth scaffold**
+
+```bash
+# Confirm endpoints
+grep -rn "authorize\|token\|pkce" app/api/auth/ lib/shopify/customer-discovery.ts
+```
+
+Expected flow:
+1. User clicks "Sign in" → GET `/api/auth/login`
+2. Server generates PKCE verifier + challenge, state, nonce. Stores verifier in iron-sealed cookie.
+3. Redirects user to `https://shopify.com/authentication/<shop-id>/oauth/authorize?...`
+4. User authenticates on Shopify, redirected back to `/api/auth/callback?code=...&state=...`
+5. Server validates state, exchanges code+verifier for id_token + access_token + refresh_token
+6. Server verifies id_token signature via JWKS (cached via `lib/shopify/customer-discovery.ts`)
+7. Server stores session in iron-sealed cookie (customer GID, email, access_token)
+8. Redirects to `/account`
+
+**Step 2: Verify token-exchange + session storage**
+
+```ts
+// app/api/auth/callback/route.ts (expected logic)
+const tokenResp = await fetch(`${customerAccountApiUrl}/oauth/token`, {
+  method: 'POST',
+  body: new URLSearchParams({
+    grant_type: 'authorization_code',
+    client_id: env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID,
+    redirect_uri: env.SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI,
+    code,
+    code_verifier: verifier,
+  }),
+});
+// verify id_token, extract customer ID, set session cookie
+```
+
+Add a smoke log on success: `logger.info({ customerId }, 'auth: login success')`.
+
+**Step 3: Build Customer Account API query layer**
+
+```ts
+// lib/shopify/customer-api.ts (new)
+import 'server-only';
+import { env } from '@/lib/env';
+
+const CUSTOMER_QUERY = `
+  query CustomerProfile {
+    customer {
+      id
+      firstName
+      lastName
+      emailAddress { emailAddress }
+      defaultAddress { ... }
+    }
+  }
+`;
+
+const ORDERS_QUERY = `
+  query CustomerOrders($first: Int!, $after: String) {
+    customer {
+      orders(first: $first, after: $after, sortKey: PROCESSED_AT, reverse: true) {
+        edges {
+          node {
+            id
+            name
+            processedAt
+            totalPrice { amount currencyCode }
+            financialStatus
+            fulfillmentStatus
+            lineItems(first: 20) { edges { node { title quantity image { url } } } }
+          }
+        }
+        pageInfo { hasNextPage endCursor }
+      }
+    }
+  }
+`;
+
+export async function fetchCustomer(accessToken: string) {
+  const resp = await fetch(env.SHOPIFY_CUSTOMER_ACCOUNT_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': accessToken,
+    },
+    body: JSON.stringify({ query: CUSTOMER_QUERY }),
+  });
+  if (!resp.ok) throw new Error(`Customer API ${resp.status}`);
+  const json = await resp.json();
+  if (json.errors) throw new Error(JSON.stringify(json.errors));
+  return json.data.customer;
+}
+
+// fetchOrders, fetchAddresses, updateAddress, updateProfile similar
+```
+
+**Step 4: Wire account pages**
+
+```tsx
+// app/account/orders/page.tsx
+import { getSession } from '@/lib/auth/session';
+import { fetchOrders } from '@/lib/shopify/customer-api';
+import { redirect } from 'next/navigation';
+
+export default async function OrdersPage() {
+  const session = await getSession();
+  if (!session) redirect('/api/auth/login');
+  const orders = await fetchOrders(session.accessToken);
+  return <OrdersList orders={orders} />;
+}
+```
+
+Repeat pattern for `/account`, `/account/addresses`, `/account/profile`, `/account/wishlist`.
+
+**Step 5: Token refresh on expiry**
+
+Customer Account API access tokens expire (typically 1 hour). Single-flight refresh in `lib/auth/session.ts`:
+
+```ts
+async function ensureFreshToken(session: Session): Promise<string> {
+  if (Date.now() < session.expiresAt - 60_000) return session.accessToken;
+  // refresh via refresh_token grant; race protection via Upstash lock
+  // ...
+}
+```
+
+This may already be wired. Verify.
+
+**Step 6: Wishlist — switch from local Supabase to Customer Account API metafields**
+
+If `actions/shopify-wishlist.ts` already exists, the flow is: store wishlist as customer metafield via Customer Account API mutation. Verify + smoke test.
+
+**Step 7: Nav avatar dropdown**
+
+```tsx
+// components/Nav.tsx
+const session = await getSession(); // server component
+return session ? <UserMenu user={session.customer} /> : <Link href="/api/auth/login">Sign in</Link>;
+```
+
+**Step 8: Tests**
+
+```ts
+// tests/unit/auth/customer-account.test.ts
+test('callback: validates state cookie against state query param');
+test('callback: rejects mismatched state');
+test('callback: verifies id_token signature against JWKS');
+test('callback: stores session cookie with correct shape');
+test('logout: clears session cookie and revokes refresh token');
+test('fetchCustomer: throws on 401 (triggers refresh)');
+```
+
+**Step 9: E2E smoke test**
+
+```
+Click Sign in → redirected to Shopify auth → enter test email → Shopify sends OTP
+→ enter OTP → redirected back to /account → see profile + order history
+→ navigate to /account/orders → see real Shopify test orders
+→ click Sign out → session cleared → back to public site
+```
+
+**Step 10: Commit**
+
+```bash
+git add lib/shopify/customer-api.ts app/account/ components/Nav.tsx \
+        tests/unit/auth/customer-account.test.ts
+git commit -m "feat(stage-S3): Customer Account API integration (login + orders + profile)"
+```
+
+---
+
+## Stage S4 — Webhooks + cache invalidation
+
+**Goal:** Verify Shopify webhooks deliver to `/api/webhooks/shopify`, are HMAC-verified, deduped via Upstash, and trigger the correct revalidation/state updates downstream.
+
+**Estimated effort:** 0.5 dev-day.
+
+**Files:**
+- Verify: `app/api/webhooks/shopify/route.ts` (already exists — HMAC verify, idempotency)
+- Verify: `lib/shopify/webhook-verify.ts`, `lib/shopify/webhook-process.ts`
+- Modify: `lib/shopify/webhook-process.ts` — wire each topic to the right downstream action (revalidatePath, Supabase insert, reservation release, etc.)
+- Create: `tests/unit/webhooks/shopify-process.test.ts`
+
+**Step 1: Configure webhooks in Shopify admin**
+
+Settings → Notifications → Webhooks → Create webhook for each topic:
+
+| Topic | URL | Format |
+|---|---|---|
+| `products/update` | `https://<vercel-url>/api/webhooks/shopify` | JSON |
+| `products/delete` | same | JSON |
+| `inventory_levels/update` | same | JSON |
+| `orders/create` | same | JSON |
+| `orders/updated` | same | JSON |
+| `orders/fulfilled` | same | JSON |
+| `orders/cancelled` | same | JSON |
+| `app/uninstalled` | same | JSON |
+
+After creation, Shopify shows a webhook secret per webhook OR a single API webhook secret depending on the integration. Use the same secret across all and set as `SHOPIFY_WEBHOOK_SECRET` env var.
+
+**Step 2: Verify HMAC + idempotency works**
+
+Use Shopify CLI or the "Send test notification" button on each webhook config. Tail Vercel logs to confirm:
+
+```
+webhook: received topic=products/update id=<id>
+webhook: HMAC verified
+webhook: deduped via Upstash (first occurrence)
+webhook: dispatched to processProductUpdate
+```
+
+If logs show "HMAC mismatch", confirm `SHOPIFY_WEBHOOK_SECRET` matches the webhook config in Shopify.
+
+**Step 3: Wire each topic to downstream**
+
+```ts
+// lib/shopify/webhook-process.ts (sketch)
+import { revalidatePath } from 'next/cache';
+
+export async function processWebhook(topic: string, payload: any): Promise<void> {
+  switch (topic) {
+    case 'products/update':
+    case 'products/delete':
+      revalidatePath(`/product/${payload.handle}`);
+      revalidatePath('/shop');
+      revalidatePath('/shop/' + payload.collectionHandle); // if known
+      break;
+    case 'inventory_levels/update':
+      // Invalidate PDPs that depend on this inventory item
+      revalidatePath('/shop');
+      // If reservation buffer is active (Stage H), notify lock holder
+      break;
+    case 'orders/create':
+      await persistOrderToSupabase(payload);
+      await releaseReservationsForOrder(payload); // Stage H
+      break;
+    case 'orders/cancelled':
+      await releaseReservationsForOrder(payload);
+      break;
+    case 'app/uninstalled':
+      logger.warn({ shop: payload.domain }, 'webhook: Shopify app uninstalled');
+      break;
+  }
+}
+```
+
+**Step 4: Edge cases**
+
+```ts
+test('processWebhook: products/update revalidates PDP + shop pages');
+test('processWebhook: orders/create persists to Supabase');
+test('processWebhook: replay (same webhookId) is no-op');
+test('processWebhook: malformed payload returns 200 (avoid Shopify retry storm)');
+```
+
+**Step 5: Webhook for sitemap**
+
+When products change → invalidate sitemap. Add `revalidatePath('/sitemap.xml')` on `products/update` / `products/delete`.
+
+**Step 6: Smoke test in production**
+
+1. In Shopify admin, edit a product title → save.
+2. Within seconds, hit the public PDP for that product. Verify new title shows.
+3. Cancel a test order in Shopify. Confirm Supabase `orders` table marks status `cancelled`.
+4. Test app/uninstalled (only do this in a sandbox shop) — verify logger warns.
+
+**Step 7: Commit**
+
+```bash
+git add lib/shopify/webhook-process.ts tests/unit/webhooks/shopify-process.test.ts \
+        docs/SHOPIFY-WEBHOOKS.md
+git commit -m "feat(stage-S4): webhook topic dispatcher + cache invalidation + tests"
+```
+
+---
+
+## ──────────────────────────────────────────────────────────────
+## DEFERRED ORIGINAL STAGES (D–M continue below)
+## ──────────────────────────────────────────────────────────────
 
 ## Stage D — Editorial + provenance pages
 
@@ -1584,23 +2171,29 @@ A reference checklist. Each is implemented in the stated stage; each should have
 
 ## 7 — Sequenced effort + calendar
 
-| Stage | Days | Cumulative | Calendar (1 dev) |
-|---|---:|---:|---|
-| A | 1.5 | 1.5 | Day 1–2 |
-| B | 3.0 | 4.5 | Day 2–5 |
-| C | 1.0 | 5.5 | Day 5–6 |
-| D | 2.0 | 7.5 | Day 6–8 |
-| E | 2.0 | 9.5 | Day 9–10 |
-| F | 3.0 | 12.5 | Day 11–13 |
-| G | 1.5 | 14.0 | Day 14–15 (parallel ok) |
-| H | 2.0 | 16.0 | Day 15–17 |
-| I | 1.0 | 17.0 | Day 18 |
-| J | 1.0 | 18.0 | Day 18–19 |
-| K | 1.0 | 19.0 | Day 19–20 |
-| L | 1.0 | 20.0 | Day 20–21 |
-| M | 0.5 | 20.5 | Day 21 |
+| Stage | Days | Cumulative | Calendar (1 dev) | Status |
+|---|---:|---:|---|---|
+| A | 1.5 | 1.5 | Day 1–2 | ✅ shipped (PR #6) |
+| B | 3.0 | 4.5 | Day 2–5 | ✅ shipped (PR #7) |
+| C | 1.0 | 5.5 | Day 5–6 | ✅ shipped (PR #9) |
+| **S1** | **0.5** | **6.0** | **Day 6** | **▶ NEXT — Shopify catalog wiring** |
+| **S2** | **0.75** | **6.75** | **Day 7** | Shopify cart + checkout |
+| **S3** | **0.75** | **7.5** | **Day 7–8** | Customer Account API |
+| **S4** | **0.5** | **8.0** | **Day 8** | Webhooks + revalidation |
+| D | 2.0 | 10.0 | Day 9–10 | Editorial pages |
+| E (deferred) | 2.0 | 12.0 | Day 11–12 | Service + policy + booking |
+| F (deferred) | 3.0 | 15.0 | Day 13–15 | Storefront UX upgrades |
+| G | 1.5 | 16.5 | Day 16 (parallel ok) | Shiprocket pincode |
+| H | 2.0 | 18.5 | Day 17–18 | Reservation buffer |
+| I | 1.0 | 19.5 | Day 19 | Site infra |
+| J | 1.0 | 20.5 | Day 19–20 | Performance + a11y |
+| K | 1.0 | 21.5 | Day 20–21 | Analytics + email |
+| L | 1.0 | 22.5 | Day 21–22 | Modularity |
+| M | 0.5 | 23.0 | Day 22 | Documentation |
 
-**~21 dev-days end-to-end.** Two developers in parallel → ~12 calendar days (G, I, J, K can each be picked up by a second dev independently of the main A→B→C→D→E→F→H spine).
+**~23 dev-days end-to-end.** Two developers in parallel → ~13 calendar days. With S1–S4 inserted (2.5 days), total grew by ~2.5 days vs. the original Shopify-deferred plan. **Critical path:** A → B → C → S1 → S2 → S3 → S4 → D → F → H. Stages G/I/J/K can be picked up by a second dev independently.
+
+**Today's progress (2026-06-11):** Stages A, B, C complete. Stages S1–S4 are the active critical path. The original Stages D–M remain valid but execute after Shopify integration is verified end-to-end.
 
 ---
 
