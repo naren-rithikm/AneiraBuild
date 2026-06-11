@@ -203,4 +203,29 @@ describe('toFEProduct — defensive defaults', () => {
     );
     expect(fe.images).toEqual([]);
   });
+
+  // Regression — list-path ProductCardFragment omits variants + metafields.
+  // toFEProduct must accept those fields being undefined.
+  test('handles undefined variants (list-path card fragment)', () => {
+    const p = makeStorefrontProduct();
+    delete (p as Partial<typeof p>).variants;
+    const fe = toFEProduct(p);
+    expect(fe.variants).toEqual([]);
+    expect(fe.sizes).toBeUndefined();
+    expect(fe.defaultVariantId).toBe('stub:slim-rope-chain');
+  });
+
+  test('handles undefined metafields (list-path card fragment)', () => {
+    const p = makeStorefrontProduct();
+    delete (p as Partial<typeof p>).metafields;
+    const fe = toFEProduct(p);
+    expect(fe.specs).toEqual([]);
+  });
+
+  test('handles both variants and metafields undefined together', () => {
+    const p = makeStorefrontProduct();
+    delete (p as Partial<typeof p>).variants;
+    delete (p as Partial<typeof p>).metafields;
+    expect(() => toFEProduct(p)).not.toThrow();
+  });
 });
