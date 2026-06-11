@@ -7,7 +7,7 @@ import './banners.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
-import Drawers from '@/components/Drawers';
+import Drawers, { type CartUpsellPayload } from '@/components/Drawers';
 import Toast from '@/components/Toast';
 import DiscountModal from '@/components/DiscountModal';
 import RevealObserver from '@/components/Reveal';
@@ -20,6 +20,8 @@ import AnnouncementBarSlot from '@/components/banners/AnnouncementBarSlot';
 import BannerSlot from '@/components/banners/BannerSlot';
 import AdminLauncherSlot from '@/components/admin/AdminLauncherSlot';
 import { getMetalPrices } from '@/lib/cms/public';
+import { getBannerForSlot } from '@/lib/cms/banners';
+import { cleanCmsHtml } from '@/lib/cms/sanitize';
 
 export const metadata: Metadata = {
   title: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
@@ -33,6 +35,19 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const metalPrices = await getMetalPrices();
+  const cartUpsellBanner = await getBannerForSlot('cart-upsell');
+  const cartUpsell: CartUpsellPayload | null = cartUpsellBanner
+    ? {
+        id: cartUpsellBanner.id,
+        eyebrow: cartUpsellBanner.eyebrow,
+        body: cartUpsellBanner.body,
+        ctaText: cartUpsellBanner.ctaText,
+        ctaHref: cartUpsellBanner.ctaHref,
+        surface: cartUpsellBanner.surface,
+        textColor: cartUpsellBanner.textColor,
+        titleHtmlSafe: cleanCmsHtml(cartUpsellBanner.titleHtml)
+      }
+    : null;
   return (
     <html lang="en">
       <head>
@@ -55,7 +70,7 @@ export default async function RootLayout({
           </main>
           <BannerSlot slot="footer-pre" />
           <Footer />
-          <Drawers />
+          <Drawers cartUpsell={cartUpsell} />
           <Toast />
           <DiscountModal />
           <RevealObserver />

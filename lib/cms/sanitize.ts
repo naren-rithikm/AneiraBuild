@@ -1,5 +1,6 @@
 import 'server-only';
 import sanitizeHtml from 'sanitize-html';
+import { CMS_SANITIZE_OPTIONS } from './sanitize-allowlist';
 
 /**
  * Sanitize HTML fragments that come from the custom admin CMS (hero titles,
@@ -11,18 +12,7 @@ import sanitizeHtml from 'sanitize-html';
  */
 export function cleanCmsHtml(html: string | null | undefined): string {
   if (!html) return '';
-  return sanitizeHtml(html, {
-    allowedTags: ['em', 'strong', 'br', 'span'],
-    allowedAttributes: {
-      span: ['class']
-    },
-    allowedClasses: {
-      span: ['word']
-    },
-    disallowedTagsMode: 'discard',
-    allowedSchemes: [],
-    enforceHtmlBoundary: true
-  });
+  return sanitizeHtml(html, CMS_SANITIZE_OPTIONS);
 }
 
 const LT_RE = /</g;
