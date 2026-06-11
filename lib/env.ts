@@ -1,38 +1,62 @@
 import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
 
+/**
+ * In dev / test, fall back to a harmless stub so a FRESH CHECKOUT WITH NO
+ * `.env` boots and the whole site renders (catalog uses the static seed via
+ * `lib/catalog-adapter.ts#shouldUseStaticFallback`, admin/account features
+ * degrade gracefully). In production these stay REQUIRED so a real misconfig
+ * still fails loud at boot. The `stub_` token prefix is recognised by the
+ * catalog adapter to keep static fallback on even if NODE_ENV is production.
+ */
+const IS_PROD = process.env.NODE_ENV === 'production';
+function devDefault<T extends z.ZodTypeAny>(
+  schema: T,
+  stub: NonNullable<z.input<T>>
+): T | z.ZodDefault<T> {
+  return IS_PROD ? schema : schema.default(stub);
+}
+
 export const env = createEnv({
   server: {
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 
     // Shopify Storefront API (public access token, server-only for IP forwarding)
-    SHOPIFY_STORE_DOMAIN: z
-      .string()
-      .regex(
+    SHOPIFY_STORE_DOMAIN: devDefault(
+      z.string().regex(
         /^[a-z0-9-]+\.myshopify\.com$/,
         'must be the bare myshopify.com domain (no scheme or path), e.g. aneira.myshopify.com'
       ),
-    SHOPIFY_STOREFRONT_API_TOKEN: z.string().min(1),
+      'stub.myshopify.com'
+    ),
+    SHOPIFY_STOREFRONT_API_TOKEN: devDefault(z.string().min(1), 'stub_storefront_token'),
     SHOPIFY_STOREFRONT_API_VERSION: z.string().default('2026-04'),
 
     // Shopify Customer Account API (OAuth2 + PKCE)
-    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: z.string().min(1),
-    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: z.string().url(),
-    SHOPIFY_CUSTOMER_ACCOUNT_API_URL: z
-      .string()
-      .url()
-      .regex(
-        /\/account\/customer\/api\/\d{4}-\d{2}\/graphql$/,
-        'must end in /account/customer/api/<YYYY-MM>/graphql'
-      ),
+    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: devDefault(z.string().min(1), 'stub-client-id'),
+    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: devDefault(
+      z.string().url(),
+      'http://localhost:3000/account/callback'
+    ),
+    SHOPIFY_CUSTOMER_ACCOUNT_API_URL: devDefault(
+      z
+        .string()
+        .url()
+        .regex(
+          /\/account\/customer\/api\/\d{4}-\d{2}\/graphql$/,
+          'must end in /account/customer/api/<YYYY-MM>/graphql'
+        ),
+      'https://stub.account.myshopify.com/account/customer/api/2026-04/graphql'
+    ),
 
     // Shopify webhooks
-    SHOPIFY_WEBHOOK_SECRET: z.string().min(1),
+    SHOPIFY_WEBHOOK_SECRET: devDefault(z.string().min(1), 'stub_webhook_secret'),
 
     // Iron-session cookie sealing
-    IRON_SESSION_PASSWORD: z
-      .string()
-      .min(32, 'IRON_SESSION_PASSWORD must be at least 32 characters'),
+    IRON_SESSION_PASSWORD: devDefault(
+      z.string().min(32, 'IRON_SESSION_PASSWORD must be at least 32 characters'),
+      'dev-insecure-iron-session-password-change-me'
+    ),
 
     // Supabase (wishlist + enquiries store)
     SUPABASE_URL: z.string().url().optional(),
@@ -71,7 +95,7 @@ export const env = createEnv({
     ADMIN_OWNERS: z.string().default(''),
   },
   client: {
-    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: z.string().min(1),
+    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: devDefault(z.string().min(1), 'stub.myshopify.com'),
     NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
   },
