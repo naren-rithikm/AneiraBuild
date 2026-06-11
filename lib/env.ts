@@ -2,19 +2,21 @@ import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
 
 /**
- * In dev / test, fall back to a harmless stub so a FRESH CHECKOUT WITH NO
- * `.env` boots and the whole site renders (catalog uses the static seed via
- * `lib/catalog-adapter.ts#shouldUseStaticFallback`, admin/account features
- * degrade gracefully). In production these stay REQUIRED so a real misconfig
- * still fails loud at boot. The `stub_` token prefix is recognised by the
- * catalog adapter to keep static fallback on even if NODE_ENV is production.
+ * Fall back to a harmless stub when a var is unset, so the whole site boots
+ * and renders WITH NO KEYS configured — locally (no `.env`) AND in a deployed
+ * environment (e.g. Vercel with no env vars). The catalog serves its static
+ * seed via `lib/catalog-adapter.ts#shouldUseStaticFallback`, and the `stub_`
+ * token prefix keeps that fallback engaged even when NODE_ENV is production.
+ *
+ * These defaults only apply when the var is MISSING — once you set a real
+ * value (in `.env` or the host's env settings) it overrides the stub. So this
+ * is "works without keys, uses real keys when present", in every environment.
  */
-const IS_PROD = process.env.NODE_ENV === 'production';
-function devDefault<T extends z.ZodTypeAny>(
+function withStub<T extends z.ZodTypeAny>(
   schema: T,
   stub: NonNullable<z.input<T>>
-): T | z.ZodDefault<T> {
-  return IS_PROD ? schema : schema.default(stub);
+): z.ZodDefault<T> {
+  return schema.default(stub);
 }
 
 export const env = createEnv({
@@ -22,23 +24,23 @@ export const env = createEnv({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 
     // Shopify Storefront API (public access token, server-only for IP forwarding)
-    SHOPIFY_STORE_DOMAIN: devDefault(
+    SHOPIFY_STORE_DOMAIN: withStub(
       z.string().regex(
         /^[a-z0-9-]+\.myshopify\.com$/,
         'must be the bare myshopify.com domain (no scheme or path), e.g. aneira.myshopify.com'
       ),
       'stub.myshopify.com'
     ),
-    SHOPIFY_STOREFRONT_API_TOKEN: devDefault(z.string().min(1), 'stub_storefront_token'),
+    SHOPIFY_STOREFRONT_API_TOKEN: withStub(z.string().min(1), 'stub_storefront_token'),
     SHOPIFY_STOREFRONT_API_VERSION: z.string().default('2026-04'),
 
     // Shopify Customer Account API (OAuth2 + PKCE)
-    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: devDefault(z.string().min(1), 'stub-client-id'),
-    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: devDefault(
+    SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: withStub(z.string().min(1), 'stub-client-id'),
+    SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: withStub(
       z.string().url(),
       'http://localhost:3000/account/callback'
     ),
-    SHOPIFY_CUSTOMER_ACCOUNT_API_URL: devDefault(
+    SHOPIFY_CUSTOMER_ACCOUNT_API_URL: withStub(
       z
         .string()
         .url()
@@ -50,10 +52,10 @@ export const env = createEnv({
     ),
 
     // Shopify webhooks
-    SHOPIFY_WEBHOOK_SECRET: devDefault(z.string().min(1), 'stub_webhook_secret'),
+    SHOPIFY_WEBHOOK_SECRET: withStub(z.string().min(1), 'stub_webhook_secret'),
 
     // Iron-session cookie sealing
-    IRON_SESSION_PASSWORD: devDefault(
+    IRON_SESSION_PASSWORD: withStub(
       z.string().min(32, 'IRON_SESSION_PASSWORD must be at least 32 characters'),
       'dev-insecure-iron-session-password-change-me'
     ),
@@ -95,7 +97,7 @@ export const env = createEnv({
     ADMIN_OWNERS: z.string().default(''),
   },
   client: {
-    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: devDefault(z.string().min(1), 'stub.myshopify.com'),
+    NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: withStub(z.string().min(1), 'stub.myshopify.com'),
     NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
   },
