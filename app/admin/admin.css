@@ -393,3 +393,51 @@
   border-color: rgba(179, 38, 30, 0.4);
 }
 .adm-media-delete:disabled { opacity: 0.5; cursor: wait; }
+
+/* ─── Admin tables (audit + history viewers) ─────────────────────── */
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.adm-table th,
+.adm-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line, rgba(15, 26, 44, 0.08));
+  vertical-align: top;
+}
+.adm-table th {
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, rgba(15, 26, 44, 0.55));
+}
+.adm-table code {
+  font-size: 11px;
+  background: rgba(15, 26, 44, 0.05);
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.adm-table-when {
+  white-space: nowrap;
+  color: var(--muted, rgba(15, 26, 44, 0.6));
+}
+.adm-table-diff pre {
+  margin: 0;
+  font-size: 11px;
+  max-width: 360px;
+  max-height: 160px;
+  overflow: auto;
+  background: rgba(15, 26, 44, 0.04);
+  padding: 6px 8px;
+  border-radius: 3px;
+}
+.adm-pagination {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  justify-content: center;
+}

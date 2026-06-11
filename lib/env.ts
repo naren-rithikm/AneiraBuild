@@ -61,6 +61,14 @@ export const env = createEnv({
     ADMIN_PASSWORD_HASH: z.string().min(60).optional(),
     ADMIN_SESSION_SECRET: z.string().min(32).optional(),
     ADMIN_USERNAME: z.string().min(1).default('admin'),
+
+    /**
+     * Comma-separated owner usernames. Owner role can view audit log,
+     * restore history versions, and perform destructive operations.
+     * Anyone with a valid admin cookie but not in this list is "editor".
+     * Empty in dev → every admin is owner via `isDevAdminBypass()`.
+     */
+    ADMIN_OWNERS: z.string().default(''),
   },
   client: {
     NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: z.string().min(1),
@@ -87,6 +95,7 @@ export const env = createEnv({
     ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH,
     ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
     ADMIN_USERNAME: process.env.ADMIN_USERNAME,
+    ADMIN_OWNERS: process.env.ADMIN_OWNERS,
     NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,

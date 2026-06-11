@@ -48,6 +48,8 @@ import {
   policiesSchema,
   pressSchema
 } from '@/lib/cms/schemas';
+import { requireAdmin } from '@/lib/cms/rbac';
+import { logAdminAction } from '@/lib/cms/audit';
 
 // ── rate limiters ───────────────────────────────────────────────────────
 
@@ -157,13 +159,6 @@ export async function logoutAction(): Promise<void> {
   redirect('/admin/login');
 }
 
-async function requireAdmin(): Promise<void> {
-  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (!(await verifyAdminToken(token))) {
-    throw new Error('Not authorised.');
-  }
-}
-
 // ── revalidation helpers ────────────────────────────────────────────────
 
 const COLLECTION_HANDLES = ['everyday-gold', 'bridal-gold', 'lab-diamond', 'silver'];
@@ -192,7 +187,7 @@ const uploadPrefixSchema = z
 export async function uploadImageAction(
   formData: FormData
 ): Promise<{ url?: string; error?: string }> {
-  await requireAdmin();
+  const actor = await requireAdmin();
 
   const ip = await getClientIp();
   const rl = await adminUploadLimiter.check(ip);
@@ -213,11 +208,14 @@ export async function uploadImageAction(
 
   try {
     const validated = await validateImageUpload(file);
-    const url = await saveUploadBytes(
-      validated.bytes,
-      validated.ext,
-      prefixParsed.data || 'img'
-    );
+    const prefix = prefixParsed.data || 'img';
+    const url = await saveUploadBytes(validated.bytes, validated.ext, prefix);
+    await logAdminAction({
+      actor,
+      action: 'upload_image',
+      target: `media:${url}`,
+      diff: { bytes: validated.bytes.length, prefix },
+    });
     return { url };
   } catch (err) {
     if (err instanceof UploadValidationError) {
@@ -284,7 +282,7 @@ export type ProductInput = z.input<typeof productSchema>;
 export async function saveProductAction(
   input: ProductInput
 ): Promise<{ ok: boolean; id: string; error?: string }> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -325,11 +323,17 @@ export async function saveProductAction(
       : [product, ...d.products]
   }));
   revalidateProduct(id);
+  await logAdminAction({
+    actor,
+    action: 'save_product',
+    target: `product:${parsed.data.id ?? id}`,
+    diff: { name: parsed.data.name },
+  });
   return { ok: true, id };
 }
 
 export async function deleteProductAction(id: string): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = handleSchema.safeParse(id);
   if (!parsed.success) throw new Error('Invalid product handle.');
   await updateCms((d) => ({
@@ -337,6 +341,12 @@ export async function deleteProductAction(id: string): Promise<void> {
     products: d.products.filter((p) => p.id !== parsed.data)
   }));
   revalidateProduct(parsed.data);
+  await logAdminAction({
+    actor,
+    action: 'delete_product',
+    target: `product:${parsed.data}`,
+    diff: null,
+  });
 }
 
 // ── site content (whole-list saves keep the editors simple) ──────────────
@@ -405,53 +415,83 @@ function firstIssue(parsed: { error: z.ZodError }): string {
 }
 
 export async function saveHeroAction(hero: CmsHero): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = heroSchema.safeParse(hero);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, hero: parsed.data }));
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_hero',
+    target: 'hero',
+    diff: { titleLines: parsed.data.titleLines },
+  });
 }
 
 export async function saveJournalsAction(journals: CmsJournal[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = z.array(journalSchema).max(20).safeParse(journals);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, journals: parsed.data }));
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_journals',
+    target: 'journals',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function saveTestimonialsAction(
   testimonials: CmsTestimonial[]
 ): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = z.array(testimonialSchema).max(20).safeParse(testimonials);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, testimonials: parsed.data }));
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_testimonials',
+    target: 'testimonials',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function saveCollectionsAction(
   collections: CmsCollectionCard[]
 ): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = z.array(collectionCardSchema).max(8).safeParse(collections);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, collections: parsed.data }));
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_collections',
+    target: 'collections',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function saveTrustAction(trust: CmsTrustItem[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = z.array(trustItemSchema).max(8).safeParse(trust);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, trust: parsed.data }));
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_trust',
+    target: 'trust',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function saveMetalPricesAction(
   prices: Omit<CmsMetalPrices, 'updatedAt'>
 ): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = metalPricesSchema.safeParse(prices);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({
@@ -459,6 +499,12 @@ export async function saveMetalPricesAction(
     metalPrices: { ...parsed.data, updatedAt: new Date().toISOString() }
   }));
   revalidatePath('/', 'layout');
+  await logAdminAction({
+    actor,
+    action: 'save_metal_prices',
+    target: 'metal-prices',
+    diff: { gold22: parsed.data.gold22, silver: parsed.data.silver },
+  });
 }
 
 // ── banners ──────────────────────────────────────────────────────────────
@@ -491,82 +537,139 @@ const bannerSchema = z.object({
 });
 
 export async function saveBannersAction(banners: CmsBanner[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = z.array(bannerSchema).max(60).safeParse(banners);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, banners: parsed.data as CmsBanner[] }));
   revalidatePath('/', 'layout');
+  await logAdminAction({
+    actor,
+    action: 'save_banners',
+    target: 'banners',
+    diff: { count: parsed.data.length },
+  });
 }
 
 // ── Stage B: editorial surfaces ───────────────────────────────────────
 
 export async function saveEditsAction(edits: CmsEdit[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = editsSchema.safeParse(edits);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, edits: parsed.data as CmsEdit[] }));
   revalidatePath('/');
   revalidatePath('/edits');
+  await logAdminAction({
+    actor,
+    action: 'save_edits',
+    target: 'edits',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function savePoliciesAction(policies: CmsPolicy[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = policiesSchema.safeParse(policies);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, policies: parsed.data as CmsPolicy[] }));
   revalidatePath('/', 'layout');
+  await logAdminAction({
+    actor,
+    action: 'save_policies',
+    target: 'policies',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function saveFaqAction(entries: CmsFaqEntry[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = faqSchema.safeParse(entries);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, faq: parsed.data as CmsFaqEntry[] }));
   revalidatePath('/faq');
+  await logAdminAction({
+    actor,
+    action: 'save_faq',
+    target: 'faq',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function saveAtelierAction(atelier: CmsAtelier): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = atelierSchema.safeParse(atelier);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, atelier: parsed.data as CmsAtelier }));
   revalidatePath('/atelier');
   revalidatePath('/', 'layout');
+  await logAdminAction({
+    actor,
+    action: 'save_atelier',
+    target: 'atelier',
+    diff: { flagshipAddress: parsed.data.flagshipAddress },
+  });
 }
 
 export async function saveMaisonAction(maison: CmsMaison): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = maisonSchema.safeParse(maison);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, maison: parsed.data as CmsMaison }));
   revalidatePath('/maison');
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_maison',
+    target: 'maison',
+    diff: { founderName: parsed.data.founderName },
+  });
 }
 
 export async function saveCareAction(topics: CmsCareTopic[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = careSchema.safeParse(topics);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, care: parsed.data as CmsCareTopic[] }));
   revalidatePath('/care');
+  await logAdminAction({
+    actor,
+    action: 'save_care',
+    target: 'care',
+    diff: { count: parsed.data.length },
+  });
 }
 
 export async function savePressAction(press: CmsPress): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = pressSchema.safeParse(press);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, press: parsed.data as CmsPress }));
   revalidatePath('/press');
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_press',
+    target: 'press',
+    diff: {
+      outlets: parsed.data.outlets.length,
+      features: parsed.data.features.length,
+    },
+  });
 }
 
 export async function saveArticlesAction(articles: CmsJournalArticle[]): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin();
   const parsed = journalArticlesSchema.safeParse(articles);
   if (!parsed.success) throw new Error(firstIssue(parsed));
   await updateCms((d) => ({ ...d, articles: parsed.data as CmsJournalArticle[] }));
   revalidatePath('/journal');
   revalidatePath('/');
+  await logAdminAction({
+    actor,
+    action: 'save_articles',
+    target: 'articles',
+    diff: { count: parsed.data.length },
+  });
 }
 
 // ── Stage B: media library delete action ─────────────────────────────
@@ -576,7 +679,7 @@ import { deleteMedia } from '@/lib/cms/media';
 const mediaPathSchema = z.string().min(1).max(512);
 
 export async function deleteMediaAction(path: string): Promise<void> {
-  await requireAdmin();
+  const actor = await requireAdmin('owner');
   if (!isDevAdminBypass()) {
     const ip = await getClientIp();
     const rl = await adminDeleteLimiter.check(ip);
@@ -588,4 +691,32 @@ export async function deleteMediaAction(path: string): Promise<void> {
   if (!parsed.success) throw new Error('invalid path');
   await deleteMedia(parsed.data);
   revalidatePath('/admin/media');
+  await logAdminAction({
+    actor,
+    action: 'delete_media',
+    target: `media:${parsed.data}`,
+    diff: null,
+  });
+}
+
+// ── Stage C: CMS restore from history ────────────────────────────────
+
+import { getHistoryVersion } from '@/lib/cms/history';
+
+const restoreVersionSchema = z.number().int().positive();
+
+export async function restoreCmsVersionAction(version: number): Promise<void> {
+  const actor = await requireAdmin('owner');
+  const parsed = restoreVersionSchema.safeParse(version);
+  if (!parsed.success) throw new Error('Invalid version.');
+  const snapshot = await getHistoryVersion(parsed.data);
+  if (!snapshot) throw new Error('Version not found.');
+  await updateCms(() => snapshot.data);
+  revalidatePath('/', 'layout');
+  await logAdminAction({
+    actor,
+    action: 'restore_cms',
+    target: `version:${parsed.data}`,
+    diff: { restoredVersion: parsed.data },
+  });
 }
