@@ -40,8 +40,16 @@ export type StorefrontProduct = {
   };
   images: { nodes: ShopifyImage[] };
   collections: { nodes: ShopifyCollectionRef[] };
-  variants: { nodes: ShopifyVariant[] };
-  metafields: Array<ShopifyMetafield | null>;
+  /**
+   * Optional — the list-path `ProductCardFragment` omits variants for payload
+   * reasons (grid only needs price + image). PDP path uses
+   * `ProductFullFragment` which supplies them.
+   */
+  variants?: { nodes: ShopifyVariant[] };
+  /**
+   * Optional — same reason as `variants`. Card fragment omits metafields.
+   */
+  metafields?: Array<ShopifyMetafield | null>;
 };
 
 const COLLECTION_HANDLE_TO_KEY: Record<string, FEProduct['collectionKey']> = {
@@ -112,7 +120,9 @@ function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
 
 export function toFEProduct(p: StorefrontProduct): FEProduct {
   const { collection, collectionKey } = resolveCollection(p.collections.nodes);
-  const variants = mapVariants(p.variants.nodes);
+  const variantNodes = p.variants?.nodes ?? [];
+  const metafieldNodes = p.metafields ?? [];
+  const variants = mapVariants(variantNodes);
   const defaultVariantId = variants[0]?.id ?? `stub:${p.handle}`;
   return {
     id: p.handle,
@@ -122,8 +132,8 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     price: Number(p.priceRange.minVariantPrice.amount),
     images: p.images.nodes.map((i) => i.url),
     description: p.description,
-    specs: parseSpecsMetafield(p.metafields, p.handle),
-    sizes: resolveSizes(p.variants.nodes),
+    specs: parseSpecsMetafield(metafieldNodes, p.handle),
+    sizes: resolveSizes(variantNodes),
     variants,
     defaultVariantId,
   };
