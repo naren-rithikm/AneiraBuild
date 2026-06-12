@@ -6,7 +6,6 @@ import { useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
-import { deriveBreakup } from '@/lib/price-breakup';
 import type { FEProduct } from '@/lib/catalog-types';
 
 const HEART = (
@@ -72,7 +71,6 @@ export default function PDPView({
   );
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
-  const [showBreakup, setShowBreakup] = useState(false);
   const [accordion, setAccordion] = useState<Record<string, boolean>>({
     shipping: false
   });
@@ -80,7 +78,6 @@ export default function PDPView({
   const [isBuying, startBuyTransition] = useTransition();
 
   const fav = isWished(product.id);
-  const breakup = deriveBreakup(product);
   const imgCount = product.images.length;
   const busy = isAdding || isBuying;
 
@@ -221,14 +218,6 @@ export default function PDPView({
               </div>
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
             </div>
-
-            <button
-              className="pdp-breakup-trigger"
-              onClick={() => setShowBreakup(true)}
-            >
-              <span>See Price Breakup</span>
-              <span className="arrow">→</span>
-            </button>
 
             <p className="pdp-desc">{product.description}</p>
 
@@ -468,82 +457,6 @@ export default function PDPView({
         )}
       </section>
 
-      {/* ── Price breakup panel ── */}
-      <div
-        className={'breakup-overlay' + (showBreakup ? ' show' : '')}
-        onClick={() => setShowBreakup(false)}
-        aria-hidden={!showBreakup}
-      />
-      <aside
-        className={'breakup-panel' + (showBreakup ? ' show' : '')}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Price breakup"
-        aria-hidden={!showBreakup}
-      >
-        <div className="breakup-head">
-          <h3>Price Breakup</h3>
-          <button
-            className="breakup-close"
-            onClick={() => setShowBreakup(false)}
-            aria-label="Close"
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path
-                d="M4 4l10 10M14 4 4 14"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div className="breakup-body">
-          <table className="breakup-table">
-            <thead>
-              <tr>
-                <th>Component</th>
-                <th>Weight</th>
-                <th className="num">Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              {breakup.components.map((c) => (
-                <tr key={c.label}>
-                  <td>{c.label}</td>
-                  <td>{c.weight ?? '—'}</td>
-                  <td className="num">{inr(c.value)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="breakup-rows">
-            <div className="breakup-row">
-              <span>Making Charges</span>
-              <span>{inr(breakup.makingCharges)}</span>
-            </div>
-            <div className="breakup-row">
-              <span>Sub-total</span>
-              <span>{inr(breakup.subtotal)}</span>
-            </div>
-            <div className="breakup-row">
-              <span>GST ({Math.round(breakup.gstRate * 100)}%)</span>
-              <span>{inr(breakup.gst)}</span>
-            </div>
-            <div className="breakup-row breakup-row--total">
-              <span>Final Value</span>
-              <span>{inr(breakup.finalValue)}</span>
-            </div>
-          </div>
-
-          <p className="breakup-note">
-            Weight and prices are subject to minor changes. Final invoice is
-            raised against the actual piece.
-          </p>
-        </div>
-      </aside>
     </div>
   );
 }
