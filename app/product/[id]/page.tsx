@@ -1,29 +1,24 @@
 import { notFound } from 'next/navigation';
 import PDPView from '@/components/PDPView';
-import {
-  loadAllProducts,
-  loadProductByHandle,
-  loadRelatedFor,
-} from '@/lib/catalog-adapter';
+import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
 import { getCatalogCtx } from '@/lib/request-context';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 
-// Re-render at most once a minute so Shopify edits (price, images, copy,
-// availability) surface automatically, without a redeploy.
-export const revalidate = 60;
-
-export async function generateStaticParams() {
-  // Prerender the real Shopify (+ admin) products at build time. If Shopify is
-  // unreachable or no keys are set, return nothing — pages render on-demand and
-  // unknown handles 404. No mock handles are ever emitted.
-  try {
-    const products = await loadAllProducts();
-    return products.map((p) => ({ id: p.id }));
-  } catch {
-    return [];
-  }
-}
+// Render product pages fully on-demand (dynamic), never prerendered.
+//
+// Why dynamic and not ISR/static:
+//   1. The PDP reads request headers (buyer IP) via `getCatalogCtx()`. A page
+//      that uses headers() cannot also be statically cached — mixing the two
+//      triggers Next's "app-static-to-dynamic" error at runtime, which aborts
+//      the in-flight Shopify fetch and 500s the page.
+//   2. Prerendering at build is unsafe here: the build-time fetch layer can
+//      serve this page's product-by-handle query a cached *list* response
+//      (same GraphQL URL) with no `product` field, baking every PDP as
+//      notFound() ("the piece has quietly moved").
+// Dynamic rendering sidesteps both: each request fetches live from Shopify,
+// exactly like local dev (which always worked). Fresh price/stock every view.
+export const dynamic = 'force-dynamic';
 
 type Params = { id: string };
 

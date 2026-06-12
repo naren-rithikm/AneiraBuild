@@ -11,13 +11,20 @@ import { headers } from 'next/headers';
  * the first entry is the original buyer.
  */
 export async function getBuyerIp(): Promise<string | undefined> {
-  const h = await headers();
-  const xff = h.get('x-forwarded-for');
-  if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first;
+  // `headers()` throws when invoked outside a request scope (e.g. during static
+  // prerendering). Buyer IP is a best-effort optimisation, so swallow that and
+  // return undefined rather than letting it break catalog rendering.
+  try {
+    const h = await headers();
+    const xff = h.get('x-forwarded-for');
+    if (xff) {
+      const first = xff.split(',')[0]?.trim();
+      if (first) return first;
+    }
+    return h.get('x-real-ip') ?? undefined;
+  } catch {
+    return undefined;
   }
-  return h.get('x-real-ip') ?? undefined;
 }
 
 /**
