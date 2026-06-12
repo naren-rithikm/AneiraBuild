@@ -13,6 +13,10 @@ import {
 import { cleanCmsHtml } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 
+// Re-render at most once a minute so Shopify product/tag changes (e.g. adding
+// a `signature` tag) surface here automatically, without a redeploy.
+export const revalidate = 60;
+
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>
     {Array.from({ length: 5 }).map((_, i) => (

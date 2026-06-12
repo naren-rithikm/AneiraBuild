@@ -9,6 +9,10 @@ import { getCatalogCtx } from '@/lib/request-context';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 
+// Re-render at most once a minute so Shopify edits (price, images, copy,
+// availability) surface automatically, without a redeploy.
+export const revalidate = 60;
+
 export async function generateStaticParams() {
   // Prerender the real Shopify (+ admin) products at build time. If Shopify is
   // unreachable or no keys are set, return nothing — pages render on-demand and
