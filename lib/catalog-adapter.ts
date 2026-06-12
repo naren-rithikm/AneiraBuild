@@ -1,43 +1,46 @@
 /**
- * Catalog adapter — Shopify Storefront API, static fallback in dev only.
+ * Catalog adapter — Shopify Storefront API ONLY. No static/mock fallback.
  *
  * Public API (preserved from the pre-Shopify version so call sites do not
  * change). Each function accepts an optional `ctx` for request-bound
  * metadata that should NOT participate in cache keys (currently buyerIp).
  *
- *   loadAllProducts(ctx?)                       → FEProduct[]
+ *   loadAllProducts(ctx?)                         → FEProduct[]
  *   loadProductsByCollection(collectionKey, ctx?) → FEProduct[]
- *   loadProductByHandle(handle, ctx?)           → FEProduct | undefined
- *   loadSignatureProducts(ctx?)                 → FEProduct[]
- *   loadRelatedFor(handle, ctx?)                → FEProduct[]
+ *   loadProductByHandle(handle, ctx?)             → FEProduct | undefined
+ *   loadSignatureProducts(ctx?)                   → FEProduct[]
+ *   loadRelatedFor(handle, ctx?)                  → FEProduct[]
  *
  * Behaviour:
- *   - Hits Shopify Storefront API first via `lib/shopify/catalog`.
- *   - Maps with `toFEProduct`.
- *   - In **dev** (or while env still uses `stub_*` tokens), falls back to
- *     the static seed in `lib/products.ts` so the UI keeps rendering before
- *     real Shopify env is wired.
- *   - In **production with real env**, fallback is disabled — Shopify
- *     errors propagate so we never silently serve stale data.
+ *   - Sources every product from the Shopify Storefront API via
+ *     `lib/shopify/catalog`, mapped with `toFEProduct`.
+ *   - Admin-created products from the custom CMS (`lib/cms/store`) are merged
+ *     on top — these are real operator content, not mock data, and the list
+ *     is empty unless the admin panel has been used.
+ *   - There is NO static seed: if Shopify returns nothing or errors, the
+ *     affected call resolves to an empty result (logged) rather than serving
+ *     placeholder products. The site therefore shows ONLY real Shopify (and
+ *     admin) products.
+ *
+ * The internal collection keys (everyday-gold / bridal-gold / lab-diamond /
+ * silver) are translated to this store's real Shopify collection handles via
+ * `KEY_TO_SHOPIFY_HANDLE` before any collection query.
  */
 
-import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import {
   COLLECTION_LABELS,
   FILTERS,
   HOME_SIGNATURE_IDS,
-  PRODUCTS as STATIC_PRODUCTS,
 } from './products';
-import { toFEProduct } from '@/lib/shopify/adapter';
+import { toFEProduct, KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import {
   fetchCollectionByHandle,
   fetchProductByHandle,
   fetchProducts,
   type CatalogRequestContext,
 } from '@/lib/shopify/catalog';
-import type { FEProduct, FEVariant } from '@/lib/catalog-types';
-import type { Product as StaticProduct } from './products';
+import type { FEProduct } from '@/lib/catalog-types';
 import { readCms } from '@/lib/cms/store';
 import { cmsToFE } from '@/lib/cms/to-fe';
 
@@ -45,28 +48,10 @@ export type { FEProduct } from '@/lib/catalog-types';
 export type { CatalogRequestContext } from '@/lib/shopify/catalog';
 export { COLLECTION_LABELS, FILTERS, HOME_SIGNATURE_IDS };
 
-/**
- * Synthesise variants for static-seed products. Cart actions reject `stub:`
- * GIDs by construction (GID regex won't match), so dev-mode addToCart fails
- * fast with a typed error instead of hitting Shopify.
- */
-function staticVariants(p: StaticProduct): FEVariant[] {
-  const titles = p.sizes && p.sizes.length > 0 ? p.sizes : ['Default Title'];
-  return titles.map((title, i) => ({
-    id: `stub:${p.id}:${i}`,
-    title,
-    available: true,
-    price: p.price,
-  }));
+/** Translate an internal collection key to this store's Shopify handle. */
+function shopifyHandleFor(collectionKey: FEProduct['collectionKey']): string {
+  return KEY_TO_SHOPIFY_HANDLE[collectionKey] ?? collectionKey;
 }
-
-function staticToFE(p: StaticProduct): FEProduct {
-  const variants = staticVariants(p);
-  return { ...p, variants, defaultVariantId: variants[0].id };
-}
-
-const STATIC_BY_ID = new Map(STATIC_PRODUCTS.map((p) => [p.id, staticToFE(p)]));
-const STATIC_FE: FEProduct[] = STATIC_PRODUCTS.map(staticToFE);
 
 // ---------------------------------------------------------------------------
 // Admin-created products (custom /admin panel). These are merged on top of the
@@ -89,24 +74,6 @@ function mergeCms(base: FEProduct[], cms: FEProduct[]): FEProduct[] {
   return [...cms, ...base.filter((p) => !cmsIds.has(p.id))];
 }
 
-/**
- * Returns true when the environment is dev OR the Shopify token is still a
- * placeholder. In either case we render static seed on Shopify failures so
- * the UI keeps working before real env is wired.
- */
-export function shouldUseStaticFallback(): boolean {
-  if (env.NODE_ENV !== 'production') return true;
-  return env.SHOPIFY_STOREFRONT_API_TOKEN.startsWith('stub_');
-}
-
-function fallbackOrThrow<T>(err: unknown, fallback: () => T, ctx: string): T {
-  if (shouldUseStaticFallback()) {
-    logger.warn({ err, ctx }, 'catalog-adapter: Shopify failed, using static seed');
-    return fallback();
-  }
-  throw err instanceof Error ? err : new Error(`${ctx}: unknown error`);
-}
-
 export async function loadAllProducts(
   ctx: CatalogRequestContext = {}
 ): Promise<FEProduct[]> {
@@ -117,17 +84,10 @@ export async function loadAllProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    if (products.length > 0) return mergeCms(products.map(toFEProduct), cms);
-    return mergeCms(
-      fallbackOrThrow(
-        new Error('Shopify returned zero products'),
-        () => STATIC_FE,
-        'loadAllProducts'
-      ),
-      cms
-    );
+    return mergeCms(products.map(toFEProduct), cms);
   } catch (err) {
-    return mergeCms(fallbackOrThrow(err, () => STATIC_FE, 'loadAllProducts'), cms);
+    logger.warn({ err }, 'catalog-adapter: loadAllProducts Shopify failed');
+    return cms;
   }
 }
 
@@ -144,30 +104,18 @@ export async function loadProductsByCollection(
 
   const cms = (await cmsProducts()).filter((p) => p.collectionKey === collectionKey);
   try {
-    const collection = await fetchCollectionByHandle(collectionKey, {
-      first: 100,
-      buyerIp: ctx.buyerIp,
-    });
-    if (collection && collection.products.nodes.length > 0) {
-      return mergeCms(collection.products.nodes.map(toFEProduct), cms);
-    }
-    return mergeCms(
-      fallbackOrThrow(
-        new Error(`Shopify collection "${collectionKey}" empty`),
-        () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
-        'loadProductsByCollection'
-      ),
-      cms
+    const collection = await fetchCollectionByHandle(
+      shopifyHandleFor(collectionKey as FEProduct['collectionKey']),
+      { first: 100, buyerIp: ctx.buyerIp }
     );
+    const nodes = collection?.products.nodes ?? [];
+    return mergeCms(nodes.map(toFEProduct), cms);
   } catch (err) {
-    return mergeCms(
-      fallbackOrThrow(
-        err,
-        () => STATIC_FE.filter((p) => p.collectionKey === collectionKey),
-        'loadProductsByCollection'
-      ),
-      cms
+    logger.warn(
+      { err, collectionKey },
+      'catalog-adapter: loadProductsByCollection Shopify failed'
     );
+    return cms;
   }
 }
 
@@ -181,18 +129,13 @@ export async function loadProductByHandle(
   if (cmsHit) return cmsHit;
   try {
     const product = await fetchProductByHandle(handle, ctx);
-    if (product) return toFEProduct(product);
-    if (shouldUseStaticFallback()) return STATIC_BY_ID.get(handle);
-    return undefined;
+    return product ? toFEProduct(product) : undefined;
   } catch (err) {
-    if (shouldUseStaticFallback()) {
-      logger.warn(
-        { err, handle },
-        'catalog-adapter: loadProductByHandle Shopify failed, using static seed'
-      );
-      return STATIC_BY_ID.get(handle);
-    }
-    throw err instanceof Error ? err : new Error('loadProductByHandle');
+    logger.warn(
+      { err, handle },
+      'catalog-adapter: loadProductByHandle Shopify failed'
+    );
+    return undefined;
   }
 }
 
@@ -212,28 +155,10 @@ export async function loadSignatureProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    if (products.length > 0) return pad(products.map(toFEProduct));
-    return pad(
-      fallbackOrThrow(
-        new Error('Shopify returned no signature products'),
-        () =>
-          HOME_SIGNATURE_IDS.map((id) => STATIC_BY_ID.get(id)).filter(
-            (p): p is FEProduct => Boolean(p)
-          ),
-        'loadSignatureProducts'
-      )
-    );
+    return pad(products.map(toFEProduct));
   } catch (err) {
-    return pad(
-      fallbackOrThrow(
-        err,
-        () =>
-          HOME_SIGNATURE_IDS.map((id) => STATIC_BY_ID.get(id)).filter(
-            (p): p is FEProduct => Boolean(p)
-          ),
-        'loadSignatureProducts'
-      )
-    );
+    logger.warn({ err }, 'catalog-adapter: loadSignatureProducts Shopify failed');
+    return pad([]);
   }
 }
 
@@ -243,18 +168,19 @@ export async function loadRelatedFor(
 ): Promise<FEProduct[]> {
   const product = await loadProductByHandle(handle, ctx);
   if (!product) return [];
+  // Admin products can pin explicit related ids; resolve those from CMS.
   if (product.related && product.related.length > 0) {
     const cmsById = new Map((await cmsProducts()).map((p) => [p.id, p]));
     return product.related
-      .map((id) => cmsById.get(id) ?? STATIC_BY_ID.get(id))
+      .map((id) => cmsById.get(id))
       .filter((p): p is FEProduct => Boolean(p));
   }
-  // Fall back to other products in the same collection (max 4).
+  // Otherwise, other products in the same collection (max 4).
   try {
-    const collection = await fetchCollectionByHandle(product.collectionKey, {
-      first: 5,
-      buyerIp: ctx.buyerIp,
-    });
+    const collection = await fetchCollectionByHandle(
+      shopifyHandleFor(product.collectionKey),
+      { first: 5, buyerIp: ctx.buyerIp }
+    );
     if (collection) {
       return collection.products.nodes
         .map(toFEProduct)
@@ -262,10 +188,7 @@ export async function loadRelatedFor(
         .slice(0, 4);
     }
   } catch (err) {
-    if (!shouldUseStaticFallback()) throw err;
     logger.warn({ err, handle }, 'catalog-adapter: loadRelatedFor Shopify failed');
   }
-  return STATIC_FE.filter(
-    (p) => p.collectionKey === product.collectionKey && p.id !== handle
-  ).slice(0, 4);
+  return [];
 }

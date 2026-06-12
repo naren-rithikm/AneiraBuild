@@ -54,16 +54,22 @@ Remove `SKIP_ENV_VALIDATION=1` once real tokens are in. Vercel build will then v
 
 ## 3. Map collections
 
-Create these four Shopify collections with exact handles:
+The storefront uses stable **internal keys** in its routes (`/shop/<key>`),
+types and CMS. Those keys are translated to this store's real Shopify
+collection handles in ONE place: `KEY_TO_SHOPIFY_HANDLE` in
+`lib/shopify/adapter.ts`.
 
-| Internal key | Shopify handle | Type |
+Current mapping (the live `aneira-2` store uses Shopify's default handles):
+
+| Internal key (routes/UI) | Shopify collection handle | Type |
 |---|---|---|
-| Everyday Gold | `everyday-gold` | Manual |
-| Bridal Gold | `bridal-gold` | Manual |
-| Lab-Grown Diamonds | `lab-diamond` | Manual |
-| Silver (92.5) | `silver` | Manual |
+| `everyday-gold` | `everyday-gold` | Manual |
+| `bridal-gold` | `bridal-lightweight` | Manual |
+| `lab-diamond` | `lab-grown-diamonds` | Manual |
+| `silver` | `92-5-silver` | Manual |
 
-Internal keys live in `lib/products.ts:FILTERS`. If a different handle is required, edit that array but prefer handle-matching to avoid the indirection.
+If you rename a Shopify collection handle, update **only** the right-hand side
+of `KEY_TO_SHOPIFY_HANDLE` — nothing else in the app needs to change.
 
 ## 4. Add products
 

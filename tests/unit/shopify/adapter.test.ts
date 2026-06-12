@@ -68,28 +68,28 @@ describe('toFEProduct — collectionKey resolution', () => {
     expect(fe.collection).toBe('Everyday Gold');
   });
 
-  test('maps "bridal-gold" handle to collectionKey bridal-gold', () => {
+  test('maps "bridal-lightweight" Shopify handle to collectionKey bridal-gold', () => {
     const fe = toFEProduct(
       makeStorefrontProduct({
-        collections: { nodes: [{ handle: 'bridal-gold', title: 'Bridal Lightweight' }] },
+        collections: { nodes: [{ handle: 'bridal-lightweight', title: 'Bridal Lightweight' }] },
       })
     );
     expect(fe.collectionKey).toBe('bridal-gold');
   });
 
-  test('maps "lab-diamond" handle to collectionKey lab-diamond', () => {
+  test('maps "lab-grown-diamonds" Shopify handle to collectionKey lab-diamond', () => {
     const fe = toFEProduct(
       makeStorefrontProduct({
-        collections: { nodes: [{ handle: 'lab-diamond', title: 'Lab-Grown Diamonds' }] },
+        collections: { nodes: [{ handle: 'lab-grown-diamonds', title: 'Lab-Grown Diamonds' }] },
       })
     );
     expect(fe.collectionKey).toBe('lab-diamond');
   });
 
-  test('maps "silver" handle to collectionKey silver', () => {
+  test('maps "92-5-silver" Shopify handle to collectionKey silver', () => {
     const fe = toFEProduct(
       makeStorefrontProduct({
-        collections: { nodes: [{ handle: 'silver', title: '92.5 Silver' }] },
+        collections: { nodes: [{ handle: '92-5-silver', title: '92.5 Silver' }] },
       })
     );
     expect(fe.collectionKey).toBe('silver');
