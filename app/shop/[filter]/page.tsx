@@ -5,6 +5,10 @@ import { COLLECTION_LABELS, loadProductsByCollection } from '@/lib/catalog-adapt
 import { getCatalogCtx } from '@/lib/request-context';
 import type { CollectionKey } from '@/lib/cms/types';
 
+// Re-render at most once a minute so new/edited Shopify products in this
+// collection appear automatically, without a redeploy or webhooks.
+export const revalidate = 60;
+
 const VALID = new Set<CollectionKey>([
   'everyday-gold',
   'bridal-gold',

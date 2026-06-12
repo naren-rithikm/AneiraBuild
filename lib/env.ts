@@ -2,11 +2,12 @@ import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
 
 /**
- * Fall back to a harmless stub when a var is unset, so the whole site boots
- * and renders WITH NO KEYS configured — locally (no `.env`) AND in a deployed
- * environment (e.g. Vercel with no env vars). The catalog serves its static
- * seed via `lib/catalog-adapter.ts#shouldUseStaticFallback`, and the `stub_`
- * token prefix keeps that fallback engaged even when NODE_ENV is production.
+ * Fall back to a harmless stub when a var is unset, so the whole app BOOTS and
+ * BUILDS WITH NO KEYS configured — locally (no `.env`) AND in a deployed
+ * environment (e.g. Vercel with no env vars). Without real Shopify keys the
+ * catalog simply returns no products (see `lib/catalog-adapter.ts`) — there is
+ * no mock/seed fallback — so a keyless deploy renders an empty but functional
+ * site rather than crashing at boot/build.
  *
  * These defaults only apply when the var is MISSING — once you set a real
  * value (in `.env` or the host's env settings) it overrides the stub. So this

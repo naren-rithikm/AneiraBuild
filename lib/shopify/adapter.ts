@@ -66,12 +66,27 @@ export type StorefrontProduct = {
   options?: ShopifyOption[];
 };
 
-const COLLECTION_HANDLE_TO_KEY: Record<string, FEProduct['collectionKey']> = {
+/**
+ * SINGLE SOURCE OF TRUTH for the storefront-key ⇄ Shopify-handle mapping.
+ *
+ * The app, routes (`/shop/<key>`) and CMS use the internal keys on the left.
+ * This store's actual Shopify collection handles are on the right. If you
+ * rename a collection handle in Shopify, change it here only — nothing else
+ * in the app needs to know the real handle.
+ */
+export const KEY_TO_SHOPIFY_HANDLE: Record<FEProduct['collectionKey'], string> = {
   'everyday-gold': 'everyday-gold',
-  'bridal-gold': 'bridal-gold',
-  'lab-diamond': 'lab-diamond',
-  silver: 'silver',
+  'bridal-gold': 'bridal-lightweight',
+  'lab-diamond': 'lab-grown-diamonds',
+  silver: '92-5-silver',
 };
+
+const COLLECTION_HANDLE_TO_KEY: Record<string, FEProduct['collectionKey']> =
+  Object.fromEntries(
+    (
+      Object.entries(KEY_TO_SHOPIFY_HANDLE) as [FEProduct['collectionKey'], string][]
+    ).map(([key, handle]) => [handle, key])
+  ) as Record<string, FEProduct['collectionKey']>;
 
 function resolveCollection(nodes: ShopifyCollectionRef[]): {
   collection: string;
