@@ -505,3 +505,122 @@
 .pincode-cod.ok { color: var(--navy, #334F65); }
 .pincode-cod.muted { color: var(--muted, rgba(15,26,44,0.5)); }
 .pincode-meta { font-size: 11px; color: var(--muted, rgba(15,26,44,0.5)); margin-top: 6px; font-style: italic; }
+
+/* ─── Legal / FAQ ───────────────────────────────────────────────── */
+
+.legal-page .editorial-prose { font-size: 17px; }
+.legal-nav {
+  display: flex; flex-wrap: wrap; gap: 14px;
+  margin: 36px 0 48px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(15,26,44,0.08);
+  font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+}
+.legal-nav a {
+  color: var(--muted, rgba(15,26,44,0.55));
+  text-decoration: none;
+  padding-bottom: 4px;
+  border-bottom: 1px solid transparent;
+}
+.legal-nav a:hover { color: var(--ink, #0F1A2C); }
+.legal-nav a.active {
+  color: var(--ink, #0F1A2C);
+  border-bottom-color: var(--gold, #C9A961);
+}
+
+.faq-section { margin-bottom: 56px; }
+.faq-category {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 22px; letter-spacing: 0.04em; text-transform: uppercase;
+  margin: 0 0 24px;
+  padding-bottom: 12px; border-bottom: 1px solid rgba(15,26,44,0.08);
+}
+.faq-list { margin: 0; padding: 0; }
+.faq-row { padding: 22px 0; border-bottom: 1px solid rgba(15,26,44,0.05); }
+.faq-row dt {
+  font-family: 'Cormorant Garamond', serif; font-size: 19px;
+  font-weight: 500; margin-bottom: 10px;
+}
+.faq-row dd {
+  margin: 0;
+  color: var(--muted, rgba(15,26,44,0.7));
+  line-height: 1.6;
+}
+.faq-row dd a { color: var(--navy, #334F65); }
+
+/* ─── Contact / Booking forms ───────────────────────────────────── */
+
+.contact-grid, .booking-page { max-width: 920px; }
+.contact-grid {
+  display: grid; gap: 48px;
+  grid-template-columns: 1fr;
+  margin: 48px 0;
+}
+@media (min-width: 900px) {
+  .contact-grid { grid-template-columns: 1.4fr 1fr; }
+}
+.contact-info h2 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 22px; font-weight: 400;
+  margin: 0 0 16px;
+}
+.contact-info p { margin: 8px 0; line-height: 1.55; font-size: 14px; }
+.contact-info a { color: var(--navy, #334F65); }
+
+.contact-form, .booking-form { display: grid; gap: 18px; }
+.contact-form label, .booking-form label {
+  display: grid; gap: 6px;
+  font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted, rgba(15,26,44,0.6));
+}
+.booking-form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+.booking-form legend {
+  font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted, rgba(15,26,44,0.6));
+  margin-bottom: 4px;
+}
+.contact-form input, .contact-form textarea,
+.booking-form input, .booking-form textarea, .booking-form select {
+  font-family: inherit; font-size: 16px;
+  padding: 12px 14px;
+  background: var(--cream, #FAF7F2);
+  border: 1px solid rgba(15,26,44,0.18);
+  border-radius: 2px;
+  color: var(--ink, #0F1A2C);
+}
+.contact-form input:focus, .contact-form textarea:focus,
+.booking-form input:focus, .booking-form textarea:focus, .booking-form select:focus {
+  outline: 2px solid var(--gold, #C9A961);
+  outline-offset: 1px;
+}
+.contact-form button, .booking-form button {
+  justify-self: start;
+  padding: 14px 24px;
+  font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase;
+}
+.contact-honeypot {
+  position: absolute !important;
+  left: -10000px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}
+.contact-status { padding: 14px; border-radius: 2px; }
+.contact-status.sent { background: rgba(201,169,97,0.12); color: var(--navy, #334F65); }
+.contact-status.error { background: rgba(179,38,30,0.08); color: #b3261e; }
+
+.booking-form .visit-type-row {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.booking-form .visit-type-row label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14px; text-transform: none; letter-spacing: 0;
+  padding: 12px;
+  border: 1px solid rgba(15,26,44,0.18);
+  cursor: pointer;
+}
+.booking-form .visit-type-row label:has(input:checked) {
+  border-color: var(--gold, #C9A961);
+  background: rgba(201,169,97,0.08);
+}
