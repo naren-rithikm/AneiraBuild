@@ -1,9 +1,15 @@
 import { describe, expect, test, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
+
+vi.mock('@/lib/shopify/order-mirror', () => ({
+  mirrorOrderWebhook: vi.fn().mockResolvedValue(undefined),
+}));
+
 import {
   processShopifyWebhook,
   type WebhookDeps,
 } from '@/lib/shopify/webhook-process';
+import { mirrorOrderWebhook } from '@/lib/shopify/order-mirror';
 
 const SECRET = 'shpss_test_secret_for_webhook_unit_test';
 
@@ -212,5 +218,99 @@ describe('processShopifyWebhook — dispatch', () => {
     expect(res.status).toBe(200);
     expect(revalidateTag).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('processShopifyWebhook — order topics', () => {
+  test('orders/create dispatches without error and triggers mirror', async () => {
+    vi.mocked(mirrorOrderWebhook).mockClear();
+    const body = JSON.stringify({ id: 4242 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'orders/create',
+      webhookId: 'o-create',
+    });
+    const res = await processShopifyWebhook(req, makeDeps());
+    expect(res.status).toBe(200);
+    expect(mirrorOrderWebhook).toHaveBeenCalledWith(
+      'orders/create',
+      expect.objectContaining({ id: 4242 })
+    );
+  });
+
+  test('orders/updated topic is recognised and mirrors', async () => {
+    vi.mocked(mirrorOrderWebhook).mockClear();
+    const body = JSON.stringify({ id: 4243 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'orders/updated',
+      webhookId: 'o-updated',
+    });
+    const revalidateTag = vi.fn();
+    const revalidatePath = vi.fn();
+    const res = await processShopifyWebhook(
+      req,
+      makeDeps({ revalidateTag, revalidatePath })
+    );
+    expect(res.status).toBe(200);
+    expect(mirrorOrderWebhook).toHaveBeenCalledWith(
+      'orders/updated',
+      expect.objectContaining({ id: 4243 })
+    );
+    expect(revalidateTag).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  test('orders/fulfilled triggers revalidateTag("customer-orders") + mirror', async () => {
+    vi.mocked(mirrorOrderWebhook).mockClear();
+    const body = JSON.stringify({ id: 4244 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'orders/fulfilled',
+      webhookId: 'o-fulfilled',
+    });
+    const revalidateTag = vi.fn();
+    const res = await processShopifyWebhook(req, makeDeps({ revalidateTag }));
+    expect(res.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('customer-orders');
+    expect(mirrorOrderWebhook).toHaveBeenCalledWith(
+      'orders/fulfilled',
+      expect.objectContaining({ id: 4244 })
+    );
+  });
+
+  test('orders/cancelled triggers revalidateTag("customer-orders") + mirror', async () => {
+    vi.mocked(mirrorOrderWebhook).mockClear();
+    const body = JSON.stringify({ id: 4245 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'orders/cancelled',
+      webhookId: 'o-cancelled',
+    });
+    const revalidateTag = vi.fn();
+    const res = await processShopifyWebhook(req, makeDeps({ revalidateTag }));
+    expect(res.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('customer-orders');
+    expect(mirrorOrderWebhook).toHaveBeenCalledWith(
+      'orders/cancelled',
+      expect.objectContaining({ id: 4245 })
+    );
+  });
+
+  test('mirror rejection does NOT cause webhook to error (fire-and-forget)', async () => {
+    vi.mocked(mirrorOrderWebhook).mockRejectedValueOnce(new Error('supabase down'));
+    const body = JSON.stringify({ id: 4246 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'orders/create',
+      webhookId: 'o-mirror-fail',
+    });
+    const res = await processShopifyWebhook(req, makeDeps());
+    expect(res.status).toBe(200);
   });
 });

@@ -16,6 +16,7 @@
 import 'server-only';
 import { logger } from '@/lib/logger';
 import { verifyShopifyWebhook } from '@/lib/shopify/webhook-verify';
+import { mirrorOrderWebhook } from './order-mirror';
 
 export interface WebhookDeps {
   secret: string;
@@ -112,6 +113,25 @@ function dispatch(
 
     case 'orders/create':
       logger.info({ orderId: payload.id }, 'webhook: order created');
+      void mirrorOrderWebhook('orders/create', payload);
+      return;
+
+    case 'orders/updated':
+      logger.info({ orderId: payload.id }, 'webhook: order updated');
+      void mirrorOrderWebhook('orders/updated', payload);
+      return;
+
+    case 'orders/fulfilled':
+      logger.info({ orderId: payload.id }, 'webhook: order fulfilled');
+      void mirrorOrderWebhook('orders/fulfilled', payload);
+      // Invalidate the account orders page cache when fulfillment ships
+      deps.revalidateTag('customer-orders');
+      return;
+
+    case 'orders/cancelled':
+      logger.info({ orderId: payload.id }, 'webhook: order cancelled');
+      void mirrorOrderWebhook('orders/cancelled', payload);
+      deps.revalidateTag('customer-orders');
       return;
 
     case 'app/uninstalled':
