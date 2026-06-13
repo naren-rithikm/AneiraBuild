@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { withCustomerAuth } from '@/lib/auth/server-helpers';
 import { fetchOrders } from '@/lib/shopify/customer-api';
@@ -44,8 +45,13 @@ export default async function OrdersPage({
                   {items.map((it, i) => (
                     <li key={i}>
                       {it.image?.url && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={it.image.url} alt={it.title} width={48} height={48} />
+                        <Image
+                          src={it.image.url}
+                          alt={it.title}
+                          width={48}
+                          height={48}
+                          sizes="48px"
+                        />
                       )}
                       <div>
                         <div>{it.title}</div>

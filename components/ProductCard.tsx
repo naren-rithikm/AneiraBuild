@@ -1,9 +1,16 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
+
+// Responsive sizes for cards rendered inside a 3-col grid on desktop /
+// 2-col on tablet / 1-col on mobile. Used by next/image to pick the right
+// srcset entry.
+const CARD_SIZES =
+  '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw';
 
 export default function ProductCard({
   product,
@@ -17,8 +24,6 @@ export default function ProductCard({
 }) {
   const { isWished, toggleWishlist } = useStore();
   const fav = isWished(product.id);
-  const loading = priority ? 'eager' : 'lazy';
-  const fetchPriority = priority ? 'high' : undefined;
 
   return (
     <Link
@@ -28,16 +33,23 @@ export default function ProductCard({
       href={'/product/' + product.id}
     >
       <div className="product-img">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <Image
           className="product-img-a"
           src={product.images[0]}
           alt={product.name}
-          loading={loading}
-          fetchPriority={fetchPriority}
+          fill
+          sizes={CARD_SIZES}
+          priority={priority}
         />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="product-img-b" src={product.images[1]} alt="" loading="lazy" />
+        {product.images[1] && (
+          <Image
+            className="product-img-b"
+            src={product.images[1]}
+            alt=""
+            fill
+            sizes={CARD_SIZES}
+          />
+        )}
         <button
           className={'product-wishlist' + (fav ? ' active' : '')}
           onClick={(e) => {

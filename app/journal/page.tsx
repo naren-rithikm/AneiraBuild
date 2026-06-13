@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { getJournalArticles } from '@/lib/cms/public';
 import { safeJsonLd } from '@/lib/cms/sanitize';
@@ -77,14 +78,13 @@ export default async function JournalIndexPage({
             <li key={a.id} className="journal-card reveal">
               <Link href={`/journal/${a.slug}`} prefetch={false}>
                 {a.image && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={a.image}
                     alt={a.title}
                     className="journal-card-img"
-                    loading="lazy"
                     width={800}
                     height={600}
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                   />
                 )}
                 <div className="journal-card-meta">

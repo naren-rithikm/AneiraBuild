@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { getMaison } from '@/lib/cms/public';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 
@@ -95,14 +96,13 @@ export default async function MaisonPage() {
             {m.craftsmen.map((c) => (
               <li key={c.name}>
                 {c.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={c.image}
                     alt={c.name}
                     className="maison-craftsman-img"
-                    loading="lazy"
                     width={400}
                     height={533}
+                    sizes="(max-width: 640px) 50vw, 25vw"
                   />
                 ) : (
                   <div className="maison-craftsman-img" aria-hidden="true" />

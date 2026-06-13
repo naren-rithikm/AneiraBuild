@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getCareTopic } from '@/lib/cms/public';
@@ -54,14 +55,13 @@ export default async function CareTopicPage({ params }: { params: Params }) {
       </header>
 
       {t.image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={t.image}
           alt=""
           className="article-hero reveal"
-          loading="lazy"
           width={1600}
           height={900}
+          sizes="100vw"
         />
       )}
 

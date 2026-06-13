@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -160,12 +161,14 @@ export default function PDPView({
           {/* ── Gallery: carousel stage + thumbnail rail ── */}
           <div className="pdp-gallery2">
             <div className="pdp-stage">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 key={activeImg}
                 src={product.images[activeImg]}
                 alt={`${product.name} — view ${activeImg + 1}`}
                 className="pdp-stage-img"
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
+                priority={activeImg === 0}
                 onClick={() => window.open(product.images[activeImg], '_blank')}
               />
               {imgCount > 1 && (
@@ -198,8 +201,13 @@ export default function PDPView({
                     aria-selected={activeImg === i}
                     role="tab"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img} alt="" loading="lazy" />
+                    <Image
+                      src={img}
+                      alt=""
+                      width={72}
+                      height={72}
+                      sizes="72px"
+                    />
                   </button>
                 ))}
               </div>

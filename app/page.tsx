@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import HeroParallax from '@/components/HeroParallax';
@@ -184,11 +185,11 @@ export default async function HomePage() {
             </div>
             <div className="story-spacer" aria-hidden="true" />
             <div className="story-visual reveal" data-delay="2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src="https://images.unsplash.com/photo-1599643477877-530eb83abc8e?w=1000&q=85&auto=format&fit=crop"
                 alt="A master artisan at work in the Aneira atelier"
-                loading="lazy"
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
               />
               <div className="story-since">
                 <div className="story-since-num">1986</div>
