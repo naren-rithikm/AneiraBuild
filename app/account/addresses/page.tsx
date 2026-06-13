@@ -1,46 +1,49 @@
 import Link from 'next/link';
+import { withCustomerAuth } from '@/lib/auth/server-helpers';
+import { fetchAddresses } from '@/lib/shopify/customer-api';
 
 export const dynamic = 'force-dynamic';
-
 export const metadata = { title: 'Addresses — Aneira' };
 
-export default function AddressesPage() {
-  // TODO(shopify): wire to Customer Account API customerAddressCreate /
-  // customerAddressUpdate / customerAddressDelete once dev store live.
+export default async function AddressesPage() {
+  const addresses = await withCustomerAuth(fetchAddresses);
+
   return (
     <div className="container account-wrap">
       <header className="reveal">
-        <span className="label">Addresses</span>
-        <h1 className="h-display">
-          Shipping &amp; <em>billing</em>.
-        </h1>
+        <span className="label">Your Addresses</span>
+        <h1 className="h-display">Saved <em>delivery details</em>.</h1>
       </header>
-      <div
-        className="reveal"
-        style={{
-          marginTop: 24,
-          padding: 'clamp(32px, 5vw, 56px)',
-          background: 'var(--ivory)',
-          borderLeft: '2px solid var(--gold)'
-        }}
-      >
-        <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--muted)', maxWidth: 540 }}>
-          Add a shipping address to speed up checkout. Pan-India insured
-          shipping is complimentary. Same-day Chennai delivery for orders
-          placed before 2 PM.
+
+      {addresses.length === 0 ? (
+        <p className="account-empty">
+          You'll see saved addresses here after your first purchase. Add an address at checkout to save it for next time.
         </p>
-        <div style={{ marginTop: 28, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <Link className="btn btn--secondary" href="/account">
-            Back to Account <span aria-hidden="true">→</span>
-          </Link>
-          <a
-            className="btn btn--primary"
-            href="mailto:hello@aneira.co?subject=Address%20setup"
-          >
-            Email Concierge <span aria-hidden="true">→</span>
-          </a>
-        </div>
-      </div>
+      ) : (
+        <ul className="account-address-list reveal">
+          {addresses.map((a) => (
+            <li key={a.id} className="account-address-card">
+              <div>
+                {a.firstName} {a.lastName}
+              </div>
+              <div>{a.address1}</div>
+              {a.address2 && <div>{a.address2}</div>}
+              <div>
+                {a.city}{a.zoneCode ? `, ${a.zoneCode}` : ''} {a.zip}
+              </div>
+              <div>{a.territoryCode}</div>
+              {a.phoneNumber && <div>{a.phoneNumber}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="account-meta reveal">
+        To edit or add an address, complete a checkout from the cart. Edit-from-account flow ships in a follow-up.
+      </p>
+      <p className="reveal">
+        <Link className="btn btn--secondary" href="/account">Back to Account <span aria-hidden="true">→</span></Link>
+      </p>
     </div>
   );
 }

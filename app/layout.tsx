@@ -5,7 +5,7 @@ import './cinema.css';
 import './sections.css';
 import './banners.css';
 import { StoreProvider } from '@/components/StoreProvider';
-import Nav from '@/components/Nav';
+import NavSlot from '@/components/NavSlot';
 import Footer from '@/components/Footer';
 import Drawers, { type CartUpsellPayload } from '@/components/Drawers';
 import Toast from '@/components/Toast';
@@ -64,7 +64,7 @@ export default async function RootLayout({
           <ScrollProgress />
           <AnnouncementBarSlot />
           <MetalPriceBar prices={metalPrices} />
-          <Nav />
+          <NavSlot />
           <main>
             <PageFade>{children}</PageFade>
           </main>
