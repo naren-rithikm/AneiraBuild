@@ -1,9 +1,10 @@
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getJournalArticle, getJournalArticles } from '@/lib/cms/public';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 type Params = { slug: string };
 
@@ -101,14 +102,14 @@ export default async function JournalArticlePage({
       </header>
 
       {a.image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={a.image}
           alt=""
           className="article-hero reveal"
-          loading="eager"
           width={1600}
           height={900}
+          sizes="100vw"
+          priority
         />
       )}
 
@@ -136,13 +137,12 @@ export default async function JournalArticlePage({
               <li key={r.id}>
                 <Link href={`/journal/${r.slug}`}>
                   {r.image && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image
                       src={r.image}
                       alt={r.title}
-                      loading="lazy"
                       width={440}
                       height={330}
+                      sizes="(max-width: 768px) 100vw, 33vw"
                     />
                   )}
                   <h3>{r.title}</h3>

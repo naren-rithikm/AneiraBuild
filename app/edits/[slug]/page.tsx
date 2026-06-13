@@ -1,9 +1,10 @@
+import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { getEdit } from '@/lib/cms/public';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 type Params = { slug: string };
 
@@ -55,14 +56,14 @@ export default async function EditPage({ params }: { params: Params }) {
       </header>
 
       {e.heroImage && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={e.heroImage}
           alt=""
           className="article-hero reveal"
-          loading="eager"
           width={1600}
           height={900}
+          sizes="100vw"
+          priority
         />
       )}
 

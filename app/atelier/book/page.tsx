@@ -1,7 +1,7 @@
 import BookingForm from '@/components/atelier/BookingForm';
 import Link from 'next/link';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 export const metadata = {
   title: 'Book a Visit — Aneira',
   description: 'Reserve a private viewing at the Aneira atelier in Chennai.',

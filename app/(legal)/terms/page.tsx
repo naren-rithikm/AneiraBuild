@@ -1,6 +1,6 @@
 import LegalPage from '@/components/legal/LegalPage';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 export const metadata = {
   title: 'Terms of Service — Aneira',
   description: 'The terms that govern your purchase and use of aneira.co.',

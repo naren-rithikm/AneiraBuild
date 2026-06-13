@@ -1,7 +1,7 @@
 import { getFaq } from '@/lib/cms/public';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 600;
 export const metadata = {
   title: 'FAQ — Aneira',
   description: 'Answers to questions about pieces, sizing, shipping, returns, and care.',

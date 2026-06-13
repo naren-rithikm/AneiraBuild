@@ -1,7 +1,7 @@
 import ContactForm from '@/components/contact/ContactForm';
 import { getAtelier } from '@/lib/cms/public';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 export const metadata = {
   title: 'Contact — Aneira',
   description: 'Reach the atelier by email, phone, WhatsApp, or this form.',

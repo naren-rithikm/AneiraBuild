@@ -1,7 +1,8 @@
+import Image from 'next/image';
 import { getPress } from '@/lib/cms/public';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export async function generateMetadata() {
   return {
@@ -53,11 +54,9 @@ export default async function PressPage() {
                 {o.href ? (
                   <a href={o.href} target="_blank" rel="noreferrer">
                     {o.logo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <Image
                         src={o.logo}
                         alt={o.name}
-                        loading="lazy"
                         width={120}
                         height={48}
                       />
@@ -66,11 +65,9 @@ export default async function PressPage() {
                     )}
                   </a>
                 ) : o.logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={o.logo}
                     alt={o.name}
-                    loading="lazy"
                     width={120}
                     height={48}
                   />

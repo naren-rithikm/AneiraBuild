@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
@@ -249,13 +250,17 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                   className={'cart-line' + (display.available ? '' : ' cart-line--oos')}
                   key={key}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className="cart-line-img"
-                    src={display.imageUrl}
-                    alt={display.name}
-                    onClick={() => goToProduct(line.id)}
-                  />
+                  {display.imageUrl && (
+                    <Image
+                      className="cart-line-img"
+                      src={display.imageUrl}
+                      alt={display.name}
+                      width={80}
+                      height={100}
+                      sizes="80px"
+                      onClick={() => goToProduct(line.id)}
+                    />
+                  )}
                   <div className="cart-line-info">
                     <div>
                       <div className="cart-line-name" onClick={() => goToProduct(line.id)}>
@@ -369,13 +374,17 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
               if (!p) return null;
               return (
                 <div className="wishlist-line" key={id}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    className="wishlist-line-img"
-                    src={p.images[0]}
-                    alt={p.name}
-                    onClick={() => goToProduct(p.id)}
-                  />
+                  {p.images[0] && (
+                    <Image
+                      className="wishlist-line-img"
+                      src={p.images[0]}
+                      alt={p.name}
+                      width={80}
+                      height={100}
+                      sizes="80px"
+                      onClick={() => goToProduct(p.id)}
+                    />
+                  )}
                   <div className="wishlist-line-info">
                     <div>
                       <div

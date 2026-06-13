@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Cormorant_Garamond, Inter } from 'next/font/google';
 import './globals.css';
 import './enhancements.css';
 import './cinema.css';
@@ -23,6 +24,27 @@ import AdminLauncherSlot from '@/components/admin/AdminLauncherSlot';
 import { getMetalPrices } from '@/lib/cms/public';
 import { getBannerForSlot } from '@/lib/cms/banners';
 import { cleanCmsHtml } from '@/lib/cms/sanitize';
+
+// Match the weights that previously shipped via the Google Fonts <link>:
+//   Cormorant Garamond — 300/400/500/600 + italics 300/400
+//   Inter — 300/400/500/600
+// globals.css uses font-weight:300 on .h-display and headings; missing
+// weights silently snap to the nearest, producing a subtle visual drift
+// on the locked Aneira identity. Keep the set in sync with the old link.
+const cormorant = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-cormorant',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600'],
+  display: 'swap',
+  variable: '--font-inter',
+});
 
 export const metadata: Metadata = {
   title: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
@@ -50,15 +72,9 @@ export default async function RootLayout({
       }
     : null;
   return (
-    <html lang="en">
+    <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body>
         <StoreProvider>
