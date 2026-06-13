@@ -74,6 +74,11 @@ export const env = createEnv({
     EMAIL_FROM: z.string().email().optional(),
     EMAIL_NOTIFY_TO: z.string().email().optional(),
 
+    // Shiprocket — serviceability + COD eligibility. Optional in dev.
+    SHIPROCKET_EMAIL: z.string().email().optional(),
+    SHIPROCKET_PASSWORD: z.string().min(1).optional(),
+    SHIPROCKET_TOKEN_TTL_MS: z.coerce.number().int().positive().default(86_400_000), // 24h
+
     // Custom admin CMS auth.
     //   - ADMIN_PASSWORD_HASH: bcrypt hash of the admin password. Generate
     //     via `npm run admin:hash <yourPassword>`.
@@ -119,6 +124,9 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_NOTIFY_TO: process.env.EMAIL_NOTIFY_TO,
+    SHIPROCKET_EMAIL: process.env.SHIPROCKET_EMAIL,
+    SHIPROCKET_PASSWORD: process.env.SHIPROCKET_PASSWORD,
+    SHIPROCKET_TOKEN_TTL_MS: process.env.SHIPROCKET_TOKEN_TTL_MS,
     ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH,
     ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
     ADMIN_USERNAME: process.env.ADMIN_USERNAME,
