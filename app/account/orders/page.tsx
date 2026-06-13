@@ -1,41 +1,75 @@
 import Link from 'next/link';
+import { withCustomerAuth } from '@/lib/auth/server-helpers';
+import { fetchOrders } from '@/lib/shopify/customer-api';
+import { inr } from '@/lib/products';
 
 export const dynamic = 'force-dynamic';
-
 export const metadata = { title: 'Orders — Aneira' };
 
-export default function OrdersPage() {
-  // TODO(shopify): wire to Storefront Customer.orders(first: 20) once the dev
-  // store + Customer Account API tokens land. Until then, render a branded
-  // placeholder so this route doesn't 404.
+export default async function OrdersPage({
+  searchParams,
+}: {
+  searchParams?: { after?: string };
+}) {
+  const { orders, pageInfo } = await withCustomerAuth((token) =>
+    fetchOrders(token, { first: 20, after: searchParams?.after ?? null }),
+  );
+
   return (
     <div className="container account-wrap">
       <header className="reveal">
-        <span className="label">Orders</span>
-        <h1 className="h-display">
-          Your <em>purchases</em>.
-        </h1>
+        <span className="label">Your Orders</span>
+        <h1 className="h-display"><em>Every piece</em>, on its way.</h1>
       </header>
-      <div
-        className="reveal"
-        style={{
-          marginTop: 24,
-          padding: 'clamp(32px, 5vw, 56px)',
-          background: 'var(--ivory)',
-          borderLeft: '2px solid var(--gold)'
-        }}
-      >
-        <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--muted)', maxWidth: 540 }}>
-          Your orders will appear here once your first piece is on its way. Each
-          piece arrives with BIS hallmark certification, an IGI / GIA report
-          where applicable, and the maker's note from the atelier.
+
+      {orders.length === 0 ? (
+        <p className="account-empty">
+          Your orders will appear here once your first piece is on its way. <Link href="/shop">Browse pieces</Link>.
         </p>
-        <div style={{ marginTop: 28 }}>
-          <Link className="btn btn--secondary" href="/shop">
-            Browse Collections <span className="arrow" aria-hidden="true">→</span>
+      ) : (
+        <ul className="account-orders-list reveal">
+          {orders.map((o) => {
+            const items = o.lineItems.edges.map((e) => e.node);
+            return (
+              <li key={o.id} className="account-order-card">
+                <header className="account-order-head">
+                  <div><strong>{o.name}</strong></div>
+                  <div>{new Date(o.processedAt).toLocaleDateString('en-IN')}</div>
+                  <div>{inr(Number(o.totalPrice.amount))}</div>
+                </header>
+                <div className="account-order-status">
+                  {o.fulfillmentStatus ?? 'processing'} · {o.financialStatus ?? '—'}
+                </div>
+                <ul className="account-order-items">
+                  {items.map((it, i) => (
+                    <li key={i}>
+                      {it.image?.url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={it.image.url} alt={it.title} width={48} height={48} />
+                      )}
+                      <div>
+                        <div>{it.title}</div>
+                        {it.variantTitle && it.variantTitle !== 'Default Title' && (
+                          <div className="account-order-variant">{it.variantTitle}</div>
+                        )}
+                        <div>Qty {it.quantity} · {inr(Number(it.totalPrice.amount))}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {pageInfo.hasNextPage && pageInfo.endCursor && (
+        <nav className="account-pagination">
+          <Link href={`/account/orders?after=${encodeURIComponent(pageInfo.endCursor)}`}>
+            Next page →
           </Link>
-        </div>
-      </div>
+        </nav>
+      )}
     </div>
   );
 }

@@ -3,8 +3,18 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useStore } from './StoreProvider';
+import UserMenu from './UserMenu';
+import SignInButton from './SignInButton';
 
-export default function Nav() {
+export default function Nav({
+  signedIn = false,
+  firstName = null,
+  email = null,
+}: {
+  signedIn?: boolean;
+  firstName?: string | null;
+  email?: string | null;
+} = {}) {
   const { cart, wishlist, openDrawer, showToast, cartBump } = useStore();
   const [shrunk, setShrunk] = useState(false);
   const [bumping, setBumping] = useState(false);
@@ -63,12 +73,11 @@ export default function Nav() {
               <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.2" />
             </svg>
           </button>
-          <Link href="/account" aria-label="Account">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <circle cx="9" cy="6" r="3.5" stroke="currentColor" strokeWidth="1.2" />
-              <path d="M2 17c0-3.5 3-6 7-6s7 2.5 7 6" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          </Link>
+          {signedIn ? (
+            <UserMenu firstName={firstName} email={email} />
+          ) : (
+            <SignInButton />
+          )}
           <button aria-label="Wishlist" onClick={() => openDrawer('wishlist')}>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path
