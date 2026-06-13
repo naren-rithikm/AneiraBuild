@@ -1,10 +1,42 @@
 # Aneira Launch Countdown — 14-day plan to 2026-06-25
 
-> **Deadline:** 2026-06-25 (Wed). **Today:** 2026-06-11 (Thu). **Budget:** 14 calendar days.
+> **Deadline:** 2026-06-25 (Wed). **Today:** 2026-06-12 (Fri). **Budget:** 13 calendar days remaining.
 >
 > **Team:** Prajan (catalog/cart/editorial), Raghu (env/infra/build/observability). Claude pair-codes with Prajan on critical path. Claude Opus 4.8 (1M ctx) on Raghu's side.
 >
 > **Stakes:** First paid project. Site handles ₹50k–₹5L jewellery transactions. Security, accessibility, performance must clear production bar.
+
+---
+
+## 📍 SYNC POINT — 2026-06-12
+
+Partner Raghu shipped 5 commits on Jun 12 (PRs #9 + #10) while I was off-thread:
+
+| SHA | Subject | Impact |
+|---|---|---|
+| `ac44eac` | `feat(catalog): Shopify-only catalog, no mock seed; map category handles` | **BIG** — `lib/catalog-adapter.ts` no longer falls back to seed when Shopify is unreachable. Empty results returned + logged. Storefront renders blank until products exist in Shopify. |
+| `4223ba5` | `docs(env): correct stub comment — keyless renders empty catalog, not seed` | Doc-only |
+| `3496b16` | `perf(catalog): ISR revalidate=60 on home, collection & product pages` | Catalog pages now cache 60s. Webhook-triggered `revalidatePath` (Stage S4 plan) is mandatory to invalidate. |
+| `7365f28` | `fix(shopify): dedupe GraphQL fragments so product/cart queries succeed` | **Was** causing PDP to 404 — `ProductFullFragment` embedded Money/Image twice via VariantFragment. Now fixed. |
+| `9548927` | `feat(pdp): show price directly, remove the price-breakup panel` | PDP UI simplified; `deriveBreakup` and `<PriceBreakup>` removed. |
+
+**New constant:** `KEY_TO_SHOPIFY_HANDLE` in `lib/shopify/adapter.ts` is now the **single source of truth** for storefront-key ⇄ Shopify-handle mapping. Current mapping:
+
+| Internal frontend key | Shopify collection handle |
+|---|---|
+| `everyday-gold` | `everyday-gold` |
+| `bridal-gold` | `bridal-lightweight` |
+| `lab-diamond` | `lab-grown-diamonds` |
+| `silver` | `92-5-silver` |
+
+**Implications for the launch plan:**
+1. **Empty-site risk:** until products land in Shopify, every page is blank. Day 1 setup MUST include products, not just collections.
+2. **`lib/products.ts` still exists** for build-time `generateStaticParams` scaffolding but is no longer consulted at request time.
+3. **Tests:** 176/176 pass on main as of 2026-06-12 17:15 IST.
+4. **Day 1 priority shifted:** Shopify store + products + tokens FIRST. S3 (Customer Account API) moves to Day 2.
+5. **`docs/SHOPIFY-JEWELLERY-STORE.md` collection-handle table** was outdated and is now fixed in this same plan-update PR.
+
+See "Day 1" below for the rewritten task list reflecting these changes.
 
 ---
 
@@ -28,20 +60,22 @@
 
 | Date | Day | Stage(s) | Owner | Gate |
 |---|---|---|---|---|
-| Jun 12 (Thu) | 1 | **S3 — Customer Account API** | Claude+Prajan | Login E2E works against test customer |
-| Jun 13 (Fri) | 2 | **S4 — Webhooks** + start D | Claude+Prajan | All 8 webhooks HMAC-verify; topic dispatcher tested |
-| Jun 14 (Sat) | 3 | **D — Editorial pages** (full) | Claude+Prajan | `/journal`, `/edits/[slug]`, `/maison`, `/atelier`, `/care`, `/press` render from CMS |
-| Jun 15 (Sun) | 4 | **E — Service + policy + booking** | Claude+Prajan | `/faq`, `/privacy`, `/terms`, `/contact`, `/atelier/book` working |
-| Jun 16 (Mon) | 5 | **G — Shiprocket pincode** + **F start** (filters) | Claude (G) + Raghu (Shiprocket token) | Pincode check on PDP returns ETA + COD flag |
-| Jun 17 (Tue) | 6 | **F — Storefront UX upgrades** (filter, sort, OOS, sticky) | Claude+Prajan | Shop filter URLs work; OOS shows "Notify me" CTA |
-| Jun 18 (Wed) | 7 | **H — Reservation buffer (start)** | Claude+Prajan | Supabase reservations table + Redis lock + 12-min hold lifecycle |
-| Jun 19 (Thu) | 8 | **H — Reservation buffer (finish)** + **I — Site infra** | Claude (H), Raghu (I) | Concurrency tests pass; sitemap.xml + robots.txt + manifest live |
-| Jun 20 (Fri) | 9 | **J — Performance + a11y + Lighthouse** | Claude+Prajan | Lighthouse ≥90 perf, ≥95 a11y on home + PDP |
-| Jun 21 (Sat) | 10 | **K — Analytics + email + Sentry** | Raghu (lead) + Claude | PostHog events firing; Sentry catches a forced error; Resend test booking email lands |
-| Jun 22 (Sun) | 11 | **Security audit + dependency scan** | Both | OWASP-10 checklist green; `npm audit` zero high/critical; manual pentest checklist green |
-| Jun 23 (Mon) | 12 | **E2E test pass + bug fix sprint** | Both | Playwright E2E happy path + 5 edge cases pass; all P0/P1 bugs closed |
-| Jun 24 (Tue) | 13 | **Production cutover + smoke** | Both + ops | DNS pointed; real Shopify env in Vercel; real Supabase + Upstash configured; full happy-path order succeeds |
-| Jun 25 (Wed) | 14 | **Launch day** | Both | Monitor; bug-fix on the fly; retro at EOD |
+| Jun 12 (Fri) | **1** | **Shopify store setup + smoke S1/S2** (live data) | Prajan (admin) + Claude (verify) | Real Shopify products visible on `/shop`; add-to-cart + checkout URL flow works |
+| Jun 13 (Sat) | 2 | **S3 — Customer Account API** | Claude+Prajan | Sign-in via OTP works; `/account/orders` shows real Shopify orders |
+| Jun 14 (Sun) | 3 | **S4 — Webhooks** + start D | Claude+Prajan | All 8 webhooks HMAC-verify; topic dispatcher revalidates ISR (critical now) |
+| Jun 15 (Mon) | 4 | **D — Editorial pages** | Claude+Prajan | `/journal`, `/edits/[slug]`, `/maison`, `/atelier`, `/care`, `/press` render from CMS |
+| Jun 16 (Tue) | 5 | **E — Service + policy + booking** + **G start** (Shiprocket) | Claude (E) + Raghu (G token) | `/faq`, `/privacy`, `/contact`, `/atelier/book` working |
+| Jun 17 (Wed) | 6 | **G — Shiprocket finish** + **F — Storefront UX** | Claude (G+F) | Pincode check returns ETA + COD; filter+sort+OOS+sticky+notify-me live |
+| Jun 18 (Thu) | 7 | **H — Reservation buffer (start)** | Claude+Prajan | Reservations table + Redis lock + 12-min hold lifecycle |
+| Jun 19 (Fri) | 8 | **H — finish** + **I — Site infra** | Claude (H), Raghu (I) | Concurrency tests pass; sitemap.xml + robots.txt + manifest live |
+| Jun 20 (Sat) | 9 | **J — Performance + a11y + Lighthouse** | Claude+Prajan | Lighthouse Mobile ≥90 perf, ≥95 a11y on home + PDP + shop |
+| Jun 21 (Sun) | 10 | **K — Analytics + email + Sentry** | Raghu (lead) + Claude | PostHog events firing; Sentry catches a forced error; Resend test booking email lands |
+| Jun 22 (Mon) | 11 | **Security audit + dependency scan** | Both | OWASP-10 checklist green; `npm audit` zero high/critical; manual pentest checklist green |
+| Jun 23 (Tue) | 12 | **E2E test pass + bug fix sprint** | Both | Playwright E2E happy path + 5 edge cases pass; all P0/P1 bugs closed |
+| Jun 24 (Wed) | 13 | **Production cutover + smoke** | Both + ops | DNS pointed; real Shopify env in Vercel; real Supabase + Upstash; full happy-path order succeeds |
+| Jun 25 (Thu) | 14 | **Launch day** | Both | Monitor; bug-fix on the fly; retro at EOD |
+
+**Note on weekday shift:** today (2026-06-12) is FRIDAY, not Thursday. Calendar re-anchored. Original plan said "Jun 12 (Thu)" — corrected throughout.
 
 ---
 
@@ -51,34 +85,160 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 1 — Thu Jun 12 — Stage S3 Customer Account API
+### Day 1 — Fri Jun 12 — Shopify store creation + smoke S1/S2
+
+**Why this displaced S3:** the partner shipped Shopify-only catalog (PR #9 + #10) on the same day. Static seed fallback removed — storefront shows blank until real Shopify products exist. Therefore Day 1 must be: create the store, populate 3+ real products, verify shipped S1/S2 code works against live data. S3 (Customer Account API) shifts to Day 2.
+
+**Goal:** A working Shopify development store with 4 collections (matching `KEY_TO_SHOPIFY_HANDLE`), 3+ test products with metafields, env vars set in `.env.local` + Vercel, and storefront successfully rendering Shopify data end-to-end (browse → PDP → add to cart → Shopify checkout URL opens).
+
+**Operator (Prajan) tasks — phases 1–6 below. Claude verifies between phases.**
+
+#### Phase 1 — Shopify dev store (15 min)
+1. Sign up at shopify.com/partners with `prajan200612@gmail.com`.
+2. Stores → Add store → Create development store. Name: `Aneira` (handle `aneira-dev.myshopify.com` if `aneira.myshopify.com` taken).
+3. Land in store admin.
+
+#### Phase 2 — Store basics (20 min)
+1. Settings → Store details: name, customer email `hello@aneira.co`, industry `Jewelry & accessories`, address Chennai, currency `INR ₹`, weight `Gram`, TZ `Chennai`.
+2. Online Store → Themes → Preferences → enable password protection (hide default theme).
+3. Settings → Taxes and duties → India → add `GST 3%` rate. Enable "All prices include tax".
+
+#### Phase 3 — Custom app + API tokens (30 min)
+1. Settings → Apps and sales channels → Develop apps → Create app `Aneira Storefront`.
+2. Configure Storefront API scopes — enable 6:
+   - `unauthenticated_read_product_listings`
+   - `unauthenticated_read_product_inventory`
+   - `unauthenticated_read_product_tags`
+   - `unauthenticated_read_collection_listings`
+   - `unauthenticated_write_checkouts`
+   - `unauthenticated_read_selling_plans` (optional, harmless)
+3. Configure Customer Account API:
+   - Application type: `Web`
+   - Callback URLs: `http://localhost:3000/api/auth/callback` AND `https://<vercel-url>/api/auth/callback`
+   - JavaScript origins: same domains without `/api/auth/callback`
+4. Install app.
+5. Reveal + copy values:
+   - Storefront API access token
+   - Customer Account API client ID
+   - Customer Account API URL (shape: `https://shopify.com/<shop-id>/account/customer/api/2026-04/graphql`)
+6. Set 7 env vars in `.env.local`:
+   ```bash
+   SHOPIFY_STORE_DOMAIN=<your-shop>.myshopify.com
+   SHOPIFY_STOREFRONT_API_TOKEN=<token>
+   SHOPIFY_STOREFRONT_API_VERSION=2026-04
+   SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID=<id>
+   SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI=http://localhost:3000/api/auth/callback
+   SHOPIFY_CUSTOMER_ACCOUNT_API_URL=https://shopify.com/<shop-id>/account/customer/api/2026-04/graphql
+   NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN=<your-shop>.myshopify.com
+   ```
+7. Restart `npm run dev`. Verify `lib/env.ts` validation passes (no `stub_` prefix → catalog adapter switches off stub mode).
+
+#### Phase 4 — Collections (15 min)
+Create 4 manual collections. **Handles MUST exactly match `KEY_TO_SHOPIFY_HANDLE` in `lib/shopify/adapter.ts`:**
+| Title | Handle |
+|---|---|
+| Everyday Gold | `everyday-gold` |
+| Bridal Lightweight | `bridal-lightweight` |
+| Lab-Grown Diamonds | `lab-grown-diamonds` |
+| 92.5 Silver | `92-5-silver` |
+
+If Shopify auto-generates a different handle, edit it before saving. Verify by visiting `<shop>.myshopify.com/admin/collections/<handle>` for each.
+
+#### Phase 5 — Aneira metafield definitions (20 min)
+Settings → Custom data → Products → Add definition:
+
+| Namespace + key | Type | Description |
+|---|---|---|
+| `aneira.specs` | JSON | PDP spec table |
+| `aneira.materials` | Single-line text | Material disclosure |
+| `aneira.care` | Multi-line text | Care guidance |
+| `aneira.dispatch_window` | Single-line text | "Ships in 3–5 days" |
+
+#### Phase 6 — 3 test products (45 min)
+For each test product:
+1. Products → Add product.
+2. Title: e.g. `Ila Stack Trio`.
+3. Description: 2 paragraphs editorial copy.
+4. Media: upload 3+ unsplash placeholders (download from `images.unsplash.com/photo-1605100804763-247f67b3557e`).
+5. Pricing: ₹100 to ₹500 (cheap so refunds are trivial).
+6. Track inventory: ON, quantity 5.
+7. Add variants if applicable:
+   - **Product A** — `Aneira Test Ring` (single SKU, no options, just to verify no-variant path).
+   - **Product B** — `Aneira Test Chain` (Option `Size` = `16"`, `18"`, `20"`).
+   - **Product C** — `Aneira Test Earring` (Options `Size` = `5,6,7` and `Metal` = `18kt Yellow Gold`, `22kt Yellow Gold` — exercises multi-option picker).
+8. Tags: at least `signature` on Product A (homepage spotlight).
+9. Collections: assign each product to one of the 4 collections above.
+10. Metafields: fill `aneira.specs` with valid JSON array of `{label, value}` rows.
+
+**Claude verification (after phase 6):**
+```bash
+cd /d/Projects/Aneira/aneira2
+npm run dev
+# Visit http://localhost:3000/shop — should show 3 products
+# Visit /shop/everyday-gold (or whichever collection) — filtered
+# Visit /product/<handle> — PDP renders, variant picker works for B + C
+# Open browser DevTools Network tab — verify requests to <shop>.myshopify.com/api/2026-04/graphql.json
+# Click Add to Cart → drawer opens → Proceed to Checkout → URL contains <shop>.myshopify.com/cart/...
+```
+
+**Must-pass gate:**
+- [ ] `/shop` shows 3 real Shopify products (NOT placeholder, NOT empty).
+- [ ] `/shop/bridal-gold` filters correctly (proves handle-mapping works).
+- [ ] PDP of Product B (Size only) shows size picker.
+- [ ] PDP of Product C (Size + Metal) shows two pickers.
+- [ ] Add to cart → cart drawer shows real Shopify line with title + image + price.
+- [ ] Proceed to Checkout → redirected to `<shop>.myshopify.com/cart/...`.
+- [ ] `npm run build` clean.
+- [ ] 176/176 vitest pass.
+
+**Risks for Day 1:**
+| Risk | Likelihood | Mitigation |
+|---|---|---|
+| Shopify collection auto-generates wrong handle | High | Edit handle before save; verify URL slug exactly |
+| Empty `/shop` page after env set | Medium | Check `SHOPIFY_STOREFRONT_API_TOKEN` doesn't start with `stub_`; check Network tab for 401/403 |
+| PDP 404 ("piece has quietly moved") | Low (Raghu's fragment fix shipped) | If reappears, check `lib/shopify/queries.ts` for fragment duplication |
+| Metafield value rejected | Medium | `aneira.specs` MUST be valid JSON array; use https://jsonlint.com |
+
+**Output for Day 1:** screenshot of `/shop` with real products + `/product/<handle>` with variant picker → commit message `feat(day-1): live Shopify catalog smoke test complete` (docs-only commit recording what worked).
+
+---
+
+### Day 2 — Sat Jun 13 — Stage S3 Customer Account API
 
 **Goal:** Customers log in via Shopify Customer Account OAuth2/PKCE flow. Account routes (`/account/orders`, `/account/profile`, `/account/wishlist`) read from Customer Account API. Logout works. Wishlist persists via Shopify customer metafield.
 
 **Files to verify/build:**
 - Verify: `app/api/auth/login/route.ts`, `callback/route.ts`, `logout/route.ts`, `lib/shopify/customer-discovery.ts` (already scaffolded — confirm correctness).
 - Create: `lib/shopify/customer-api.ts` (Customer Account GraphQL queries: customer profile, orders, addresses, update address, update profile, wishlist metafield read/write).
-- Modify: `app/account/page.tsx`, `app/account/orders/page.tsx`, `app/account/addresses/page.tsx`, `app/account/profile/page.tsx`, `app/account/wishlist/page.tsx`.
-- Modify: `components/Nav.tsx` — avatar dropdown vs Sign-in button based on session.
-- Tests: `tests/unit/auth/customer-account.test.ts` (state/code/nonce validation), `tests/integration/auth-flow.test.ts` (mocked OAuth round-trip).
+- Create: `lib/auth/session.ts` — `getSession()`, `requireSession()`, `ensureFreshToken()` with single-flight Upstash lock.
+- Create: `components/UserMenu.tsx` (logged-in avatar dropdown), `components/SignInButton.tsx` (logged-out CTA).
+- Modify: `app/account/page.tsx`, `app/account/orders/page.tsx`, `app/account/orders/[id]/page.tsx`, `app/account/addresses/page.tsx`, `app/account/profile/page.tsx`, `app/account/wishlist/page.tsx`.
+- Modify: `components/Nav.tsx` — show `<UserMenu>` vs `<SignInButton>` based on session.
+- Tests: `tests/unit/auth/customer-account.test.ts` (10+ cases: state validation, expired token, refresh race, JWT/JWKS, missing nonce, cookie flags), `tests/integration/auth-flow.test.ts` (mocked OAuth round-trip).
 
 **Task list:**
-1. Audit existing scaffold: `grep -rn "authorize\|token\|pkce" app/api/auth/` and read the 3 route files.
-2. Implement `lib/shopify/customer-api.ts` with 4 queries (customer, orders, addresses) + 2 mutations (updateProfile, toggleWishlistMetafield).
-3. Wire `app/account/*` pages to call those queries.
-4. Add token-refresh middleware with single-flight via Upstash lock.
-5. Update Nav with session-aware UI.
-6. Write 10+ unit tests covering: state mismatch, expired token, refresh race, malformed callback, missing nonce.
-7. Smoke test against real Shopify test customer (OTP login flow).
-8. PR + merge to main.
+1. Create a test customer in Shopify admin (`Customers → Add customer → email test@example.com`).
+2. Audit existing OAuth scaffold (3 route files + customer-discovery).
+3. Implement `lib/shopify/customer-api.ts` with 4 queries (`fetchCustomer`, `fetchOrders`, `fetchAddresses`, `fetchWishlistMetafield`) + 2 mutations (`updateProfile`, `setWishlistMetafield`).
+4. Implement `lib/auth/session.ts`. Use Upstash `SET NX EX` for single-flight token refresh.
+5. Wire all 5 account pages.
+6. Update Nav.
+7. Write tests.
+8. Smoke test: sign-in flow with the test customer (email OTP).
+9. PR + merge.
 
-**Must-pass gate:** Log in via Shopify, see real orders + profile, log out, log back in, wishlist persists across sessions.
+**Must-pass gate:**
+- [ ] Click "Sign in" → land on Shopify OAuth page → enter test email → receive OTP → enter OTP → redirected to `/account`.
+- [ ] `/account/orders` shows real orders (create 1 test order Day 1 evening, ₹100 SKU, refund after).
+- [ ] Add item to wishlist → log out → log in → wishlist persists.
+- [ ] Log out → session cleared → Nav shows "Sign in".
+- [ ] 186+ vitest pass (10+ new). tsc clean. `next build` clean.
 
-**Risk:** OAuth/PKCE is fiddly. Budget the full day. If blocked >2 hours on token verification, dispatch advisor.
+**Risk:** OAuth/PKCE state cookie + JWT signature verify are the breakage points. Budget the full day. If blocked >2h on token verify, advisor call.
 
 ---
 
-### Day 2 — Fri Jun 13 — Stage S4 Webhooks + start D
+### Day 3 — Sun Jun 14 — Stage S4 Webhooks + start D
 
 **Goal:** All 8 Shopify webhooks deliver, HMAC-verify, dedupe via Upstash, dispatch to the right downstream (revalidate, persist, release reservation). Start editorial page scaffolding.
 
@@ -100,7 +260,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 3 — Sat Jun 14 — Stage D Editorial pages (full)
+### Day 4 — Mon Jun 15 — Stage D Editorial pages (full)
 
 **Goal:** All 7 public editorial routes render from CMS with defaults fallback.
 
@@ -127,7 +287,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 4 — Sun Jun 15 — Stage E Service + policy + booking
+### Day 5 — Tue Jun 16 — Stage E Service + policy + booking + start G
 
 **Goal:** Legal/contact/booking pages live. Atelier booking writes to Supabase + emails the team.
 
@@ -155,7 +315,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 5 — Mon Jun 16 — Stage G Shiprocket pincode + Stage F start
+### Day 6 — Wed Jun 17 — Stage G Shiprocket pincode (finish) + Stage F Storefront UX
 
 **Goal (morning):** Pincode → delivery ETA + COD eligibility on PDP + cart drawer + checkout. Raghu fetches Shiprocket creds; Claude codes the integration.
 
@@ -180,28 +340,11 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 6 — Tue Jun 17 — Stage F Storefront UX upgrades (finish)
-
-**Goal:** Filter + sort + variant + OOS + Notify-me + sticky add-to-cart + free-shipping progress bar.
-
-**Files:**
-- `components/FilterSidebar.tsx` (finish).
-- `components/SortDropdown.tsx` (finish).
-- Variant picker polish (built in S2.3, polish if needed).
-- `<SoldOutBadge>` component.
-- `app/api/notify-me/route.ts` + Supabase `notify_me` table migration (`0007_create_notify_me.sql`).
-- `<NotifyMeModal>` on PDP for sold-out variants.
-- `<StickyAddToCart>` — `position: sticky; bottom: 0; @media (max-width: 768px)`.
-- `<FreeShippingProgress>` reads `cms.shipping` threshold (or hard-coded ₹50k).
-- Tests: filter URL round-trip, sort stable, notify-me dedupe (one email per variant per address).
-
-**Must-pass gate:** `/shop?price=under-25k&metal=gold` returns filtered grid. Sold-out variant → Notify Me modal → submit → Supabase row.
-
-**Risk:** `nuqs` is a new dep. Test SSR + URL state hydration carefully.
+> **Note on Stage F squeeze:** the original plan had F spread across 2 days (Day 5–6). To make room for Day 1 Shopify-setup, F is now compressed into Day 6 afternoon alongside G finish. The full F scope (filter, sort, OOS, notify-me, sticky add-to-cart, free-shipping progress) MUST land Day 6. If anything slips, **defer to Day-12 quick-win sprint:** notify-me modal + sticky add-to-cart (low-impact polish). Filter + sort + OOS are non-negotiable for launch.
 
 ---
 
-### Day 7 — Wed Jun 18 — Stage H Reservation buffer (start)
+### Day 7 — Thu Jun 18 — Stage H Reservation buffer (start)
 
 **Goal:** Adding to cart locks a stock slot for 12 minutes. Two parallel buyers → exactly one wins. Cron releases expired holds.
 
@@ -226,7 +369,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 8 — Thu Jun 19 — Stage H finish + Stage I Site infra
+### Day 8 — Fri Jun 19 — Stage H finish + Stage I Site infra
 
 **Morning — Stage H finish:**
 1. Wire Vercel Cron in `vercel.json`.
@@ -248,7 +391,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 9 — Fri Jun 20 — Stage J Performance + a11y + Lighthouse
+### Day 9 — Sat Jun 20 — Stage J Performance + a11y + Lighthouse
 
 **Goal:** Lighthouse Mobile ≥90 perf, ≥95 a11y on home + PDP + shop.
 
@@ -268,7 +411,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 10 — Sat Jun 21 — Stage K Analytics + email + observability (Raghu lead)
+### Day 10 — Sun Jun 21 — Stage K Analytics + email + observability (Raghu lead)
 
 **Goal:** PostHog events, Resend transactional emails working, Sentry catches errors. Cookie consent banner.
 
@@ -285,7 +428,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 11 — Sun Jun 22 — Security audit pass
+### Day 11 — Mon Jun 22 — Security audit pass
 
 **Goal:** Pass OWASP Top-10 checklist + zero high-severity npm vulnerabilities + manual pentest checklist.
 
@@ -325,7 +468,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 12 — Mon Jun 23 — E2E test pass + bug fix sprint
+### Day 12 — Tue Jun 23 — E2E test pass + bug fix sprint
 
 **Goal:** Playwright E2E covers happy path + 5 edge cases. All P0/P1 bugs from Day 11 closed.
 
@@ -354,7 +497,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 13 — Tue Jun 24 — Production cutover + smoke
+### Day 13 — Wed Jun 24 — Production cutover + smoke
 
 **Goal:** Real production keys, real DNS, real test order completes end-to-end.
 
@@ -383,7 +526,7 @@ Each day has a **goal**, a **task list**, a **must-pass gate**, and a **risk** c
 
 ---
 
-### Day 14 — Wed Jun 25 — Launch day
+### Day 14 — Thu Jun 25 — Launch day
 
 **Morning:**
 1. Final smoke test on aneira.co.

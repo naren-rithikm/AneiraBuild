@@ -56,14 +56,16 @@ Use Shopify `Product type` field consistently. These power filter URLs.
 
 ### Collections (mandatory)
 
-Create exactly these 4 manual collections. Handle MUST match — Aneira frontend uses these as the collection key.
+Create exactly these 4 manual collections. **Shopify handles MUST match the right column below** — they are mapped to internal frontend keys via `lib/shopify/adapter.ts:KEY_TO_SHOPIFY_HANDLE` (single source of truth). If you change a Shopify handle, update that constant; nothing else in the app needs to know.
 
-| Handle | Title | Filter rule |
-|---|---|---|
-| `everyday-gold` | Everyday Gold | Manual — daily-wear, lightweight gold |
-| `bridal-gold` | Bridal Gold | Manual — heavy gold, kasu mala, vaddanam |
-| `lab-diamond` | Lab-Grown Diamonds | Manual — anything with lab-grown stones |
-| `silver` | Silver (92.5) | Manual — sterling silver pieces |
+| Internal key (frontend) | Shopify handle (actual) | Title | Filter rule |
+|---|---|---|---|
+| `everyday-gold` | `everyday-gold` | Everyday Gold | Manual — daily-wear, lightweight gold |
+| `bridal-gold` | `bridal-lightweight` | Bridal Lightweight | Manual — bridal-grade gold, kasu mala, vaddanam |
+| `lab-diamond` | `lab-grown-diamonds` | Lab-Grown Diamonds | Manual — anything with lab-grown stones |
+| `silver` | `92-5-silver` | 92.5 Silver | Manual — sterling silver pieces |
+
+> **Important** (updated 2026-06-12): handles were remapped by Raghu's PR #9/#10 to match this dev store's actual collection handles. Storefront routes still use the internal keys (`/shop/silver`, `/shop/bridal-gold`), but the Shopify API queries translate them via the constant above.
 
 ### Smart collections (optional)
 
