@@ -4,6 +4,7 @@ import './enhancements.css';
 import './cinema.css';
 import './sections.css';
 import './banners.css';
+import './editorial.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import NavSlot from '@/components/NavSlot';
 import Footer from '@/components/Footer';
