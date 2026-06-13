@@ -1,6 +1,6 @@
 import LegalPage from '@/components/legal/LegalPage';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 export const metadata = {
   title: 'Cookies — Aneira',
   description: 'What cookies we use and how to manage them.',

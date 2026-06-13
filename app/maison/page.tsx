@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { getMaison } from '@/lib/cms/public';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export async function generateMetadata() {
   return {

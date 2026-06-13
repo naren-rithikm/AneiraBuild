@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { getEdit } from '@/lib/cms/public';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 type Params = { slug: string };
 

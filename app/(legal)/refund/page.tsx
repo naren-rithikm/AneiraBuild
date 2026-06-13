@@ -1,6 +1,6 @@
 import LegalPage from '@/components/legal/LegalPage';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 export const metadata = {
   title: 'Refund Policy — Aneira',
   description: 'How refunds are processed once a return is verified.',

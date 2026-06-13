@@ -1,6 +1,6 @@
 import LegalPage from '@/components/legal/LegalPage';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 export const metadata = {
   title: 'Shipping — Aneira',
   description: 'Insured shipping across India and same-day delivery in Chennai.',
