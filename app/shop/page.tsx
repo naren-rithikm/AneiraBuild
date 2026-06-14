@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
 import { loadAllProducts } from '@/lib/catalog-adapter';
@@ -19,9 +18,7 @@ export default async function ShopPage() {
   return (
     <>
       <BannerSlot slot="plp-top" />
-      <Suspense fallback={null}>
-        <ShopView filter="all" products={products} />
-      </Suspense>
+      <ShopView filter="all" products={products} />
     </>
   );
 }

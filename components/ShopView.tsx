@@ -1,12 +1,38 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ProductCard from './ProductCard';
 import { COLLECTION_LABELS, FILTERS } from '@/lib/products';
 import { filterProducts, type SortKey } from '@/lib/shop/filter';
 import type { FEProduct } from '@/lib/catalog-types';
+
+/**
+ * URL-bound filter state read via window.location (NOT useSearchParams).
+ * useSearchParams would force a Suspense boundary which bails the entire
+ * shop page to client-only render — that breaks SSR/SEO. We instead let
+ * the SSR show all products unfiltered, then read the URL on mount and
+ * apply filters in-browser. Mutations push to history without a navigation.
+ */
+type FilterState = {
+  minPrice: number;
+  maxPrice: number;
+  inStock: boolean;
+  sort: SortKey;
+};
+
+function readFiltersFromUrl(): FilterState {
+  if (typeof window === 'undefined') {
+    return { minPrice: 0, maxPrice: 0, inStock: false, sort: 'featured' };
+  }
+  const p = new URLSearchParams(window.location.search);
+  return {
+    minPrice: Number(p.get('minPrice')) || 0,
+    maxPrice: Number(p.get('maxPrice')) || 0,
+    inStock: p.get('inStock') === '1',
+    sort: (p.get('sort') as SortKey) || 'featured',
+  };
+}
 
 export default function ShopView({
   filter,
@@ -15,26 +41,27 @@ export default function ShopView({
   filter: string;
   products: FEProduct[];
 }) {
-  const router = useRouter();
-  const params = useSearchParams();
+  const [{ minPrice, maxPrice, inStock, sort }, setFilters] =
+    useState<FilterState>(() => readFiltersFromUrl());
 
-  // URL-bound filter state. Reading from useSearchParams keeps SSR and CSR
-  // in sync; mutations go through router.replace with scroll: false so the
-  // page doesn't jump on each chip click.
-  const minPrice = Number(params?.get('minPrice') ?? 0) || 0;
-  const maxPrice = Number(params?.get('maxPrice') ?? 0) || 0;
-  const inStock = params?.get('inStock') === '1';
-  const sort = ((params?.get('sort') as SortKey) ?? 'featured') as SortKey;
+  // Re-sync from URL on mount (covers back/forward nav).
+  useEffect(() => {
+    setFilters(readFiltersFromUrl());
+    const onPop = () => setFilters(readFiltersFromUrl());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const updateParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params?.toString() ?? '');
+    const next = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null || v === '') next.delete(k);
       else next.set(k, v);
     }
     const qs = next.toString();
     const url = qs ? `?${qs}` : window.location.pathname;
-    router.replace(url, { scroll: false });
+    window.history.replaceState(null, '', url);
+    setFilters(readFiltersFromUrl());
   };
 
   const filtered = useMemo(
@@ -66,7 +93,7 @@ export default function ShopView({
     <div id="view-shop" className="view">
       <button
         className="back-link"
-        onClick={() => router.push('/')}
+        onClick={() => { window.location.href = '/'; }}
         aria-label="Back"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">

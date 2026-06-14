@@ -1,4 +1,3 @@
-import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
@@ -35,9 +34,7 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
   return (
     <>
       <BannerSlot slot="plp-top" collectionKey={filter} />
-      <Suspense fallback={null}>
-        <ShopView filter={filter} products={products} />
-      </Suspense>
+      <ShopView filter={filter} products={products} />
     </>
   );
 }
