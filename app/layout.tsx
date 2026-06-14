@@ -23,7 +23,7 @@ import BannerSlot from '@/components/banners/BannerSlot';
 import AdminLauncherSlot from '@/components/admin/AdminLauncherSlot';
 import { getMetalPrices } from '@/lib/cms/public';
 import { getBannerForSlot } from '@/lib/cms/banners';
-import { cleanCmsHtml } from '@/lib/cms/sanitize';
+import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
 
 // Match the weights that previously shipped via the Google Fonts <link>:
 //   Cormorant Garamond — 300/400/500/600 + italics 300/400
@@ -47,9 +47,90 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
+  metadataBase: new URL('https://aneira-build.vercel.app'),
+  title: {
+    default: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
+    template: '%s — Aneira'
+  },
   description:
-    'A Chennai atelier of fine jewellery. Crafted by master artisans since 1986, designed for the way modern women live.'
+    'A Chennai atelier of fine jewellery. Crafted by master artisans since 1986, designed for the way modern women live.',
+  applicationName: 'Aneira',
+  authors: [{ name: 'Lalitha Thanga Maaligai' }],
+  generator: 'Next.js',
+  keywords: [
+    'jewellery',
+    'gold',
+    'diamond',
+    'silver',
+    'Chennai',
+    'bridal',
+    'lab-grown diamonds',
+    'BIS hallmark'
+  ],
+  openGraph: {
+    title: 'Aneira by Lalitha Thanga Maaligai',
+    description: 'A Chennai atelier of fine jewellery since 1986.',
+    siteName: 'Aneira',
+    type: 'website',
+    locale: 'en_IN',
+    url: 'https://aneira-build.vercel.app',
+    images: [
+      {
+        url: '/opengraph-image',
+        width: 1200,
+        height: 630,
+        alt: 'Aneira — A quiet language of luxury.'
+      }
+    ]
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Aneira by Lalitha Thanga Maaligai',
+    description: 'A Chennai atelier of fine jewellery since 1986.',
+    images: ['/opengraph-image']
+  },
+  alternates: {
+    canonical: '/'
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1
+    }
+  }
+};
+
+// Organization JSON-LD — site-wide schema.org entity. Logo URL points at the
+// generated /icon route so we don't need to ship a static PNG.
+const ORGANIZATION_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Aneira by Lalitha Thanga Maaligai',
+  legalName: 'Lalitha Thanga Maaligai',
+  url: 'https://aneira-build.vercel.app',
+  logo: 'https://aneira-build.vercel.app/icon',
+  foundingDate: '1986',
+  founder: { '@type': 'Person', name: 'Lalitha Aravindan' },
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'No. 11, Adambakkam Main Road',
+    addressLocality: 'Chennai',
+    postalCode: '600088',
+    addressRegion: 'Tamil Nadu',
+    addressCountry: 'IN'
+  },
+  contactPoint: {
+    '@type': 'ContactPoint',
+    telephone: '+91 90000 00000',
+    contactType: 'customer service',
+    email: 'hello@aneira.co',
+    areaServed: 'IN'
+  },
+  sameAs: ['https://instagram.com/aneira.bytm', 'https://pinterest.com/aneira']
 };
 
 export default async function RootLayout({
@@ -75,6 +156,10 @@ export default async function RootLayout({
     <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(ORGANIZATION_LD) }}
+        />
       </head>
       <body>
         <StoreProvider>

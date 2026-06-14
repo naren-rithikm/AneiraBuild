@@ -380,6 +380,9 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:var(--cream);padding:14px 22px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:500;z-index:200;opacity:0;visibility:hidden;transition:opacity var(--d-med) var(--ease),visibility var(--d-med),transform var(--d-med) var(--ease);box-shadow:0 12px 32px rgba(27,44,58,.25);display:inline-flex;align-items:center;gap:12px}
 .toast.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
 .toast svg{color:var(--gold-soft)}
+.toast--error{background:rgba(140,38,30,.95);color:var(--cream,#FAF7F2);box-shadow:0 12px 32px rgba(140,38,30,.28)}
+.toast--error svg{color:var(--cream,#FAF7F2)}
+.toast--error svg path{stroke:var(--cream,#FAF7F2)}
 
 /* ===== LAB-GROWN DIAMOND EDUCATION ===== */
 .labgrown{position:relative;background:var(--navy-deep);color:var(--cream);overflow:hidden;padding:0}

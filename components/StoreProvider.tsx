@@ -16,6 +16,11 @@ import {
   type Product,
 } from '@/lib/products';
 import type { CartSnapshot } from '@/lib/shopify/cart-shape';
+import {
+  classifyCartActionError,
+  classifyCartActionResult,
+  type CartSyncOutcome,
+} from '@/lib/cart/classify-error';
 
 export type CartLine = {
   /** Product handle. Stays as the primary identifier for backward compat
@@ -36,11 +41,14 @@ export type CartLine = {
 };
 export type DrawerName = 'cart' | 'wishlist' | 'mobile' | null;
 
+export type ToastTone = 'success' | 'error';
+export type ToastState = { msg: string; tone: ToastTone };
+
 type StoreContextValue = {
   cart: CartLine[];
   wishlist: Set<string>;
   drawer: DrawerName;
-  toastMessage: string | null;
+  toastMessage: ToastState | null;
   cartBump: number;
   /** Shopify-hosted checkout URL, populated once a real server cart exists. */
   checkoutUrl: string | null;
@@ -55,7 +63,7 @@ type StoreContextValue = {
   toggleWishlist: (id: string) => void;
   openDrawer: (name: Exclude<DrawerName, null>) => void;
   closeDrawers: () => void;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, tone?: ToastTone) => void;
   isWished: (id: string) => boolean;
 };
 
@@ -103,22 +111,29 @@ function deriveCart(server: CartSnapshot | null, local: CartLine[]): CartLine[] 
 /**
  * Best-effort dynamic imports of the Shopify cart action wrappers.
  *
- * When the env still uses stub tokens or the user isn't authenticated, every
- * action call rejects — we swallow the error and the caller treats it as
- * "no server cart", keeping the local cart usable. Once real env arrives,
- * the same code path silently lights up.
+ * Stage H finish: `syncAddToCart` now returns a discriminated outcome so
+ * the caller can distinguish the OOS race (server `ConflictError`, surfaced
+ * via `result.serverError.code === 'conflict'`) from generic failures.
+ *
+ * IMPORTANT: `result.serverError` is an OBJECT (`ActionErrorPayload`), NOT
+ * a string. We discriminate on `.code` — see `lib/cart/classify-error.ts`.
+ *
+ *  - `ok: true`     → real server cart, drives the UI.
+ *  - `out_of_stock` → race lost; surface the "just claimed" toast + revert.
+ *  - `error`        → stub mode / unauthenticated / transport failure;
+ *                     keep the optimistic local cart and the success toast.
  */
 async function syncAddToCart(
   variantId: string,
   quantity: number
-): Promise<CartSnapshot | null> {
-  if (isStubVariantId(variantId)) return null;
+): Promise<CartSyncOutcome<CartSnapshot>> {
+  if (isStubVariantId(variantId)) return { ok: false, reason: 'error' };
   try {
     const { addToCartAction } = await import('@/actions/shopify-cart');
     const result = await addToCartAction({ merchandiseId: variantId, quantity });
-    return result?.data?.cart ?? null;
-  } catch {
-    return null;
+    return classifyCartActionResult(result, (data) => data?.cart ?? null);
+  } catch (err) {
+    return { ok: false, reason: classifyCartActionError(err) };
   }
 }
 
@@ -184,7 +199,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [serverCart, setServerCart] = useState<CartSnapshot | null>(null);
   const [wishlist, setWishlist] = useState<Set<string>>(() => new Set());
   const [drawer, setDrawer] = useState<DrawerName>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<ToastState | null>(null);
   const [cartBump, setCartBump] = useState(0);
 
   // Server cart is the source of truth when present; otherwise stub mode
@@ -226,8 +241,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [wishlist]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
+  const showToast = useCallback((msg: string, tone: ToastTone = 'success') => {
+    setToastMessage({ msg, tone });
   }, []);
 
   useEffect(() => {
@@ -267,16 +282,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setCartBump((n) => n + 1);
       setDrawer('cart');
-      showToast(p.name + ' added');
 
-      // Best-effort Shopify cart sync. When the PDP supplies a real
-      // variant override (multi-option products), use it directly;
-      // otherwise resolve via the seed lookup. Stub variant IDs
-      // short-circuit; real variant IDs replace the view with the
-      // server snapshot.
+      // Stage H finish: defer the success toast until the server round-trips
+      // so the OOS race can replace it without flashing two toasts. The sync
+      // resolves on a microtask in stub mode (no visible lag); in the real
+      // env it resolves once the action returns.
       const variantId = variantIdOverride ?? resolveVariantId(id, size);
-      void syncAddToCart(variantId, qty).then((updated) => {
-        if (updated) setServerCart(updated);
+      void syncAddToCart(variantId, qty).then((result) => {
+        if (result.ok) {
+          setServerCart(result.data);
+          showToast(p.name + ' added', 'success');
+        } else if (result.reason === 'out_of_stock') {
+          // Race lost: surface the toast and revert the optimistic local
+          // mutation. Best-effort — undo exactly the quantity we added so
+          // any pre-existing line survives.
+          showToast('This piece was just claimed by another buyer.', 'error');
+          setLocalCart((prev) =>
+            prev
+              .map((l) =>
+                lineKey(l) === lineKey({ id, qty, size })
+                  ? { ...l, qty: Math.max(0, l.qty - qty) }
+                  : l
+              )
+              .filter((l) => l.qty > 0)
+          );
+        } else {
+          // Stub mode / generic error — keep the optimistic local cart
+          // visible and fire the original success toast so we don't
+          // regress the default-env happy path.
+          showToast(p.name + ' added', 'success');
+        }
       });
     },
     [showToast]
