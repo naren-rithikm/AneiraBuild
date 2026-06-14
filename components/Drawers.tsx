@@ -64,6 +64,46 @@ export type CartUpsellPayload = {
   titleHtmlSafe: string;
 };
 
+/**
+ * Cart-drawer progress nudge for the ₹50,000 free-insured-shipping
+ * threshold. Renders an unlocked confirmation past the threshold and a
+ * "Add ₹X for free shipping" bar below it. Keep the threshold in sync with
+ * `PincodeCheck` and the Shiprocket free-shipping rule.
+ */
+const FREE_SHIPPING_THRESHOLD = 50_000;
+
+function FreeShippingProgress({ subtotal }: { subtotal: number }) {
+  if (subtotal >= FREE_SHIPPING_THRESHOLD) {
+    return (
+      <div className="cart-shipping-progress complete">
+        <div className="cart-shipping-progress-text">
+          <span>✓ Free insured shipping unlocked.</span>
+        </div>
+      </div>
+    );
+  }
+  const remaining = FREE_SHIPPING_THRESHOLD - subtotal;
+  const pct = Math.min(
+    100,
+    Math.max(0, (subtotal / FREE_SHIPPING_THRESHOLD) * 100)
+  );
+  return (
+    <div className="cart-shipping-progress">
+      <div className="cart-shipping-progress-text">
+        <span>
+          Add ₹{remaining.toLocaleString('en-IN')} for free insured shipping
+        </span>
+      </div>
+      <div className="cart-shipping-progress-bar">
+        <div
+          className="cart-shipping-progress-fill"
+          style={{ width: pct + '%' }}
+        />
+      </div>
+    </div>
+  );
+}
+
 const goToCheckout = (checkoutUrl: string | null, fallbackToast: (m: string) => void) => {
   if (checkoutUrl) {
     window.location.href = checkoutUrl;
@@ -304,6 +344,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
         </div>
         {cart.length > 0 && (
           <div className="drawer-side-foot">
+            <FreeShippingProgress subtotal={subtotal} />
             <div className="cart-summary-row">
               <span>Subtotal</span>
               <span>{inr(subtotal)}</span>
