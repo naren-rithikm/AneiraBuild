@@ -31,7 +31,25 @@ export async function getBuyerIp(): Promise<string | undefined> {
  * One-shot helper: returns `{ buyerIp }` to pass to catalog-adapter calls.
  *
  *   const product = await loadProductByHandle(handle, await getCatalogCtx());
+ *
+ * Use ONLY where buyer IP forwarding matters (cart mutations — fraud signal
+ * for Shopify). Calling `headers()` here opts the entire page out of static
+ * caching at the edge.
  */
 export async function getCatalogCtx(): Promise<{ buyerIp?: string }> {
   return { buyerIp: await getBuyerIp() };
+}
+
+/**
+ * Static-friendly variant of {@link getCatalogCtx} for catalog READS (product
+ * list, product by handle, signature picks). Returns the same shape but does
+ * NOT touch `headers()`, so pages calling this can be statically rendered /
+ * edge-cached via `revalidate`.
+ *
+ * Use on `/`, `/shop`, `/shop/[filter]`, `/product/[id]` — anywhere we only
+ * read catalog data. Keep {@link getCatalogCtx} for cart actions, where we
+ * want buyer IP attached to fraud-sensitive Storefront API mutations.
+ */
+export function getStaticCatalogCtx(): { buyerIp?: string } {
+  return { buyerIp: undefined };
 }

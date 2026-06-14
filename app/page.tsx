@@ -3,7 +3,7 @@ import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
 import HeroParallax from '@/components/HeroParallax';
 import { loadSignatureProducts } from '@/lib/catalog-adapter';
-import { getCatalogCtx } from '@/lib/request-context';
+import { getStaticCatalogCtx } from '@/lib/request-context';
 import {
   getCollections,
   getHero,
@@ -40,7 +40,7 @@ const TRUST_ICONS = [
 export default async function HomePage() {
   const [signature, hero, journals, testimonials, collections, trust] =
     await Promise.all([
-      loadSignatureProducts(await getCatalogCtx()),
+      loadSignatureProducts(getStaticCatalogCtx()),
       getHero(),
       getJournals(),
       getTestimonials(),

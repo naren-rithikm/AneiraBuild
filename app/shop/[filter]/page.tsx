@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
 import { COLLECTION_LABELS, loadProductsByCollection } from '@/lib/catalog-adapter';
-import { getCatalogCtx } from '@/lib/request-context';
+import { getStaticCatalogCtx } from '@/lib/request-context';
 import type { CollectionKey } from '@/lib/cms/types';
 
 // Re-render at most once a minute so new/edited Shopify products in this
@@ -30,7 +30,7 @@ export function generateMetadata({ params }: { params: Params }) {
 export default async function ShopFilterPage({ params }: { params: Params }) {
   if (!VALID.has(params.filter as CollectionKey)) notFound();
   const filter = params.filter as CollectionKey;
-  const products = await loadProductsByCollection(filter, await getCatalogCtx());
+  const products = await loadProductsByCollection(filter, getStaticCatalogCtx());
   return (
     <>
       <BannerSlot slot="plp-top" collectionKey={filter} />
