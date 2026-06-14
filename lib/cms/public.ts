@@ -36,7 +36,10 @@ export const DEFAULT_HERO: CmsHero = {
   primaryCtaHref: '/shop',
   secondaryCtaText: 'Our Story',
   secondaryCtaHref: '/#story',
-  backgroundImage: ''
+  // Brand-appropriate Unsplash hero — a close-up of jewellery in soft natural light.
+  // Width param keeps payload reasonable; next/image generates AVIF/WebP automatically.
+  backgroundImage:
+    'https://images.unsplash.com/photo-1602173574767-37ac01994b2a?w=2000&q=80&auto=format&fit=crop'
 };
 
 export const DEFAULT_JOURNALS: CmsJournal[] = [

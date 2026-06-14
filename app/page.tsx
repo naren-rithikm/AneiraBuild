@@ -53,15 +53,16 @@ export default async function HomePage() {
       <BannerSlot slot="home-pre-hero" />
       <HeroParallax />
       <header className="hero">
-        <div
-          className="hero-bg"
-          aria-hidden="true"
-          style={
-            hero.backgroundImage
-              ? { backgroundImage: `url('${hero.backgroundImage}')` }
-              : undefined
-          }
-        />
+        {hero.backgroundImage && (
+          <Image
+            src={hero.backgroundImage}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="hero-bg"
+          />
+        )}
         <div className="hero-overlay" aria-hidden="true" />
         <div className="hero-grain" aria-hidden="true" />
 
