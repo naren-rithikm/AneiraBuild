@@ -213,6 +213,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
             <span className="logo-img logo-img--drawer" />
           </Link>
           <button
+            type="button"
             ref={mobileCloseRef}
             className="drawer-mobile-close"
             onClick={closeDrawers}
@@ -247,6 +248,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
           <h3>Cart</h3>
           <span className="count">{cartQty + (cartQty === 1 ? ' item' : ' items')}</span>
           <button
+            type="button"
             ref={cartCloseRef}
             className="drawer-side-close"
             onClick={closeDrawers}
@@ -303,7 +305,18 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                   )}
                   <div className="cart-line-info">
                     <div>
-                      <div className="cart-line-name" onClick={() => goToProduct(line.id)}>
+                      <div
+                        className="cart-line-name"
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => goToProduct(line.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            goToProduct(line.id);
+                          }
+                        }}
+                      >
                         {display.name}
                       </div>
                       <div className="cart-line-collection">
@@ -315,11 +328,12 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                       </div>
                     </div>
                     <div className="qty">
-                      <button onClick={() => changeCartQty(key, -1)} aria-label="Decrease">
+                      <button type="button" onClick={() => changeCartQty(key, -1)} aria-label="Decrease">
                         −
                       </button>
                       <span>{line.qty}</span>
                       <button
+                        type="button"
                         onClick={() => changeCartQty(key, 1)}
                         aria-label="Increase"
                         disabled={!display.available}
@@ -330,7 +344,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                   </div>
                   <div className="cart-line-right">
                     <div className="cart-line-price">{inr(display.lineTotal)}</div>
-                    <button className="remove-link" onClick={() => removeFromCart(key)}>
+                    <button type="button" className="remove-link" onClick={() => removeFromCart(key)}>
                       Remove
                     </button>
                   </div>
@@ -358,6 +372,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
               <span className="amount">{inr(subtotal)}</span>
             </div>
             <button
+              type="button"
               className="btn btn--primary btn--block cart-checkout"
               onClick={() => goToCheckout(checkoutUrl, showToast)}
               disabled={!checkoutUrl}
@@ -381,6 +396,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
           <h3>Wishlist</h3>
           <span className="count">{wishlist.size} saved</span>
           <button
+            type="button"
             ref={wishlistCloseRef}
             className="drawer-side-close"
             onClick={closeDrawers}
@@ -440,6 +456,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                   <div className="wishlist-line-actions">
                     <div className="wishlist-line-price">{inr(p.price)}</div>
                     <button
+                      type="button"
                       className="wishlist-line-add"
                       onClick={() => {
                         addToCart(p.id);
@@ -448,7 +465,7 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                     >
                       Add to Cart
                     </button>
-                    <button className="remove-link" onClick={() => toggleWishlist(p.id)}>
+                    <button type="button" className="remove-link" onClick={() => toggleWishlist(p.id)}>
                       Remove
                     </button>
                   </div>

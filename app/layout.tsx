@@ -11,12 +11,10 @@ import NavSlot from '@/components/NavSlot';
 import Footer from '@/components/Footer';
 import Drawers, { type CartUpsellPayload } from '@/components/Drawers';
 import Toast from '@/components/Toast';
-import DiscountModal from '@/components/DiscountModal';
 import RevealObserver from '@/components/Reveal';
-import HashScroll from '@/components/HashScroll';
 import ScrollProgress from '@/components/ScrollProgress';
-import BackToTop from '@/components/BackToTop';
 import PageFade from '@/components/PageFade';
+import DeferredClientShell from '@/components/DeferredClientShell';
 import MetalPriceBar from '@/components/MetalPriceBar';
 import AnnouncementBarSlot from '@/components/banners/AnnouncementBarSlot';
 import BannerSlot from '@/components/banners/BannerSlot';
@@ -156,28 +154,35 @@ export default async function RootLayout({
     <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        {/* Shopify CDN hosts catalog images + checkout assets; preconnect saves
+            ~100-200ms on the first image fetch. dns-prefetch covers the
+            Storefront API host for non-image traffic (collections, cart). */}
+        <link rel="preconnect" href="https://cdn.shopify.com" crossOrigin="" />
+        <link rel="dns-prefetch" href="https://aneira-2.myshopify.com" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(ORGANIZATION_LD) }}
         />
       </head>
       <body>
+        <a href="#main-content" className="skip-link">Skip to main content</a>
         <StoreProvider>
           <ScrollProgress />
           <AnnouncementBarSlot />
           <MetalPriceBar prices={metalPrices} />
           <NavSlot />
-          <main>
+          <main id="main-content">
             <PageFade>{children}</PageFade>
           </main>
           <BannerSlot slot="footer-pre" />
           <Footer />
           <Drawers cartUpsell={cartUpsell} />
           <Toast />
-          <DiscountModal />
           <RevealObserver />
-          <HashScroll />
-          <BackToTop />
+          {/* DiscountModal / HashScroll / BackToTop are client-only and
+              non-critical — defer them out of the shared chunk via the
+              client shell so they don't bloat every route's First Load JS. */}
+          <DeferredClientShell />
           <AdminLauncherSlot />
           <a
             href="https://wa.me/919000000000?text=Hello%20Aneira%2C%20I%27m%20interested%20in"

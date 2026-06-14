@@ -14,8 +14,8 @@ export default function Toast() {
         (tone === 'error' ? ' toast--error' : '')
       }
       id="toast"
-      role="status"
-      aria-live="polite"
+      role={tone === 'error' ? 'alert' : 'status'}
+      aria-live={tone === 'error' ? 'assertive' : 'polite'}
       aria-atomic="true"
     >
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">

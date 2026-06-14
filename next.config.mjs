@@ -70,7 +70,14 @@ const nextConfig = {
       { protocol: 'https', hostname: 'cdn.shopify.com' },
       // Supabase Storage public URLs — CMS image uploads.
       { protocol: 'https', hostname: '*.supabase.co' }
-    ]
+    ],
+    // Prefer AVIF (~30% smaller than WebP at equal visual quality), fall
+    // back to WebP for browsers that don't support it. JPEG/PNG remain
+    // available implicitly for the long-tail.
+    formats: ['image/avif', 'image/webp'],
+    // 1-year cache lines up with Vercel's default + our /uploads policy.
+    // Explicit so a config drift can't quietly shorten it.
+    minimumCacheTTL: 31536000
   },
   async headers() {
     return [
