@@ -28,9 +28,12 @@ import { shapeCart, type CartSnapshot } from '@/lib/shopify/cart-shape';
 import { cartLimiter } from '@/lib/rate-limit';
 import { getBuyerIp } from '@/lib/request-context';
 import {
+  ConflictError,
   RateLimitError,
   actionClient,
 } from '@/lib/safe-action';
+import { acquireReservation } from '@/lib/inventory/reservations';
+import { logger } from '@/lib/logger';
 
 const GID_RE = /^gid:\/\/shopify\/[A-Za-z]+\/[A-Za-z0-9_-]+$/;
 
@@ -91,11 +94,38 @@ export const addToCartAction = actionClient
   .action(async ({ parsedInput }): Promise<{ cart: CartSnapshot }> => {
     await enforceCartRateLimit();
     const buyerIp = await getBuyerIp();
+    const quantity = parsedInput.quantity ?? 1;
+
+    // Stage H: acquire a 12-min inventory hold before adding to Shopify
+    // cart. We resolve the cart up-front so the reservation can be keyed
+    // by its id. `addLines` re-reads the cookie internally; it sees the
+    // cart we just persisted and reuses it (no duplicate cartCreate).
+    const cartForHold = await getOrCreateCart({ buyerIp });
+    const reservation = await acquireReservation(
+      cartForHold.id,
+      parsedInput.merchandiseId,
+      quantity,
+    );
+    if (!reservation.ok && reservation.reason === 'unavailable') {
+      throw new ConflictError('This piece was just claimed by another buyer.');
+    }
+    if (!reservation.ok) {
+      // lock_failed | db_error | db_unconfigured — best-effort, proceed.
+      logger.warn(
+        {
+          reason: reservation.reason,
+          variantId: parsedInput.merchandiseId,
+          cartId: cartForHold.id,
+        },
+        'inventory: reservation skipped, proceeding with cart add',
+      );
+    }
+
     const cart = await addLines(
       [
         {
           merchandiseId: parsedInput.merchandiseId,
-          quantity: parsedInput.quantity ?? 1,
+          quantity,
           attributes: parsedInput.attributes,
         },
       ],

@@ -17,6 +17,11 @@ import 'server-only';
 import { logger } from '@/lib/logger';
 import { verifyShopifyWebhook } from '@/lib/shopify/webhook-verify';
 import { mirrorOrderWebhook } from './order-mirror';
+import {
+  confirmReservationsForOrder,
+  extractVariantIdsFromOrder,
+  releaseReservationsForOrder,
+} from '@/lib/inventory/reservations';
 
 export interface WebhookDeps {
   secret: string;
@@ -111,10 +116,15 @@ function dispatch(
       deps.revalidateTag('inventory');
       return;
 
-    case 'orders/create':
+    case 'orders/create': {
       logger.info({ orderId: payload.id }, 'webhook: order created');
       void mirrorOrderWebhook('orders/create', payload);
+      const variantIds = extractVariantIdsFromOrder(payload);
+      if (variantIds.length > 0) {
+        void confirmReservationsForOrder(variantIds, String(payload.id));
+      }
       return;
+    }
 
     case 'orders/updated':
       logger.info({ orderId: payload.id }, 'webhook: order updated');
@@ -131,6 +141,7 @@ function dispatch(
     case 'orders/cancelled':
       logger.info({ orderId: payload.id }, 'webhook: order cancelled');
       void mirrorOrderWebhook('orders/cancelled', payload);
+      void releaseReservationsForOrder(String(payload.id));
       deps.revalidateTag('customer-orders');
       return;
 
