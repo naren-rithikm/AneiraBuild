@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/release-reservations",
-      "schedule": "*/2 * * * *"
+      "schedule": "0 3 * * *"
     }
   ]
 }

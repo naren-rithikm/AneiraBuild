@@ -158,9 +158,16 @@ describe('acquireReservation', () => {
             single: () => Promise.resolve({ data: { id: 1 }, error: null }),
           }),
         }),
-        update: () => ({
-          eq: () => Promise.resolve({ data: null, error: null }),
-        }),
+        update: () => {
+          const chain: any = {
+            eq: () => chain,
+            in: () => chain,
+            lt: () => chain,
+            select: () => Promise.resolve({ data: null, error: null }),
+            then: (r: any) => Promise.resolve({ data: null, error: null }).then(r),
+          };
+          return chain;
+        },
       }),
     };
     vi.mocked(getSupabase).mockReturnValue(supabaseStalled as never);
@@ -200,8 +207,12 @@ describe('acquireReservation', () => {
     const res = await acquireReservation(CART_A, `${VARIANT}/idem`, 1);
     expect(res).toEqual({ ok: true, reservationId: 99, existing: true });
     expect(table.inserts).toHaveLength(0);
-    expect(table.updates).toHaveLength(1);
-    expect(table.updates[0]).toHaveProperty('expires_at');
+    // 2 updates: (1) inline expiry sweep (released), (2) idempotent refresh (expires_at).
+    expect(table.updates).toHaveLength(2);
+    // First update is the sweep (status -> released).
+    expect(table.updates[0]).toHaveProperty('status', 'released');
+    // Second update is the refresh (extends expires_at).
+    expect(table.updates[1]).toHaveProperty('expires_at');
   });
 
   test('cross-cart same-variant: unique constraint (23505) -> unavailable', async () => {

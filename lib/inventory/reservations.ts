@@ -48,6 +48,16 @@ export async function acquireReservation(
   try {
     const supabase = getSupabase();
 
+    // Inline expiry sweep — release any held rows for this variant whose
+    // expires_at has passed. The daily Vercel cron does the bulk cleanup;
+    // this sweep keeps the partial unique index correct between cron runs.
+    await supabase
+      .from('reservations')
+      .update({ status: 'released', released_at: new Date().toISOString() })
+      .eq('variant_id', variantId)
+      .eq('status', 'held')
+      .lt('expires_at', new Date().toISOString());
+
     // Same cart retrying for the same variant? Refresh and return.
     const { data: existing } = await supabase
       .from('reservations')
