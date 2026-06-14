@@ -67,7 +67,7 @@ export default function Nav({
         </Link>
 
         <div className="nav-actions">
-          <button aria-label="Search" onClick={() => showToast('Search coming with the backend')}>
+          <button type="button" aria-label="Search" onClick={() => showToast('Search coming with the backend')}>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.2" />
               <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.2" />
@@ -78,7 +78,7 @@ export default function Nav({
           ) : (
             <SignInButton />
           )}
-          <button aria-label="Wishlist" onClick={() => openDrawer('wishlist')}>
+          <button type="button" aria-label="Wishlist" onClick={() => openDrawer('wishlist')}>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path
                 d="M9 16s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 16 6c0 5.5-7 10-7 10Z"
@@ -89,6 +89,7 @@ export default function Nav({
             <span className={'icon-count' + (wlQty > 0 ? ' show' : '')}>{wlQty}</span>
           </button>
           <button
+            type="button"
             aria-label="Cart"
             className={bumping ? 'cart-bumping' : undefined}
             onClick={() => openDrawer('cart')}
