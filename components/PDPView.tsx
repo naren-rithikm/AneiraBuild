@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
+import PincodeCheck from './PincodeCheck';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
@@ -317,6 +318,10 @@ export default function PDPView({
                 </div>
               </div>
             )}
+
+            <section className="pdp-pincode">
+              <PincodeCheck orderValueInr={product.price} />
+            </section>
 
             {/* Quantity + buy controls */}
             <div className="pdp-buy-row">

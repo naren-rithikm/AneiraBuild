@@ -24,15 +24,19 @@ export default function ProductCard({
 }) {
   const { isWished, toggleWishlist } = useStore();
   const fav = isWished(product.id);
+  // Sold out when no variant is available. Single-variant stub products
+  // default to available: true, so this only triggers on real OOS.
+  const allOos = product.variants.length > 0 && product.variants.every((v) => !v.available);
 
   return (
     <Link
-      className="product-card reveal"
+      className={'product-card reveal' + (allOos ? ' product-card--oos' : '')}
       data-delay={delay ?? undefined}
       style={delay ? ({ ['--stagger' as string]: delay } as React.CSSProperties) : undefined}
       href={'/product/' + product.id}
     >
       <div className="product-img">
+        {allOos && <span className="sold-out-badge">Sold out</span>}
         <Image
           className="product-img-a"
           src={product.images[0]}
