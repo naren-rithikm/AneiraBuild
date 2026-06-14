@@ -135,7 +135,7 @@ export default async function JournalArticlePage({
           <ul className="article-related-grid">
             {related.map((r) => (
               <li key={r.id}>
-                <Link href={`/journal/${r.slug}`}>
+                <Link href={`/journal/${r.slug}`} prefetch={false}>
                   {r.image && (
                     <Image
                       src={r.image}

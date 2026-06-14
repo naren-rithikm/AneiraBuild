@@ -34,6 +34,10 @@ export default function ProductCard({
       data-delay={delay ?? undefined}
       style={delay ? ({ ['--stagger' as string]: delay } as React.CSSProperties) : undefined}
       href={'/product/' + product.id}
+      // Below-the-fold product cards: skip viewport prefetch so we don't
+      // flood the main thread with PDP RSC payloads users may never click.
+      // Above-the-fold (`priority`) cards keep the default prefetch.
+      prefetch={priority ? undefined : false}
     >
       <div className="product-img">
         {allOos && <span className="sold-out-badge">Sold out</span>}
