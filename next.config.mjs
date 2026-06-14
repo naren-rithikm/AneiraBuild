@@ -32,6 +32,11 @@ const SECURITY_HEADERS = [
     key: 'Permissions-Policy',
     value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()'
   },
+  // Cross-origin isolation. COOP=same-origin prevents window.opener attacks
+  // from cross-origin popups. CORP=same-site lets our static assets be loaded
+  // by the site itself but blocks hot-linking from foreign origins.
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-site' },
   {
     key: 'Content-Security-Policy',
     value: [
