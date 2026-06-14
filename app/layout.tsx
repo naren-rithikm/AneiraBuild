@@ -19,6 +19,8 @@ import MetalPriceBar from '@/components/MetalPriceBar';
 import AnnouncementBarSlot from '@/components/banners/AnnouncementBarSlot';
 import BannerSlot from '@/components/banners/BannerSlot';
 import AdminLauncherSlot from '@/components/admin/AdminLauncherSlot';
+import PostHogProvider from '@/components/PostHogProvider';
+import CookieConsent from '@/components/CookieConsent';
 import { getMetalPrices } from '@/lib/cms/public';
 import { getBannerForSlot } from '@/lib/cms/banners';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
@@ -184,6 +186,8 @@ export default async function RootLayout({
               client shell so they don't bloat every route's First Load JS. */}
           <DeferredClientShell />
           <AdminLauncherSlot />
+          <PostHogProvider />
+          <CookieConsent />
           <a
             href="https://wa.me/919000000000?text=Hello%20Aneira%2C%20I%27m%20interested%20in"
             className="whatsapp-float"

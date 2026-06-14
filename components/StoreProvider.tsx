@@ -21,6 +21,7 @@ import {
   classifyCartActionResult,
   type CartSyncOutcome,
 } from '@/lib/cart/classify-error';
+import { track } from '@/lib/analytics/track';
 
 export type CartLine = {
   /** Product handle. Stays as the primary identifier for backward compat
@@ -288,6 +289,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // resolves on a microtask in stub mode (no visible lag); in the real
       // env it resolves once the action returns.
       const variantId = variantIdOverride ?? resolveVariantId(id, size);
+
+      // Analytics — Stage K. No-op without consent + PostHog config.
+      track('add_to_cart', {
+        productId: id,
+        variantId,
+        qty,
+        price: p.price,
+        size,
+      });
       void syncAddToCart(variantId, qty).then((result) => {
         if (result.ok) {
           setServerCart(result.data);
