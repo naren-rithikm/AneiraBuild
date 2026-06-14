@@ -752,3 +752,26 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     animation: none !important;
   }
 }
+
+/* Cookie consent banner — Stage K. Fixed bottom, branded surface,
+   centered within max-width so the desktop layout doesn't span edge-to-edge. */
+.cookie-consent {
+  position: fixed;
+  inset: auto 12px 12px 12px;
+  z-index: 1000;
+  background: var(--cream, #FAF7F2);
+  border: 1px solid rgba(15, 26, 44, 0.12);
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(15, 26, 44, 0.16);
+  padding: 18px 22px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.cookie-consent-inner { display: grid; gap: 14px; }
+@media (min-width: 700px) {
+  .cookie-consent-inner { grid-template-columns: 1fr auto; align-items: center; }
+}
+.cookie-consent-copy { font-size: 13px; line-height: 1.55; color: var(--ink, #0F1A2C); }
+.cookie-consent-copy a { color: var(--navy, #334F65); text-decoration: underline; }
+.cookie-consent-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.cookie-consent-actions button { font-size: 12px; padding: 10px 16px; }

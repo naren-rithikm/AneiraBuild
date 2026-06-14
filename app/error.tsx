@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 
 export default function ErrorBoundary({
   error,
@@ -11,8 +12,9 @@ export default function ErrorBoundary({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Sentry / PostHog wire-up lands in Stage 3.6. For now, surface the
-    // digest so dev logs have something searchable.
+    // Surface to Sentry (no-op when DSN unset). Keep the console line for
+    // dev parity so the digest is still searchable in local logs.
+    Sentry.captureException(error);
     if (error.digest) {
       console.error(`[error.tsx] digest=${error.digest}`, error);
     } else {

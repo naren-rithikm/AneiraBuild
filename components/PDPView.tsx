@@ -3,12 +3,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import PincodeCheck from './PincodeCheck';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
+import { track } from '@/lib/analytics/track';
 
 const HEART = (
   <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -78,6 +79,14 @@ export default function PDPView({
   });
   const [isAdding, startAddTransition] = useTransition();
   const [isBuying, startBuyTransition] = useTransition();
+
+  // Stage K — PostHog view_product event. Fires once per mount. No-op without
+  // consent + PostHog config. The dep on product.id (not the whole object)
+  // avoids retriggering when the parent re-renders with a structurally-new
+  // but logically-identical product.
+  useEffect(() => {
+    track('view_product', { handle: product.id, name: product.name });
+  }, [product.id, product.name]);
 
   const fav = isWished(product.id);
   const imgCount = product.images.length;

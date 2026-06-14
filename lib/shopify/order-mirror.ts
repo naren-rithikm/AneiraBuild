@@ -2,6 +2,7 @@ import 'server-only';
 import { getSupabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
+import { captureServer } from '@/lib/analytics/server';
 
 type ShopifyOrderPayload = Record<string, unknown>;
 
@@ -84,6 +85,20 @@ export async function mirrorOrderWebhook(
         { err: error.message, topic, shopifyId },
         'order-mirror: insert failed (swallowed)',
       );
+    }
+
+    // Stage K — fire a server-side PostHog `purchase` event so revenue
+    // funnels stay accurate even when the client never loaded (Shopify
+    // checkout redirects skip our PDP). No-op when PostHog unconfigured.
+    if (topic === 'orders/create') {
+      const customerId = customer?.id ? String(customer.id) : null;
+      if (customerId) {
+        void captureServer('purchase', customerId, {
+          orderId: shopifyId,
+          revenue: safeNumber(totalPrice) ?? 0,
+          currency: currency ?? 'INR',
+        });
+      }
     }
   } catch (err) {
     logger.warn(

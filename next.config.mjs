@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 
+import { withSentryConfig } from '@sentry/nextjs';
+
 const ALLOWED_ORIGINS = (
   process.env.SERVER_ACTIONS_ALLOWED_ORIGINS ?? 'localhost:3000'
 )
@@ -100,4 +102,15 @@ const nextConfig = {
   }
 };
 
-export default nextConfig;
+const sentryConfig = {
+  silent: true,
+  org: 'aneira',
+  project: 'aneira',
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  // Don't upload source maps when SENTRY_AUTH_TOKEN missing (local dev)
+  disableSourceMapUpload: !process.env.SENTRY_AUTH_TOKEN,
+};
+
+export default process.env.NEXT_PUBLIC_SENTRY_DSN
+  ? withSentryConfig(nextConfig, sentryConfig)
+  : nextConfig;
