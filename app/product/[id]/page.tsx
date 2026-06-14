@@ -1,29 +1,32 @@
 import { notFound } from 'next/navigation';
 import PDPView from '@/components/PDPView';
 import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
-import { getCatalogCtx } from '@/lib/request-context';
+import { getStaticCatalogCtx } from '@/lib/request-context';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 
-// Render product pages fully on-demand (dynamic), never prerendered.
+// ISR: serve a cached PDP at the edge, regenerate at most once a minute so
+// price / stock / copy edits made in Shopify surface automatically.
 //
-// Why dynamic and not ISR/static:
-//   1. The PDP reads request headers (buyer IP) via `getCatalogCtx()`. A page
-//      that uses headers() cannot also be statically cached — mixing the two
-//      triggers Next's "app-static-to-dynamic" error at runtime, which aborts
-//      the in-flight Shopify fetch and 500s the page.
-//   2. Prerendering at build is unsafe here: the build-time fetch layer can
-//      serve this page's product-by-handle query a cached *list* response
-//      (same GraphQL URL) with no `product` field, baking every PDP as
-//      notFound() ("the piece has quietly moved").
-// Dynamic rendering sidesteps both: each request fetches live from Shopify,
-// exactly like local dev (which always worked). Fresh price/stock every view.
-export const dynamic = 'force-dynamic';
+// History — why this used to be `force-dynamic`:
+//   1. PDP previously read buyer IP via `getCatalogCtx()` (headers()), which
+//      is incompatible with static caching and triggered Next's
+//      "app-static-to-dynamic" error at runtime.
+//   2. Prerendering at build was unsafe because the build-time fetch layer
+//      could serve this page's product-by-handle query a cached *list*
+//      response (same GraphQL URL) with no `product` field, baking every
+//      PDP as notFound() ("the piece has quietly moved").
+// Both are now mitigated:
+//   - We use `getStaticCatalogCtx()` (no headers() — buyer IP is only useful
+//     on cart mutations, not on catalog reads).
+//   - We do NOT `generateStaticParams`, so PDPs render on first request,
+//     not at build, then are cached at the edge with a 60s revalidate.
+export const revalidate = 60;
 
 type Params = { id: string };
 
 export async function generateMetadata({ params }: { params: Params }) {
-  const ctx = await getCatalogCtx();
+  const ctx = getStaticCatalogCtx();
   const p = await loadProductByHandle(params.id, ctx);
   if (!p) return { title: 'Aneira' };
   const description = (p.description || `${p.collection} — Aneira`).slice(0, 160);
@@ -83,7 +86,7 @@ function breadcrumbJsonLd(
 }
 
 export default async function ProductPage({ params }: { params: Params }) {
-  const ctx = await getCatalogCtx();
+  const ctx = getStaticCatalogCtx();
   const product = await loadProductByHandle(params.id, ctx);
   if (!product) notFound();
   const related = await loadRelatedFor(params.id, ctx);
