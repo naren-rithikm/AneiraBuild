@@ -22,3 +22,6 @@ playwright/.cache/
 # Local CMS content store + uploaded media (custom admin)
 .data/
 public/uploads/
+
+# Sentry Config File
+.env.sentry-build-plugin

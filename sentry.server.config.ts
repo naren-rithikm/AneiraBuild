@@ -7,12 +7,12 @@ if (dsn) {
     dsn,
     tracesSampleRate: 0.1,
     environment: process.env.NODE_ENV,
+    sendDefaultPii: false,
     beforeSend(event) {
       if (event.user) {
         delete event.user.email;
         delete event.user.ip_address;
       }
-      // Truncate request body — never log full PII payloads
       if (event.request?.data) {
         event.request.data = '[redacted]';
       }

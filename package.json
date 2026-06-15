@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
-    "@sentry/nextjs": "^10.57.0",
+    "@sentry/nextjs": "^10.58.0",
     "@shopify/storefront-api-client": "^1.0.10",
     "@supabase/supabase-js": "^2.106.2",
     "@t3-oss/env-nextjs": "^0.13.11",

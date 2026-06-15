@@ -7,5 +7,6 @@ if (dsn) {
     dsn,
     tracesSampleRate: 0.1,
     environment: process.env.NODE_ENV,
+    sendDefaultPii: false,
   });
 }
