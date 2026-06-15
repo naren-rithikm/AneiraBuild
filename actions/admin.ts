@@ -54,22 +54,29 @@ import { logAdminAction } from '@/lib/cms/audit';
 
 // ── rate limiters ───────────────────────────────────────────────────────
 
+// Admin limiters fail-CLOSED. The threat (brute-force during an Upstash
+// outage) outweighs the cost of a temporarily unreachable admin panel.
+// Commerce limiters (cart, contact, etc) fail to in-memory so checkout
+// stays alive — see lib/rate-limit.ts for the failMode contract.
 const adminLoginLimiter = rateLimiter({
   windowMs: 15 * 60_000,
   max: 5,
-  prefix: 'admin:login'
+  prefix: 'admin:login',
+  failMode: 'closed',
 });
 
 const adminUploadLimiter = rateLimiter({
   windowMs: 60 * 60_000,
   max: 30,
-  prefix: 'admin:upload'
+  prefix: 'admin:upload',
+  failMode: 'closed',
 });
 
 const adminDeleteLimiter = rateLimiter({
   windowMs: 60 * 60_000,
   max: 60,
-  prefix: 'admin:delete'
+  prefix: 'admin:delete',
+  failMode: 'closed',
 });
 
 // ── auth ────────────────────────────────────────────────────────────────

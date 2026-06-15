@@ -18,6 +18,20 @@ export interface RateLimitConfig {
   windowMs: number;
   max: number;
   prefix?: string;
+  /**
+   * Behaviour when the Upstash REST call fails (network blip, 5xx).
+   *
+   *   `'memory'` (default) — fall back to the in-memory store. Throttle
+   *     becomes per-instance (state lost on cold-start) but stays alive
+   *     during a brief outage. Right for commerce paths (cart, checkout,
+   *     enquiry, contact) where a dead form during a 30-second Upstash
+   *     hiccup is pure revenue loss.
+   *
+   *   `'closed'` — return `allowed:false`. Right for auth/admin paths
+   *     where the abuse case (brute-forcing during an outage) outweighs
+   *     a few minutes of unavailability.
+   */
+  failMode?: 'memory' | 'closed';
 }
 
 export interface RateLimitResult {
@@ -101,6 +115,10 @@ function upstashLimiter(cfg: RateLimitConfig): RateLimiter {
     prefix: cfg.prefix ?? 'rl',
     analytics: false,
   });
+  // Per-limiter memory fallback so failover is degraded-but-present,
+  // not a hard block on commerce paths during a transient outage.
+  const memoryFallback = memoryLimiter(cfg);
+  const failMode = cfg.failMode ?? 'memory';
   return {
     async check(key: string): Promise<RateLimitResult> {
       try {
@@ -111,14 +129,18 @@ function upstashLimiter(cfg: RateLimitConfig): RateLimiter {
           retryAfterMs: r.success ? 0 : Math.max(r.reset - Date.now(), 0),
         };
       } catch (err) {
-        // Fail-CLOSED. A fail-open during Upstash outage would let an
-        // attacker brute-force admin login / OTP / contact / cart actions
-        // with no throttle. Refuse instead and let Upstash recover.
-        logger.error(
+        if (failMode === 'closed') {
+          logger.error(
+            { err: err instanceof Error ? err.message : String(err), prefix: cfg.prefix },
+            'rate-limit: Upstash unreachable, failing closed'
+          );
+          return { allowed: false, remaining: 0, retryAfterMs: 30_000 };
+        }
+        logger.warn(
           { err: err instanceof Error ? err.message : String(err), prefix: cfg.prefix },
-          'rate-limit: Upstash unreachable, failing closed'
+          'rate-limit: Upstash unreachable, falling back to in-memory'
         );
-        return { allowed: false, remaining: 0, retryAfterMs: 30_000 };
+        return memoryFallback.check(key);
       }
     },
     async reset(key: string): Promise<void> {
@@ -142,21 +164,27 @@ export function rateLimiter(cfg: RateLimitConfig): RateLimiter {
   return getRedis() ? upstashLimiter(cfg) : memoryLimiter(cfg);
 }
 
-// Common limiters (lazy — built on first import call site)
+// Common limiters (lazy — built on first import call site).
+// OTP limiters are auth-class — fail-CLOSED to prevent brute-forcing
+// during an Upstash outage. Commerce limiters below default to the
+// memory fallback so transient REST blips don't kill checkout.
 export const otpRequestLimiter = rateLimiter({
   windowMs: 15 * 60_000,
   max: 3,
   prefix: 'otp:req',
+  failMode: 'closed',
 });
 export const otpRequestByIpLimiter = rateLimiter({
   windowMs: 15 * 60_000,
   max: 10,
   prefix: 'otp:req:ip',
+  failMode: 'closed',
 });
 export const otpVerifyLimiter = rateLimiter({
   windowMs: 15 * 60_000,
   max: 10,
   prefix: 'otp:vfy',
+  failMode: 'closed',
 });
 export const enquiryLimiter = rateLimiter({
   windowMs: 60 * 60_000,
