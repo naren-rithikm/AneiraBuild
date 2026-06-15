@@ -47,7 +47,7 @@ const SECURITY_HEADERS = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "script-src 'self' 'unsafe-inline'",
-      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co",
+      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.i.posthog.com",
       "form-action 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
@@ -109,6 +109,12 @@ const sentryConfig = {
   authToken: process.env.SENTRY_AUTH_TOKEN,
   // Don't upload source maps when SENTRY_AUTH_TOKEN missing (local dev)
   disableSourceMapUpload: !process.env.SENTRY_AUTH_TOKEN,
+  // Route Sentry events through /monitoring on our own domain so ad blockers
+  // can't drop them. Also CSP-friendly — no foreign origin needed.
+  tunnelRoute: '/monitoring',
+  // Auto-instrument server actions + middleware spans.
+  hideSourceMaps: true,
+  widenClientFileUpload: true,
 };
 
 export default process.env.NEXT_PUBLIC_SENTRY_DSN
