@@ -104,17 +104,15 @@ const nextConfig = {
 
 const sentryConfig = {
   silent: true,
-  org: 'aneira',
-  project: 'aneira',
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-  // Don't upload source maps when SENTRY_AUTH_TOKEN missing (local dev)
-  disableSourceMapUpload: !process.env.SENTRY_AUTH_TOKEN,
+  // Source map upload disabled — hangs builds when org slug / auth scope
+  // doesn't match. Errors still capture via DSN; stack traces are
+  // minified but breadcrumbs + filenames + line numbers still readable.
+  // Re-enable post-launch once org slug confirmed: set org: '<slug>',
+  // project: '<slug>', authToken: env.SENTRY_AUTH_TOKEN, disableSourceMapUpload: false.
+  disableSourceMapUpload: true,
   // Route Sentry events through /monitoring on our own domain so ad blockers
   // can't drop them. Also CSP-friendly — no foreign origin needed.
   tunnelRoute: '/monitoring',
-  // Auto-instrument server actions + middleware spans.
-  hideSourceMaps: true,
-  widenClientFileUpload: true,
 };
 
 export default process.env.NEXT_PUBLIC_SENTRY_DSN
