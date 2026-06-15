@@ -12,6 +12,7 @@ import {
 import { mirrorOrderWebhook } from '@/lib/shopify/order-mirror';
 
 const SECRET = 'shpss_test_secret_for_webhook_unit_test';
+const SHOP_DOMAIN = 'aneira-2.myshopify.com';
 
 function hmac(body: string): string {
   return createHmac('sha256', SECRET).update(body, 'utf8').digest('base64');
@@ -22,16 +23,19 @@ function makeRequest({
   hmacHeader,
   topic,
   webhookId,
+  shopDomain = SHOP_DOMAIN,
 }: {
   body: string;
   hmacHeader?: string;
   topic?: string;
   webhookId?: string;
+  shopDomain?: string | null;
 }): Request {
   const headers = new Headers();
   if (hmacHeader !== undefined) headers.set('x-shopify-hmac-sha256', hmacHeader);
   if (topic !== undefined) headers.set('x-shopify-topic', topic);
   if (webhookId !== undefined) headers.set('x-shopify-webhook-id', webhookId);
+  if (shopDomain !== null) headers.set('x-shopify-shop-domain', shopDomain);
   return new Request('https://aneira.com/api/webhooks/shopify', {
     method: 'POST',
     headers,
@@ -42,6 +46,7 @@ function makeRequest({
 function makeDeps(overrides: Partial<WebhookDeps> = {}): WebhookDeps {
   return {
     secret: SECRET,
+    expectedShopDomain: SHOP_DOMAIN,
     markProcessed: vi.fn(async () => true),
     revalidatePath: vi.fn(),
     revalidateTag: vi.fn(),
@@ -74,6 +79,32 @@ describe('processShopifyWebhook — auth', () => {
     const req = makeRequest({ body, hmacHeader: hmac(body), webhookId: 'w1' });
     const res = await processShopifyWebhook(req, makeDeps());
     expect(res.status).toBe(400);
+  });
+
+  test('rejects request whose shop-domain header differs from expected (401)', async () => {
+    const body = JSON.stringify({ id: 1 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'products/update',
+      webhookId: 'w1',
+      shopDomain: 'attacker-store.myshopify.com',
+    });
+    const res = await processShopifyWebhook(req, makeDeps());
+    expect(res.status).toBe(401);
+  });
+
+  test('rejects request without shop-domain header (401)', async () => {
+    const body = JSON.stringify({ id: 1 });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'products/update',
+      webhookId: 'w1',
+      shopDomain: null,
+    });
+    const res = await processShopifyWebhook(req, makeDeps());
+    expect(res.status).toBe(401);
   });
 });
 
@@ -111,7 +142,7 @@ describe('processShopifyWebhook — idempotency', () => {
     expect(markProcessed).toHaveBeenCalledWith('wh-fresh');
   });
 
-  test('passes through when webhook-id header absent (no dedupe but still dispatches)', async () => {
+  test('rejects request without webhook-id header (400) — replay protection requires a stable id', async () => {
     const body = JSON.stringify({ id: 1, handle: 'slim-rope-chain' });
     const req = makeRequest({
       body,
@@ -124,9 +155,31 @@ describe('processShopifyWebhook — idempotency', () => {
       req,
       makeDeps({ markProcessed, revalidatePath })
     );
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(400);
     expect(markProcessed).not.toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  test('returns 503 + does NOT dispatch when markProcessed throws (Shopify retries)', async () => {
+    const body = JSON.stringify({ id: 1, handle: 'slim-rope-chain' });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'products/update',
+      webhookId: 'wh-redis-down',
+    });
+    const markProcessed = vi.fn(async () => {
+      throw new Error('upstash unreachable');
+    });
+    const revalidatePath = vi.fn();
+    const revalidateTag = vi.fn();
+    const res = await processShopifyWebhook(
+      req,
+      makeDeps({ markProcessed, revalidatePath, revalidateTag })
+    );
+    expect(res.status).toBe(503);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 });
 

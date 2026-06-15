@@ -83,7 +83,12 @@ export async function verifyAdminToken(
 ): Promise<boolean> {
   if (!token) return false;
   try {
-    const { payload } = await jwtVerify(token, secretKey());
+    // Pin algorithm explicitly. jose defaults already reject `alg:none`,
+    // but allowing the verifier to negotiate becomes a confusion vector
+    // the day we ever migrate to RS256 — pinning now closes that door.
+    const { payload } = await jwtVerify(token, secretKey(), {
+      algorithms: ['HS256'],
+    });
     return payload.role === 'admin';
   } catch {
     return false;

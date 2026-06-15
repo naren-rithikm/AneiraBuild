@@ -7,10 +7,14 @@
  *   `markProcessed(webhookId) → true`  ⇒ first time we've seen this id;
  *                                          go ahead and dispatch.
  *   `markProcessed(webhookId) → false` ⇒ already processed; 200 OK, skip.
+ *   `markProcessed(...)        throws` ⇒ dedupe layer unreachable; 503,
+ *                                          Shopify retries within its 48h
+ *                                          retry window.
  *
  *   The route handler implements this with Upstash `SET key value NX EX`.
- *   When the webhook-id header is absent we skip dedupe (still dispatch);
- *   Shopify always sets the header in production.
+ *   The `x-shopify-webhook-id` header is REQUIRED — replays of a captured
+ *   webhook with the header stripped would otherwise skip dedupe entirely
+ *   and re-trigger order mutations infinitely. Shopify always sends it.
  */
 
 import 'server-only';
@@ -25,9 +29,14 @@ import {
 
 export interface WebhookDeps {
   secret: string;
+  /** Canonical store domain (e.g. "aneira.myshopify.com"). Compared
+   *  case-insensitively against the `x-shopify-shop-domain` header to
+   *  reject spoofed cross-tenant webhooks. */
+  expectedShopDomain: string;
   /**
    * Returns true if this is the first time we've seen `webhookId`. Returns
-   * false if it has already been processed.
+   * false if it has already been processed. THROWS if the dedupe layer is
+   * unreachable — the route layer maps that to 503 so Shopify retries.
    */
   markProcessed: (webhookId: string) => Promise<boolean>;
   revalidatePath: (path: string) => void;
@@ -41,6 +50,7 @@ export async function processShopifyWebhook(
   const hmacHeader = req.headers.get('x-shopify-hmac-sha256');
   const topic = req.headers.get('x-shopify-topic');
   const webhookId = req.headers.get('x-shopify-webhook-id');
+  const shopDomain = req.headers.get('x-shopify-shop-domain');
 
   if (!hmacHeader) {
     return new Response('Missing HMAC', { status: 401 });
@@ -52,16 +62,39 @@ export async function processShopifyWebhook(
     return new Response('Invalid HMAC', { status: 401 });
   }
 
+  // Reject cross-tenant spoofing. HMAC alone proves the body was signed
+  // with our secret, not that it came from OUR shop — a leaked secret
+  // shared across stores would still pass HMAC but carry foreign shop_id.
+  if (
+    !shopDomain ||
+    shopDomain.trim().toLowerCase() !== deps.expectedShopDomain.toLowerCase()
+  ) {
+    logger.warn({ topic, webhookId, shopDomain }, 'webhook: shop domain mismatch');
+    return new Response('Shop domain mismatch', { status: 401 });
+  }
+
   if (!topic) {
     return new Response('Missing topic', { status: 400 });
   }
 
-  if (webhookId) {
-    const fresh = await deps.markProcessed(webhookId);
-    if (!fresh) {
-      logger.info({ topic, webhookId }, 'webhook: already processed, skipping');
-      return new Response('OK', { status: 200 });
-    }
+  // Replay protection: without a stable id we cannot dedupe, so we
+  // refuse the request rather than fall through (a captured webhook
+  // with the header stripped would otherwise replay forever).
+  if (!webhookId) {
+    logger.warn({ topic }, 'webhook: missing x-shopify-webhook-id');
+    return new Response('Missing webhook id', { status: 400 });
+  }
+
+  let fresh: boolean;
+  try {
+    fresh = await deps.markProcessed(webhookId);
+  } catch (err) {
+    logger.error({ err, topic, webhookId }, 'webhook: dedupe layer unreachable');
+    return new Response('Dedupe unavailable, retry', { status: 503 });
+  }
+  if (!fresh) {
+    logger.info({ topic, webhookId }, 'webhook: already processed, skipping');
+    return new Response('OK', { status: 200 });
   }
 
   let payload: Record<string, unknown> = {};

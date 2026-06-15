@@ -12,6 +12,7 @@
 
 import { Ratelimit } from '@upstash/ratelimit';
 import { getRedis } from '@/lib/upstash';
+import { logger } from '@/lib/logger';
 
 export interface RateLimitConfig {
   windowMs: number;
@@ -109,9 +110,15 @@ function upstashLimiter(cfg: RateLimitConfig): RateLimiter {
           remaining: r.remaining,
           retryAfterMs: r.success ? 0 : Math.max(r.reset - Date.now(), 0),
         };
-      } catch {
-        // Fail-open: never block traffic if Redis is unreachable.
-        return { allowed: true, remaining: cfg.max, retryAfterMs: 0 };
+      } catch (err) {
+        // Fail-CLOSED. A fail-open during Upstash outage would let an
+        // attacker brute-force admin login / OTP / contact / cart actions
+        // with no throttle. Refuse instead and let Upstash recover.
+        logger.error(
+          { err: err instanceof Error ? err.message : String(err), prefix: cfg.prefix },
+          'rate-limit: Upstash unreachable, failing closed'
+        );
+        return { allowed: false, remaining: 0, retryAfterMs: 30_000 };
       }
     },
     async reset(key: string): Promise<void> {
@@ -170,4 +177,13 @@ export const cartLimiter = rateLimiter({
   windowMs: 60_000,
   max: 30,
   prefix: 'cart',
+});
+// Wishlist actions are auth-gated, so we key per-customer instead of
+// per-IP. 60/min covers normal browsing (toggle on every product card)
+// with margin; sustained abuse from a single account would burn through
+// it. Higher than `cart` because /shop pages can render many toggles.
+export const wishlistLimiter = rateLimiter({
+  windowMs: 60_000,
+  max: 60,
+  prefix: 'wishlist',
 });

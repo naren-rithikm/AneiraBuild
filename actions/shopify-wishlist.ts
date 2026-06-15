@@ -11,7 +11,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { actionClient, UnauthorizedError } from '@/lib/safe-action';
+import {
+  actionClient,
+  RateLimitError,
+  UnauthorizedError,
+} from '@/lib/safe-action';
 import { getSession } from '@/lib/auth/session';
 import {
   addToWishlist,
@@ -26,6 +30,7 @@ import {
 } from '@/lib/shopify/catalog';
 import { getBuyerIp } from '@/lib/request-context';
 import { logger } from '@/lib/logger';
+import { wishlistLimiter } from '@/lib/rate-limit';
 
 import { PRODUCT_VARIANT_GID_RE } from '@/lib/shopify/gid';
 
@@ -39,6 +44,20 @@ async function requireCustomerId(): Promise<string> {
     throw new UnauthorizedError('You need to sign in to use the wishlist.');
   }
   return session.customerId;
+}
+
+/**
+ * Wishlist actions are session-authenticated, so per-customer throttle
+ * is the right scope. Without this a single authenticated account can
+ * spam toggle/get against Shopify and our Supabase write path. Throws
+ * `RateLimitError` so `actionClient.handleServerError` returns
+ * `{ code: 'rate_limited' }` to the caller.
+ */
+async function checkWishlistLimit(customerId: string): Promise<void> {
+  const rl = await wishlistLimiter.check(customerId);
+  if (!rl.allowed) {
+    throw new RateLimitError(rl.retryAfterMs, 'Too many wishlist updates, slow down.');
+  }
 }
 
 export type WishlistEntry = {
@@ -80,6 +99,7 @@ export const getWishlistAction = actionClient
   .metadata({ actionName: 'wishlist.get' })
   .action(async (): Promise<{ variantIds: string[]; entries: WishlistEntry[] }> => {
     const customerId = await requireCustomerId();
+    await checkWishlistLimit(customerId);
     const variantIds = await listWishlistVariantIds(customerId);
     const entries = await hydrate(variantIds, { buyerIp: await getBuyerIp() });
     return { variantIds, entries };
@@ -93,6 +113,7 @@ export const toggleWishlistAction = actionClient
       parsedInput,
     }): Promise<{ added: boolean; variantIds: string[] }> => {
       const customerId = await requireCustomerId();
+      await checkWishlistLimit(customerId);
       // Check existence rather than upserting-then-deleting so we have a
       // single canonical truth.
       const current = await listWishlistVariantIds(customerId);
@@ -115,6 +136,7 @@ export const clearWishlistAction = actionClient
   .metadata({ actionName: 'wishlist.clear' })
   .action(async (): Promise<{ cleared: true }> => {
     const customerId = await requireCustomerId();
+    await checkWishlistLimit(customerId);
     await clearWishlist(customerId);
     revalidatePath('/account/wishlist');
     return { cleared: true };
@@ -126,6 +148,7 @@ export const mergeWishlistAction = actionClient
   .action(
     async ({ parsedInput }): Promise<{ added: number }> => {
       const customerId = await requireCustomerId();
+      await checkWishlistLimit(customerId);
       const added = await mergeWishlist(customerId, parsedInput.variantIds);
       revalidatePath('/account/wishlist');
       return { added };

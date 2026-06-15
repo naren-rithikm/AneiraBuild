@@ -1,7 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { env } from '@/lib/env';
 import { getRedis } from '@/lib/upstash';
-import { logger } from '@/lib/logger';
 import { processShopifyWebhook } from '@/lib/shopify/webhook-process';
 
 export const runtime = 'nodejs';
@@ -13,18 +12,21 @@ export const dynamic = 'force-dynamic';
 const inMemorySeen = new Set<string>();
 const IN_MEMORY_CAP = 10_000;
 
+// Shopify retries delivery for up to 48h. The dedupe entry must outlive
+// the retry window or a replay attempt after expiry would succeed. 7d gives
+// generous headroom and is still bounded so Upstash never fills up.
+const DEDUPE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
 async function markProcessed(webhookId: string): Promise<boolean> {
   const redis = getRedis();
   if (redis) {
-    try {
-      const key = `webhook:shopify:${webhookId}`;
-      const ok = await redis.set(key, '1', { nx: true, ex: 86_400 });
-      // Upstash returns 'OK' on first write, null when key already exists.
-      return ok === 'OK';
-    } catch (err) {
-      logger.warn({ err, webhookId }, 'webhook: Redis dedupe failed, allowing dispatch');
-      return true;
-    }
+    const key = `webhook:shopify:${webhookId}`;
+    // Let the error propagate. The process layer maps it to 503 so
+    // Shopify retries, instead of fail-open dispatch that would let a
+    // replay through during a transient Upstash outage.
+    const ok = await redis.set(key, '1', { nx: true, ex: DEDUPE_TTL_SECONDS });
+    // Upstash returns 'OK' on first write, null when key already exists.
+    return ok === 'OK';
   }
 
   if (inMemorySeen.has(webhookId)) return false;
@@ -40,6 +42,7 @@ async function markProcessed(webhookId: string): Promise<boolean> {
 export async function POST(req: Request): Promise<Response> {
   return processShopifyWebhook(req, {
     secret: env.SHOPIFY_WEBHOOK_SECRET,
+    expectedShopDomain: env.SHOPIFY_STORE_DOMAIN,
     markProcessed,
     revalidatePath,
     revalidateTag,

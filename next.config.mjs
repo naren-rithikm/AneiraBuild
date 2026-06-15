@@ -88,11 +88,15 @@ const nextConfig = {
       },
       {
         // User-uploaded files: force download to defeat residual SVG/HTML
-        // payloads that slip past the upload allowlist.
+        // payloads that slip past the upload allowlist. `attachment`
+        // makes the browser save rather than render — no script execution
+        // even if a malicious file slips past the validator. Affects the
+        // dev filesystem fallback path; prod uploads serve from Supabase
+        // Storage and inherit those response headers separately.
         source: '/uploads/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Content-Disposition', value: 'inline' },
+          { key: 'Content-Disposition', value: 'attachment' },
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }
         ]
       }

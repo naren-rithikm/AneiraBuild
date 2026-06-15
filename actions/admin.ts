@@ -1,6 +1,7 @@
 'use server';
 
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
+import { getClientIp } from '@/lib/client-ip';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -70,16 +71,6 @@ const adminDeleteLimiter = rateLimiter({
   max: 60,
   prefix: 'admin:delete'
 });
-
-async function getClientIp(): Promise<string> {
-  const h = await headers();
-  const xff = h.get('x-forwarded-for');
-  if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  return h.get('x-real-ip') ?? 'anonymous';
-}
 
 // ── auth ────────────────────────────────────────────────────────────────
 

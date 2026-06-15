@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { getSupabase } from '@/lib/supabase';
 import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
+import { getClientIp } from '@/lib/client-ip';
 
 export type AuditEntry = {
   actor: string | null;
@@ -26,8 +27,8 @@ export async function logAdminAction(entry: AuditEntry): Promise<void> {
       return;
     }
     const h = await headers();
-    const xff = h.get('x-forwarded-for');
-    const ip = xff?.split(',')[0]?.trim() ?? h.get('x-real-ip') ?? null;
+    const rawIp = await getClientIp();
+    const ip = rawIp === 'anonymous' ? null : rawIp;
     const ua = h.get('user-agent') ?? null;
 
     const supabase = getSupabase();
