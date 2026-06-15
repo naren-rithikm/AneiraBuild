@@ -1,7 +1,5 @@
 /** @type {import('next').NextConfig} */
 
-import { withSentryConfig } from '@sentry/nextjs';
-
 const ALLOWED_ORIGINS = (
   process.env.SERVER_ACTIONS_ALLOWED_ORIGINS ?? 'localhost:3000'
 )
@@ -47,7 +45,7 @@ const SECURITY_HEADERS = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "script-src 'self' 'unsafe-inline'",
-      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.i.posthog.com",
+      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co https://*.i.posthog.com",
       "form-action 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
@@ -102,19 +100,4 @@ const nextConfig = {
   }
 };
 
-const sentryConfig = {
-  silent: true,
-  // Source map upload disabled — hangs builds when org slug / auth scope
-  // doesn't match. Errors still capture via DSN; stack traces are
-  // minified but breadcrumbs + filenames + line numbers still readable.
-  // Re-enable post-launch once org slug confirmed: set org: '<slug>',
-  // project: '<slug>', authToken: env.SENTRY_AUTH_TOKEN, disableSourceMapUpload: false.
-  disableSourceMapUpload: true,
-  // Route Sentry events through /monitoring on our own domain so ad blockers
-  // can't drop them. Also CSP-friendly — no foreign origin needed.
-  tunnelRoute: '/monitoring',
-};
-
-export default process.env.NEXT_PUBLIC_SENTRY_DSN
-  ? withSentryConfig(nextConfig, sentryConfig)
-  : nextConfig;
+export default nextConfig;
