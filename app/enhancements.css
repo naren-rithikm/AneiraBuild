@@ -541,3 +541,101 @@ html { scroll-behavior: smooth; }
   .pdp-actions { flex-wrap: wrap; }
   .pdp-actions .btn { flex: 1 1 100%; }
 }
+
+/* ====== BESTSELLER BADGE (Shopify tag: bestseller) ====== */
+.product-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: var(--navy);
+  color: var(--gold-soft);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  box-shadow: 0 2px 8px rgba(26, 26, 26, 0.18);
+  pointer-events: none;
+}
+.product-badge svg { color: var(--gold); }
+
+/* PDP variant of the badge — sits above the product name. */
+.pdp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 5px 11px;
+  background: var(--navy);
+  color: var(--gold-soft);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.pdp-badge svg { color: var(--gold); }
+
+/* ====== JEWELLERY CARE BOX (every product page) ====== */
+.pdp-care {
+  margin: 28px 0 4px;
+  padding: 20px 22px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.pdp-care-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  color: var(--navy);
+}
+.pdp-care-head h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 20px;
+  letter-spacing: .01em;
+  margin: 0;
+}
+.pdp-care-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+.pdp-care-list li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.pdp-care-list li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 5px;
+  height: 5px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+
+/* ====== NAV LOGO — crop the baked-in "by Lalitha Thanga Maaligai" line ======
+   The logo artwork (400x183) carries the brand sub-line beneath the "Aneira"
+   script. On the NAV ONLY we show the top ~76% so just "Aneira" remains.
+   Hero/footer/drawer logos keep the full lockup. */
+.logo-img--nav {
+  aspect-ratio: 2.876 / 1;
+  background-size: 100% auto;
+  background-position: top center;
+}

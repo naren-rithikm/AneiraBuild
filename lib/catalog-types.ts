@@ -33,6 +33,9 @@ export type FEProduct = {
   specs: Spec[];
   sizes?: string[];
   related?: string[];
+  /** True when the product is tagged `bestseller` in Shopify — drives the
+   * bestseller badge shown on product cards and the product page. */
+  bestseller?: boolean;
   /** All purchasable variants. At minimum a single default variant. */
   variants: FEVariant[];
   /** Default variantId — the one to add to cart when the user hasn't

@@ -51,6 +51,7 @@ export const ProductCardFragment = /* GraphQL */ `
     handle
     title
     description
+    tags
     priceRange {
       minVariantPrice {
         ...MoneyParts

@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useState } from 'react';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
@@ -24,6 +25,8 @@ export default function ProductCard({
 }) {
   const { isWished, toggleWishlist } = useStore();
   const fav = isWished(product.id);
+  // Badge is icon-only; hover (desktop) or tap (mobile) reveals the label.
+  const [badgeOpen, setBadgeOpen] = useState(false);
   // Sold out when no variant is available. Single-variant stub products
   // default to available: true, so this only triggers on real OOS.
   const allOos = product.variants.length > 0 && product.variants.every((v) => !v.available);
@@ -41,6 +44,24 @@ export default function ProductCard({
     >
       <div className="product-img">
         {allOos && <span className="sold-out-badge">Sold out</span>}
+        {product.bestseller && (
+          <button
+            type="button"
+            className={'product-badge' + (badgeOpen ? ' show' : '')}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setBadgeOpen((o) => !o);
+            }}
+            aria-label="Bestseller"
+            title="Bestseller"
+          >
+            <svg width="12" height="12" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+              <path d="M9 1 6.5 6.2 1 6.7l4.3 3.8L4 16l5-2.8L14 16l-1.3-5.5L17 6.7l-5.7-.5L9 1Z" />
+            </svg>
+            <span className="product-badge-text">Bestseller</span>
+          </button>
+        )}
         <Image
           className="product-img-a"
           src={product.images[0]}

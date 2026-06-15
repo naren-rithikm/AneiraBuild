@@ -226,6 +226,14 @@ export default function PDPView({
 
           {/* ── Info column ── */}
           <div className="pdp-info">
+            {product.bestseller && (
+              <span className="pdp-badge" aria-label="Bestseller">
+                <svg width="12" height="12" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+                  <path d="M9 1 6.5 6.2 1 6.7l4.3 3.8L4 16l5-2.8L14 16l-1.3-5.5L17 6.7l-5.7-.5L9 1Z" />
+                </svg>
+                Bestseller
+              </span>
+            )}
             <div className="pdp-collection">{product.collection}</div>
             <h1 className="pdp-name">{product.name}</h1>
 
@@ -247,6 +255,24 @@ export default function PDPView({
                 </li>
               ))}
             </ul>
+
+            {/* ── Jewellery care ── shown on every product page ── */}
+            <div className="pdp-care">
+              <div className="pdp-care-head">
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <path d="M9 2.5C7.5 1 4 1 2.5 4 1 7 4.5 11 9 15.5 13.5 11 17 7 15.5 4 14 1 10.5 1 9 2.5Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+                </svg>
+                <h3>Jewellery Care</h3>
+              </div>
+              <ul className="pdp-care-list">
+                <li>Store each piece separately in a soft pouch or lined box to avoid scratches.</li>
+                <li>Put your jewellery on last and take it off first — keep it away from perfume, lotion and hairspray.</li>
+                <li>Remove before bathing, swimming, sleeping or exercise.</li>
+                <li>Wipe gently with a soft, dry cloth after every wear.</li>
+                <li>For gold &amp; diamonds, clean occasionally with mild soapy water and a soft brush, then pat dry.</li>
+                <li>Avoid harsh chemicals, ultrasonic cleaners and abrasive surfaces — especially on pearls and soft stones.</li>
+              </ul>
+            </div>
 
             {/* Variant card — metal · size · customise */}
             <div className="pdp-variant-card">

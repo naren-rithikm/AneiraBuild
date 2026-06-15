@@ -47,6 +47,19 @@ describe('toFEProduct — required fields', () => {
     expect(fe.description).toBe('A 1.2mm rope chain in 18kt gold.');
   });
 
+  test('bestseller is true only when tagged "bestseller" (case-insensitive)', () => {
+    expect(toFEProduct(makeStorefrontProduct()).bestseller).toBe(false);
+    expect(
+      toFEProduct(makeStorefrontProduct({ tags: ['signature'] })).bestseller
+    ).toBe(false);
+    expect(
+      toFEProduct(makeStorefrontProduct({ tags: ['Bestseller'] })).bestseller
+    ).toBe(true);
+    expect(
+      toFEProduct(makeStorefrontProduct({ tags: ['new', 'bestseller'] })).bestseller
+    ).toBe(true);
+  });
+
   test('maps priceRange.minVariantPrice.amount (string) to price (number rupees)', () => {
     const fe = toFEProduct(makeStorefrontProduct());
     expect(fe.price).toBe(42000);

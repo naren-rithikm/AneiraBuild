@@ -44,6 +44,9 @@ export type StorefrontProduct = {
   handle: string;
   title: string;
   description: string;
+  /** Shopify product tags. Drives the bestseller badge (tag: `bestseller`)
+   * and homepage signature feature (tag: `signature`). */
+  tags?: string[];
   priceRange: {
     minVariantPrice: ShopifyMoney;
   };
@@ -156,6 +159,7 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
   const defaultVariantId = variants[0]?.id ?? `stub:${p.handle}`;
   const options: FEOption[] =
     p.options?.map((o) => ({ name: o.name, values: o.values })) ?? [];
+  const tags = (p.tags ?? []).map((t) => t.toLowerCase());
   return {
     id: p.handle,
     name: p.title,
@@ -169,5 +173,7 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     variants,
     defaultVariantId,
     options,
+    // A product is a "bestseller" when tagged `bestseller` in Shopify Admin.
+    bestseller: tags.includes('bestseller'),
   };
 }
