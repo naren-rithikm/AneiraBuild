@@ -15,6 +15,32 @@ export function cleanCmsHtml(html: string | null | undefined): string {
   return sanitizeHtml(html, CMS_SANITIZE_OPTIONS);
 }
 
+/**
+ * Sanitize a Shopify product description body. Shopify's rich-text editor
+ * emits common formatting — paragraphs, lists, line breaks, emphasis, links,
+ * headings — so the allowlist here is broader than the CMS one but still
+ * strips scripts, styles, iframes and event handlers. Use for any Shopify
+ * `descriptionHtml` rendered via `dangerouslySetInnerHTML`.
+ */
+const PRODUCT_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
+  allowedTags: [
+    'p', 'br', 'span', 'strong', 'b', 'em', 'i', 'u',
+    'ul', 'ol', 'li', 'a', 'h2', 'h3', 'h4', 'h5', 'blockquote', 'hr',
+  ],
+  allowedAttributes: {
+    a: ['href', 'title', 'target', 'rel'],
+  },
+  allowedSchemes: ['http', 'https', 'mailto', 'tel'],
+  transformTags: {
+    a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer' }),
+  },
+};
+
+export function cleanProductHtml(html: string | null | undefined): string {
+  if (!html) return '';
+  return sanitizeHtml(html, PRODUCT_SANITIZE_OPTIONS);
+}
+
 const LT_RE = /</g;
 // U+2028 LINE SEPARATOR — escaped form keeps this file ASCII so it never
 // looks like a stray line terminator to TypeScript's regex tokeniser.

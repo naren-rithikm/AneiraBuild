@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import PDPView from '@/components/PDPView';
 import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
-import { safeJsonLd } from '@/lib/cms/sanitize';
+import { safeJsonLd, cleanProductHtml } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 
 // ISR: serve a cached PDP at the edge, regenerate at most once a minute so
@@ -100,7 +100,12 @@ export default async function ProductPage({ params }: { params: Params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd(product)) }}
       />
-      <PDPView product={product} related={related} pdpMidBanner={<BannerSlot slot="pdp-mid" />} />
+      <PDPView
+        product={product}
+        related={related}
+        descriptionHtml={cleanProductHtml(product.descriptionHtml)}
+        pdpMidBanner={<BannerSlot slot="pdp-mid" />}
+      />
     </>
   );
 }

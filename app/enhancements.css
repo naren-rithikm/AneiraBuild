@@ -639,3 +639,21 @@ html { scroll-behavior: smooth; }
   background-size: 100% auto;
   background-position: top center;
 }
+
+/* ====== RICH PRODUCT DESCRIPTION (Shopify descriptionHtml) ====== */
+.pdp-desc--rich p { margin: 0 0 12px; }
+.pdp-desc--rich p:last-child { margin-bottom: 0; }
+.pdp-desc--rich ul,
+.pdp-desc--rich ol { margin: 0 0 12px; padding-left: 20px; }
+.pdp-desc--rich li { margin: 4px 0; line-height: 1.55; }
+.pdp-desc--rich a { color: var(--navy); text-decoration: underline; }
+.pdp-desc--rich h2,
+.pdp-desc--rich h3,
+.pdp-desc--rich h4 {
+  font-family: var(--display);
+  font-weight: 400;
+  margin: 16px 0 8px;
+  line-height: 1.2;
+}
+.pdp-desc--rich strong,
+.pdp-desc--rich b { font-weight: 600; }

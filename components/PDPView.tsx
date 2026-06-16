@@ -36,10 +36,14 @@ const CHEVRON = (
 export default function PDPView({
   product,
   related = [],
+  descriptionHtml = '',
   pdpMidBanner = null
 }: {
   product: FEProduct;
   related?: FEProduct[];
+  /** Sanitized Shopify description HTML. Server-sanitized in the page so this
+   * client component can render it directly. Falls back to plain text. */
+  descriptionHtml?: string;
   /** Server-rendered banner injected between the accordion and the
    * related-products belt. Passed from app/product/[id]/page.tsx. */
   pdpMidBanner?: React.ReactNode;
@@ -245,7 +249,14 @@ export default function PDPView({
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
             </div>
 
-            <p className="pdp-desc">{product.description}</p>
+            {descriptionHtml ? (
+              <div
+                className="pdp-desc pdp-desc--rich"
+                dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+              />
+            ) : (
+              <p className="pdp-desc">{product.description}</p>
+            )}
 
             <ul className="pdp-spec-list">
               {product.specs.map((s) => (

@@ -30,6 +30,9 @@ export type FEProduct = {
   price: number;
   images: string[];
   description: string;
+  /** Rich HTML description from Shopify (sanitized before render). Optional —
+   * populated on the PDP; product cards only carry plain `description`. */
+  descriptionHtml?: string;
   specs: Spec[];
   sizes?: string[];
   related?: string[];

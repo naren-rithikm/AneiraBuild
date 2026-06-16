@@ -44,6 +44,9 @@ export type StorefrontProduct = {
   handle: string;
   title: string;
   description: string;
+  /** Rich HTML body from Shopify's product description editor. Optional —
+   * only the PDP (ProductFullFragment) fetches it; cards omit it. */
+  descriptionHtml?: string;
   /** Shopify product tags. Drives the bestseller badge (tag: `bestseller`)
    * and homepage signature feature (tag: `signature`). */
   tags?: string[];
@@ -157,8 +160,19 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
   const metafieldNodes = p.metafields ?? [];
   const variants = mapVariants(variantNodes);
   const defaultVariantId = variants[0]?.id ?? `stub:${p.handle}`;
-  const options: FEOption[] =
-    p.options?.map((o) => ({ name: o.name, values: o.values })) ?? [];
+  // Shopify gives every single-variant product a synthetic option named
+  // "Title" with the single value "Default Title". It's not a real choice, so
+  // drop it — otherwise the PDP renders a useless "Default Title" picker.
+  const options: FEOption[] = (p.options ?? [])
+    .filter(
+      (o) =>
+        !(
+          o.name === 'Title' &&
+          o.values.length === 1 &&
+          o.values[0] === 'Default Title'
+        )
+    )
+    .map((o) => ({ name: o.name, values: o.values }));
   const tags = (p.tags ?? []).map((t) => t.toLowerCase());
   return {
     id: p.handle,
@@ -168,6 +182,7 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     price: Number(p.priceRange.minVariantPrice.amount),
     images: p.images.nodes.map((i) => i.url),
     description: p.description,
+    descriptionHtml: p.descriptionHtml,
     specs: parseSpecsMetafield(metafieldNodes, p.handle),
     sizes: resolveSizes(variantNodes),
     variants,
