@@ -78,6 +78,7 @@ export default function PDPView({
   );
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
+  const [bestsellerOpen, setBestsellerOpen] = useState(false);
   const [accordion, setAccordion] = useState<Record<string, boolean>>({
     shipping: false
   });
@@ -231,12 +232,18 @@ export default function PDPView({
           {/* ── Info column ── */}
           <div className="pdp-info">
             {product.bestseller && (
-              <span className="pdp-badge" aria-label="Bestseller">
+              <button
+                type="button"
+                className={'pdp-badge' + (bestsellerOpen ? ' show' : '')}
+                onClick={() => setBestsellerOpen((o) => !o)}
+                aria-label="Bestseller"
+                title="Bestseller"
+              >
                 <svg width="12" height="12" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
                   <path d="M9 1 6.5 6.2 1 6.7l4.3 3.8L4 16l5-2.8L14 16l-1.3-5.5L17 6.7l-5.7-.5L9 1Z" />
                 </svg>
-                Bestseller
-              </span>
+                <span className="pdp-badge-text">Bestseller</span>
+              </button>
             )}
             <div className="pdp-collection">{product.collection}</div>
             <h1 className="pdp-name">{product.name}</h1>
