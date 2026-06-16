@@ -29,6 +29,9 @@ export const ListCollectionsQuery = /* GraphQL */ `
       nodes {
         handle
         title
+        showInNav: metafield(namespace: "custom", key: "show_in_nav") {
+          value
+        }
       }
     }
   }

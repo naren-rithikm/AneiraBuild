@@ -25,7 +25,13 @@ import { getMetalPrices } from '@/lib/cms/public';
 import { getBannerForSlot } from '@/lib/cms/banners';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
 import { loadCollections } from '@/lib/catalog-adapter';
+import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
+
+// The original launch collections always appear in the nav. New collections
+// created in Shopify stay OUT of the nav until flagged with the
+// `custom.show_in_nav` metafield.
+const DEFAULT_NAV_HANDLES = new Set<string>(Object.values(KEY_TO_SHOPIFY_HANDLE));
 
 // Match the weights that previously shipped via the Google Fonts <link>:
 //   Cormorant Garamond — 300/400/500/600 + italics 300/400
@@ -141,7 +147,12 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const metalPrices = await getMetalPrices();
-  const navCollections = await loadCollections(getStaticCatalogCtx());
+  // Nav = the original launch collections + any collection flagged
+  // `custom.show_in_nav` in Shopify. New collections (e.g. bestseller) stay out
+  // of the nav until flagged. The /shop page still lists every collection.
+  const navCollections = (await loadCollections(getStaticCatalogCtx())).filter(
+    (c) => c.showInNav || DEFAULT_NAV_HANDLES.has(c.key)
+  );
   const cartUpsellBanner = await getBannerForSlot('cart-upsell');
   const cartUpsell: CartUpsellPayload | null = cartUpsellBanner
     ? {

@@ -55,7 +55,7 @@ export default function Nav({
 
         <div className="nav-links">
           <Link href="/shop">Collections</Link>
-          {collections.slice(0, 3).map((c) => (
+          {collections.slice(0, 5).map((c) => (
             <Link key={c.key} href={'/shop/' + c.key}>
               {c.label}
             </Link>
