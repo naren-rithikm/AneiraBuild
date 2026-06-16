@@ -67,33 +67,19 @@ function shopifyHandleFor(collectionKey: string): string {
 /** Shopify collection handles that should never surface as a storefront filter. */
 const HIDDEN_COLLECTION_HANDLES = new Set(['frontpage']);
 
-export type StoreCollection = {
-  key: string;
-  label: string;
-  /** True when the collection's `custom.show_in_nav` metafield is set truthy
-   *  in Shopify — controls whether it appears in the top nav (the /shop page
-   *  always lists every collection regardless). */
-  showInNav: boolean;
-};
-
 /**
- * All Shopify collections as `{ key, label, showInNav }` for storefront filter
- * chips and nav. `key` is the real Shopify handle (used directly in
- * /shop/<key>). Returns [] if Shopify is unavailable so the UI degrades to
- * "All" only.
+ * All Shopify collections as `{ key, label }` for the /shop filter chips.
+ * `key` is the real Shopify handle (used directly in /shop/<key>). Returns []
+ * if Shopify is unavailable so the UI degrades to "All" only.
  */
 export async function loadCollections(
   ctx: CatalogRequestContext = {}
-): Promise<StoreCollection[]> {
+): Promise<{ key: string; label: string }[]> {
   try {
     const cols: CollectionRef[] = await fetchCollections(ctx);
     return cols
       .filter((c) => !HIDDEN_COLLECTION_HANDLES.has(c.handle))
-      .map((c) => ({
-        key: c.handle,
-        label: c.title,
-        showInNav: c.showInNav?.value === 'true' || c.showInNav?.value === '1',
-      }));
+      .map((c) => ({ key: c.handle, label: c.title }));
   } catch (err) {
     logger.warn({ err }, 'catalog-adapter: loadCollections Shopify failed');
     return [];

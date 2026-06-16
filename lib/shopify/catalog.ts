@@ -17,12 +17,7 @@ import {
   ShopQuery,
 } from '@/lib/shopify/queries';
 
-export type CollectionRef = {
-  handle: string;
-  title: string;
-  /** `custom.show_in_nav` metafield — present only when set on the collection. */
-  showInNav?: { value: string } | null;
-};
+export type CollectionRef = { handle: string; title: string };
 
 export type WishlistVariantNode = {
   id: string;

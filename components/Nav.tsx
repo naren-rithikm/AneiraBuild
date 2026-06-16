@@ -6,18 +6,14 @@ import { useStore } from './StoreProvider';
 import UserMenu from './UserMenu';
 import SignInButton from './SignInButton';
 
-export type NavCollection = { key: string; label: string };
-
 export default function Nav({
   signedIn = false,
   firstName = null,
   email = null,
-  collections = [],
 }: {
   signedIn?: boolean;
   firstName?: string | null;
   email?: string | null;
-  collections?: NavCollection[];
 } = {}) {
   const { cart, wishlist, openDrawer, showToast, cartBump } = useStore();
   const [shrunk, setShrunk] = useState(false);
@@ -55,11 +51,7 @@ export default function Nav({
 
         <div className="nav-links">
           <Link href="/shop">Collections</Link>
-          {collections.slice(0, 5).map((c) => (
-            <Link key={c.key} href={'/shop/' + c.key}>
-              {c.label}
-            </Link>
-          ))}
+          <Link href="/shop/lab-diamond">Lab-Grown</Link>
           <Link href="/#story">Story</Link>
           <Link href="/#atelier-section">Atelier</Link>
           <Link href="/#trust-section">Trust</Link>
