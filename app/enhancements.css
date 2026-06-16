@@ -568,14 +568,16 @@ html { scroll-behavior: smooth; }
 }
 .product-badge svg { flex: 0 0 auto; color: var(--gold); }
 .product-badge-text {
-  margin-left: 6px;
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
   font-family: var(--sans);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: .12em;
   text-transform: uppercase;
   opacity: 0;
-  transition: opacity .2s var(--ease);
+  transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s var(--ease);
 }
 .product-badge:hover,
 .product-badge.show {
@@ -584,7 +586,11 @@ html { scroll-behavior: smooth; }
   justify-content: flex-start;
 }
 .product-badge:hover .product-badge-text,
-.product-badge.show .product-badge-text { opacity: 1; }
+.product-badge.show .product-badge-text {
+  max-width: 90px;
+  margin-left: 6px;
+  opacity: 1;
+}
 
 /* PDP variant — same reveal, sits above the product name. */
 .pdp-badge {
@@ -606,14 +612,16 @@ html { scroll-behavior: smooth; }
 }
 .pdp-badge svg { flex: 0 0 auto; color: var(--gold); }
 .pdp-badge-text {
-  margin-left: 7px;
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
   font-family: var(--sans);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: .14em;
   text-transform: uppercase;
   opacity: 0;
-  transition: opacity .2s var(--ease);
+  transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s var(--ease);
 }
 .pdp-badge:hover,
 .pdp-badge.show {
@@ -622,7 +630,11 @@ html { scroll-behavior: smooth; }
   justify-content: flex-start;
 }
 .pdp-badge:hover .pdp-badge-text,
-.pdp-badge.show .pdp-badge-text { opacity: 1; }
+.pdp-badge.show .pdp-badge-text {
+  max-width: 95px;
+  margin-left: 7px;
+  opacity: 1;
+}
 
 /* ====== JEWELLERY CARE BOX (every product page) ====== */
 .pdp-care {
