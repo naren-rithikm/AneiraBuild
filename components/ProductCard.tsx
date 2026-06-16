@@ -56,8 +56,8 @@ export default function ProductCard({
             aria-label="Bestseller"
             title="Bestseller"
           >
-            <svg width="12" height="12" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
-              <path d="M9 1 6.5 6.2 1 6.7l4.3 3.8L4 16l5-2.8L14 16l-1.3-5.5L17 6.7l-5.7-.5L9 1Z" />
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27Z" />
             </svg>
             <span className="product-badge-text">Bestseller</span>
           </button>
