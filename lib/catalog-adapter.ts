@@ -36,9 +36,11 @@ import {
 import { toFEProduct, KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import {
   fetchCollectionByHandle,
+  fetchCollections,
   fetchProductByHandle,
   fetchProducts,
   type CatalogRequestContext,
+  type CollectionRef,
 } from '@/lib/shopify/catalog';
 import type { FEProduct } from '@/lib/catalog-types';
 import { readCms } from '@/lib/cms/store';
@@ -46,11 +48,42 @@ import { cmsToFE } from '@/lib/cms/to-fe';
 
 export type { FEProduct } from '@/lib/catalog-types';
 export type { CatalogRequestContext } from '@/lib/shopify/catalog';
+export type { CollectionRef } from '@/lib/shopify/catalog';
 export { COLLECTION_LABELS, FILTERS, HOME_SIGNATURE_IDS };
 
-/** Translate an internal collection key to this store's Shopify handle. */
-function shopifyHandleFor(collectionKey: FEProduct['collectionKey']): string {
-  return KEY_TO_SHOPIFY_HANDLE[collectionKey] ?? collectionKey;
+/**
+ * Resolve the Shopify collection handle to query. Legacy internal keys
+ * (everyday-gold, bridal-gold, lab-diamond, silver) map via
+ * KEY_TO_SHOPIFY_HANDLE; any other value is treated as a real Shopify
+ * collection handle — so NEW collections created in Shopify just work.
+ */
+function shopifyHandleFor(collectionKey: string): string {
+  return (
+    KEY_TO_SHOPIFY_HANDLE[collectionKey as FEProduct['collectionKey']] ??
+    collectionKey
+  );
+}
+
+/** Shopify collection handles that should never surface as a storefront filter. */
+const HIDDEN_COLLECTION_HANDLES = new Set(['frontpage']);
+
+/**
+ * All Shopify collections as `{ key, label }` for storefront filter chips and
+ * nav. `key` is the real Shopify handle (used directly in /shop/<key>). Returns
+ * [] if Shopify is unavailable so the UI degrades to "All" only.
+ */
+export async function loadCollections(
+  ctx: CatalogRequestContext = {}
+): Promise<{ key: string; label: string }[]> {
+  try {
+    const cols: CollectionRef[] = await fetchCollections(ctx);
+    return cols
+      .filter((c) => !HIDDEN_COLLECTION_HANDLES.has(c.handle))
+      .map((c) => ({ key: c.handle, label: c.title }));
+  } catch (err) {
+    logger.warn({ err }, 'catalog-adapter: loadCollections Shopify failed');
+    return [];
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -105,7 +138,7 @@ export async function loadProductsByCollection(
   const cms = (await cmsProducts()).filter((p) => p.collectionKey === collectionKey);
   try {
     const collection = await fetchCollectionByHandle(
-      shopifyHandleFor(collectionKey as FEProduct['collectionKey']),
+      shopifyHandleFor(collectionKey),
       { first: 100, buyerIp: ctx.buyerIp }
     );
     const nodes = collection?.products.nodes ?? [];

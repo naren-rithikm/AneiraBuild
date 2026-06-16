@@ -19,11 +19,15 @@
  */
 
 import { useEffect, useState } from 'react';
-import Nav from './Nav';
+import Nav, { type NavCollection } from './Nav';
 
 type Me = { signedIn: boolean; firstName?: string | null; email?: string | null };
 
-export default function NavSlot() {
+export default function NavSlot({
+  collections = []
+}: {
+  collections?: NavCollection[];
+}) {
   const [me, setMe] = useState<Me | null>(null);
 
   useEffect(() => {
@@ -46,6 +50,7 @@ export default function NavSlot() {
       signedIn={Boolean(me?.signedIn)}
       firstName={me?.firstName ?? null}
       email={me?.email ?? null}
+      collections={collections}
     />
   );
 }

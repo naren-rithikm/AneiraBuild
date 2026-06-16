@@ -23,6 +23,17 @@ export const GetProductByHandleQuery = /* GraphQL */ `
   ${ProductFullFragment}
 `;
 
+export const ListCollectionsQuery = /* GraphQL */ `
+  query ListCollections($first: Int!) {
+    collections(first: $first, sortKey: TITLE) {
+      nodes {
+        handle
+        title
+      }
+    }
+  }
+`;
+
 export const ListProductsQuery = /* GraphQL */ `
   query ListProducts($first: Int!, $after: String, $query: String, $sortKey: ProductSortKeys, $reverse: Boolean) {
     products(first: $first, after: $after, query: $query, sortKey: $sortKey, reverse: $reverse) {

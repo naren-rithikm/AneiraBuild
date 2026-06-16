@@ -1,40 +1,62 @@
 import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
-import { COLLECTION_LABELS, loadProductsByCollection } from '@/lib/catalog-adapter';
+import { loadProductsByCollection, loadCollections } from '@/lib/catalog-adapter';
+import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import type { CollectionKey } from '@/lib/cms/types';
 
-// Re-render at most once a minute so new/edited Shopify products in this
-// collection appear automatically, without a redeploy or webhooks.
+// Re-render at most once a minute so new/edited Shopify products + collections
+// surface automatically. Renders on-demand (no generateStaticParams) so ANY
+// collection created in Shopify is browseable immediately, then edge-cached.
 export const revalidate = 60;
 
-const VALID = new Set<CollectionKey>([
+type Params = { filter: string };
+
+// Legacy internal keys the CMS banner targeting understands.
+const BANNER_KEYS = new Set<CollectionKey>([
   'everyday-gold',
   'bridal-gold',
   'lab-diamond',
   'silver'
 ]);
 
-export function generateStaticParams() {
-  return [...VALID].map((filter) => ({ filter }));
+/** Map a legacy internal key to its real Shopify handle; pass through real handles. */
+function toHandle(filter: string): string {
+  return KEY_TO_SHOPIFY_HANDLE[filter as CollectionKey] ?? filter;
 }
 
-type Params = { filter: string };
-
-export function generateMetadata({ params }: { params: Params }) {
-  const label = COLLECTION_LABELS[params.filter];
-  return label ? { title: `${label} — Aneira` } : { title: 'Collection — Aneira' };
+export async function generateMetadata({ params }: { params: Params }) {
+  const collections = await loadCollections();
+  const handle = toHandle(params.filter);
+  const match = collections.find((c) => c.key === handle);
+  return { title: match ? `${match.label} — Aneira` : 'Collection — Aneira' };
 }
 
 export default async function ShopFilterPage({ params }: { params: Params }) {
-  if (!VALID.has(params.filter as CollectionKey)) notFound();
-  const filter = params.filter as CollectionKey;
-  const products = await loadProductsByCollection(filter, getStaticCatalogCtx());
+  const ctx = getStaticCatalogCtx();
+  const collections = await loadCollections(ctx);
+  const handle = toHandle(params.filter);
+  const match = collections.find((c) => c.key === handle);
+
+  // Unknown handle that Shopify doesn't know about → 404.
+  if (!match) notFound();
+
+  const products = await loadProductsByCollection(params.filter, ctx);
+  const filters = [{ key: 'all', label: 'All' }, ...collections];
+  const bannerKey = BANNER_KEYS.has(params.filter as CollectionKey)
+    ? (params.filter as CollectionKey)
+    : undefined;
+
   return (
     <>
-      <BannerSlot slot="plp-top" collectionKey={filter} />
-      <ShopView filter={filter} products={products} />
+      <BannerSlot slot="plp-top" collectionKey={bannerKey} />
+      <ShopView
+        filter={handle}
+        products={products}
+        filters={filters}
+        title={match.label}
+      />
     </>
   );
 }

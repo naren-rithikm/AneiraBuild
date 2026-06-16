@@ -24,6 +24,8 @@ import CookieConsent from '@/components/CookieConsent';
 import { getMetalPrices } from '@/lib/cms/public';
 import { getBannerForSlot } from '@/lib/cms/banners';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
+import { loadCollections } from '@/lib/catalog-adapter';
+import { getStaticCatalogCtx } from '@/lib/request-context';
 
 // Match the weights that previously shipped via the Google Fonts <link>:
 //   Cormorant Garamond — 300/400/500/600 + italics 300/400
@@ -139,6 +141,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const metalPrices = await getMetalPrices();
+  const navCollections = await loadCollections(getStaticCatalogCtx());
   const cartUpsellBanner = await getBannerForSlot('cart-upsell');
   const cartUpsell: CartUpsellPayload | null = cartUpsellBanner
     ? {
@@ -172,7 +175,7 @@ export default async function RootLayout({
           <ScrollProgress />
           <AnnouncementBarSlot />
           <MetalPriceBar prices={metalPrices} />
-          <NavSlot />
+          <NavSlot collections={navCollections} />
           <main id="main-content">
             <PageFade>{children}</PageFade>
           </main>

@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import ProductCard from './ProductCard';
-import { COLLECTION_LABELS, FILTERS } from '@/lib/products';
 import { filterProducts, type SortKey } from '@/lib/shop/filter';
 import type { FEProduct } from '@/lib/catalog-types';
+
+export type ShopFilter = { key: string; label: string };
 
 /**
  * URL-bound filter state read via window.location (NOT useSearchParams).
@@ -36,10 +37,16 @@ function readFiltersFromUrl(): FilterState {
 
 export default function ShopView({
   filter,
-  products
+  products,
+  filters,
+  title
 }: {
   filter: string;
   products: FEProduct[];
+  /** Collection chips, sourced live from Shopify. Always led by "All". */
+  filters: ShopFilter[];
+  /** Heading for the current view (collection title, or "All Pieces"). */
+  title: string;
 }) {
   const [{ minPrice, maxPrice, inStock, sort }, setFilters] =
     useState<FilterState>(() => readFiltersFromUrl());
@@ -74,8 +81,6 @@ export default function ShopView({
       }),
     [products, minPrice, maxPrice, inStock, sort]
   );
-
-  const title = COLLECTION_LABELS[filter] ?? 'All Pieces';
 
   // Quick-pick price band detection — used to highlight the active button.
   const priceBand =
@@ -117,7 +122,7 @@ export default function ShopView({
 
       <div className="shop-toolbar">
         <div className="filter-chips">
-          {FILTERS.map((f) => (
+          {filters.map((f) => (
             <Link
               key={f.key}
               href={f.key === 'all' ? '/shop' : '/shop/' + f.key}

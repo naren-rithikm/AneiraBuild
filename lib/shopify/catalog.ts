@@ -11,10 +11,13 @@ import {
   GetNodesByIdsQuery,
   GetProductByHandleQuery,
   GetVariantsByIdsQuery,
+  ListCollectionsQuery,
   ListProductsQuery,
   PredictiveSearchQuery,
   ShopQuery,
 } from '@/lib/shopify/queries';
+
+export type CollectionRef = { handle: string; title: string };
 
 export type WishlistVariantNode = {
   id: string;
@@ -80,6 +83,16 @@ export async function fetchShop(ctx: CatalogRequestContext = {}) {
   }>(ShopQuery, { buyerIp: ctx.buyerIp });
   if (errors || !data) throw new Error(shopifyErrorMessage(errors, 'fetchShop'));
   return data.shop;
+}
+
+export async function fetchCollections(
+  ctx: CatalogRequestContext = {}
+): Promise<CollectionRef[]> {
+  const { data, errors } = await storefrontRequest<{
+    collections: { nodes: CollectionRef[] };
+  }>(ListCollectionsQuery, { variables: { first: 50 }, buyerIp: ctx.buyerIp });
+  if (errors) throw new Error(shopifyErrorMessage(errors, 'fetchCollections'));
+  return data?.collections.nodes ?? [];
 }
 
 export async function fetchProductByHandle(
