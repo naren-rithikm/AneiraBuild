@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "check:shopify": "tsx scripts/check-shopify.ts",
+    "smoke:prod": "tsx scripts/smoke-prod.ts",
     "admin:hash": "tsx scripts/admin-hash.ts",
     "codegen": "graphql-codegen",
     "codegen:watch": "graphql-codegen --watch",

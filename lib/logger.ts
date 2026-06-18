@@ -20,6 +20,34 @@ const redactPaths = [
   'req.headers.authorization',
   'req.headers.cookie',
   'res.headers["set-cookie"]',
+  // OAuth + Shopify tokens. Day 11 audit flagged that a Zod parse
+  // failure on a malformed token response would log the raw Shopify
+  // body — these paths censor any token field that leaks into the
+  // error context. pino redact wildcards do NOT recurse, so we list
+  // each plausible depth (up to 3 levels — typical Zod error nesting
+  // is `err.input.access_token` which is 3 deep from the log root).
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'code_verifier',
+  '*.access_token',
+  '*.refresh_token',
+  '*.id_token',
+  '*.code_verifier',
+  '*.*.access_token',
+  '*.*.refresh_token',
+  '*.*.id_token',
+  '*.*.code_verifier',
+  '*.*.*.access_token',
+  '*.*.*.refresh_token',
+  '*.*.*.id_token',
+  // Shopify Admin + Storefront tokens that could end up in error context.
+  'shopifyAdminToken',
+  'storefrontToken',
+  '*.shopifyAdminToken',
+  '*.storefrontToken',
+  'X-Shopify-Access-Token',
+  'x-shopify-access-token',
 ];
 
 // NOTE: We intentionally do NOT use the `pino-pretty` worker-thread transport.
