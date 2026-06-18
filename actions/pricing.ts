@@ -66,11 +66,18 @@ const ratesSchema = z.object({
   lab_diamond_per_carat: z.number().nonnegative().max(10_000_000),
 });
 
+// Separate payload for the customer-facing rate-bar visibility toggle.
+// Saved alongside the rates but doesn't trigger a recompute.
+const barSchema = z.object({ show: z.boolean() });
+
 export type SaveRatesInput = z.infer<typeof ratesSchema>;
+export type SaveRatesAndBarInput = SaveRatesInput & z.infer<typeof barSchema>;
 
 export interface AdminRatesView {
   rates: SaveRatesInput;
   rows: MetalRateRow[];
+  /** Current visibility of the customer-facing rate bar. */
+  showRateBar: boolean;
 }
 
 async function rl(
@@ -86,15 +93,26 @@ async function rl(
 
 export async function readMetalRatesForAdmin(): Promise<AdminRatesView> {
   await requireAdmin('editor');
-  const [rates, rows] = await Promise.all([
+  const [rates, rows, cms] = await Promise.all([
     readMetalRates(),
     readMetalRatesWithMeta(),
+    readCmsMetalPricesShow(),
   ]);
-  return { rates, rows };
+  return { rates, rows, showRateBar: cms };
+}
+
+async function readCmsMetalPricesShow(): Promise<boolean> {
+  try {
+    const { readCms } = await import('@/lib/cms/store');
+    const cms = await readCms();
+    return cms.metalPrices?.show === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function saveMetalRatesAction(
-  input: SaveRatesInput
+  input: SaveRatesAndBarInput
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   // Owner-gated: see header comment. Rate-rewrites are destructive.
   const actor = await requireAdmin('owner');
@@ -103,6 +121,10 @@ export async function saveMetalRatesAction(
   const parsed = ratesSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+  }
+  const barParsed = barSchema.safeParse(input);
+  if (!barParsed.success) {
+    return { ok: false, error: 'Rate bar visibility must be true or false.' };
   }
 
   const result = await writeMetalRates(parsed.data, actor);
@@ -125,7 +147,7 @@ export async function saveMetalRatesAction(
           gold22: parsed.data.gold_22k,
           gold18: parsed.data.gold_18k,
           silver: parsed.data.silver_925,
-          show: existing?.show ?? false,
+          show: barParsed.data.show,
           updatedAt: new Date().toISOString(),
         },
       };
@@ -144,7 +166,7 @@ export async function saveMetalRatesAction(
     actor,
     action: 'save_metal_rates',
     target: 'metal_prices',
-    diff: parsed.data,
+    diff: { ...parsed.data, showRateBar: barParsed.data.show },
   });
 
   return { ok: true };

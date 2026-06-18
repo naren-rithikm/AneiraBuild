@@ -1,6 +1,10 @@
 import type { MetadataRoute } from 'next';
+import { env } from '@/lib/env';
 
-const BASE_URL = 'https://aneira-build.vercel.app';
+const BASE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+  /\/$/,
+  ''
+);
 
 export default function robots(): MetadataRoute.Robots {
   return {

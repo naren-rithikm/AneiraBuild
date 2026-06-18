@@ -2,8 +2,16 @@ import type { MetadataRoute } from 'next';
 import { loadAllProducts } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import { getJournalArticles, getEdits, getCare } from '@/lib/cms/public';
+import { env } from '@/lib/env';
 
-const BASE_URL = 'https://aneira-build.vercel.app';
+// Strip trailing slash defensively in case env was set with one. Driven
+// by NEXT_PUBLIC_SITE_URL so the cutover from vercel.app → real domain
+// updates every sitemap entry in one config change — otherwise Google
+// keeps indexing the staging URLs and de-indexes prod.
+const BASE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+  /\/$/,
+  ''
+);
 
 export const revalidate = 3600; // 1 hour
 

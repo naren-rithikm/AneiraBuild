@@ -36,6 +36,7 @@ const ORDER: Field[] = [
 export default function PricingEditor({ initial }: { initial: AdminRatesView }) {
   const router = useRouter();
   const [rates, setRates] = useState<SaveRatesInput>(initial.rates);
+  const [showRateBar, setShowRateBar] = useState<boolean>(initial.showRateBar);
   const [saving, startSave] = useTransition();
   const [previewing, startPreview] = useTransition();
   const [executing, startExecute] = useTransition();
@@ -56,7 +57,7 @@ export default function PricingEditor({ initial }: { initial: AdminRatesView }) 
   const onSave = () => {
     setError(null);
     startSave(async () => {
-      const r = await saveMetalRatesAction(rates);
+      const r = await saveMetalRatesAction({ ...rates, show: showRateBar });
       if (r.ok) {
         setSavedAt(Date.now());
         router.refresh();
@@ -134,6 +135,26 @@ export default function PricingEditor({ initial }: { initial: AdminRatesView }) 
               <RateMeta rows={initial.rows} field={k} />
             </div>
           ))}
+        </div>
+
+        <div
+          className="adm-field adm-checkbox"
+          style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 8 }}
+        >
+          <input
+            id="show-rate-bar"
+            type="checkbox"
+            checked={showRateBar}
+            onChange={(e) => {
+              setShowRateBar(e.target.checked);
+              setSavedAt(null);
+            }}
+            disabled={busy}
+          />
+          <label htmlFor="show-rate-bar">
+            Show today&rsquo;s rates in the bar at the top of every customer
+            page
+          </label>
         </div>
 
         <div className="adm-bar" style={{ marginTop: 16, gap: 12 }}>

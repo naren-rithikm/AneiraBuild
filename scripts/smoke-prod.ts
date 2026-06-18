@@ -228,6 +228,24 @@ async function checkWebhookAuth(): Promise<void> {
   }
 }
 
+async function checkHealth(): Promise<void> {
+  try {
+    const r = await fetchPlain('/api/health');
+    record('GET /api/health → 200', r.status === 200);
+    record(
+      '/api/health body is JSON with ok:true',
+      r.body.includes('"ok":true'),
+      `(body head: ${r.body.slice(0, 80)})`
+    );
+    record(
+      '/api/health Cache-Control no-store',
+      hasHeaderContains(r.headers, 'cache-control', 'no-store')
+    );
+  } catch (err) {
+    record('/api/health', false, `network: ${err instanceof Error ? err.message : err}`);
+  }
+}
+
 async function checkSitemapRobots(): Promise<void> {
   try {
     const r = await fetchPlain('/sitemap.xml');
@@ -290,6 +308,9 @@ async function main(): Promise<void> {
 
   process.stdout.write('\n— security headers on home —\n');
   await checkSecurityHeaders('/');
+
+  process.stdout.write('\n— health probe —\n');
+  await checkHealth();
 
   process.stdout.write('\n— sitemap / robots / manifest —\n');
   await checkSitemapRobots();

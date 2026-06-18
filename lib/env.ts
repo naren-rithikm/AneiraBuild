@@ -117,6 +117,10 @@ export const env = createEnv({
     NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: withStub(z.string().min(1), 'stub.myshopify.com'),
     NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
+    // Public canonical site URL, no trailing slash. Drives sitemap +
+    // robots.txt URLs. MUST be set on the prod domain at cutover, else
+    // Google sees only vercel.app URLs and de-indexes the real site.
+    NEXT_PUBLIC_SITE_URL: z.string().url().default('https://aneira-build.vercel.app'),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
@@ -147,6 +151,7 @@ export const env = createEnv({
     NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN: process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   },
   skipValidation:
     !!process.env.SKIP_ENV_VALIDATION || process.env.NODE_ENV === 'test',

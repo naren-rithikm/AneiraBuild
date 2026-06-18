@@ -38,6 +38,7 @@ vi.mock('@/lib/cms/audit', () => ({
 }));
 vi.mock('@/lib/cms/store', () => ({
   updateCms: (...args: unknown[]) => updateCms(...args),
+  readCms: async () => ({ metalPrices: null }),
 }));
 vi.mock('@/lib/client-ip', () => ({
   getClientIp: () => getClientIp(),
@@ -111,6 +112,7 @@ const sampleRates = {
   rose_gold: 6000,
   platinum: 3500,
   lab_diamond_per_carat: 25000,
+  show: false,
 };
 
 describe('readMetalRatesForAdmin', () => {
