@@ -7,6 +7,7 @@ import { useEffect, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import PincodeCheck from './PincodeCheck';
 import ImageLightbox from './ImageLightbox';
+import HoverZoomStage from './HoverZoomStage';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
@@ -178,29 +179,31 @@ export default function PDPView({
           {/* ── Gallery: carousel stage + thumbnail rail ── */}
           <div className="pdp-gallery2">
             <div className="pdp-stage">
-              <Image
-                key={activeImg}
-                src={product.images[activeImg]}
+              <HoverZoomStage
+                src={product.images[activeImg]!}
                 alt={`${product.name} — view ${activeImg + 1}`}
-                className="pdp-stage-img"
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
                 priority={activeImg === 0}
+                imgKey={activeImg}
                 onClick={() => setLightboxOpen(true)}
-                style={{ cursor: 'zoom-in' }}
               />
               {imgCount > 1 && (
                 <>
                   <button
                     className="pdp-nav pdp-nav--prev"
-                    onClick={() => stepImg(-1)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      stepImg(-1);
+                    }}
                     aria-label="Previous image"
                   >
                     <span className="pdp-nav-flip">{CHEVRON}</span>
                   </button>
                   <button
                     className="pdp-nav pdp-nav--next"
-                    onClick={() => stepImg(1)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      stepImg(1);
+                    }}
                     aria-label="Next image"
                   >
                     {CHEVRON}

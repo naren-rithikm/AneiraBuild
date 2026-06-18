@@ -815,3 +815,53 @@ html { scroll-behavior: smooth; }
   .lightbox-nav--next { right: 8px; }
   .lightbox-close { width: 40px; height: 40px; top: 12px; right: 12px; }
 }
+
+/* ====== PDP HOVER-ZOOM STAGE ======
+   Replaces the legacy <Image onClick> approach with a button-wrapped
+   image that scales 2x on hover from the cursor position. Click still
+   triggers the lightbox via the parent's onClick. Touch devices skip
+   the hover effect (no pointer:fine), so tap just opens the lightbox. */
+.hover-zoom-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  overflow: hidden;
+  display: block;
+  z-index: 1;
+}
+.hover-zoom-stage:focus-visible {
+  outline: 2px solid var(--navy, #334F65);
+  outline-offset: -2px;
+}
+.hover-zoom-inner {
+  position: absolute;
+  inset: 0;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+.hover-zoom-img {
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hover-zoom-inner {
+    transition: none;
+  }
+}
+/* Disable hover-zoom on touch devices — there is no cursor to track,
+   so a tap-triggered zoom would feel jittery. Tap goes straight to
+   the lightbox (handled by the button's onClick). */
+@media (hover: none), (pointer: coarse) {
+  .hover-zoom-inner {
+    transform: scale(1) !important;
+  }
+}
+
+/* hover-zoom stage sits at z-index:1 absolutely positioned inside
+   .pdp-stage. The nav arrows need to be above it to receive clicks. */
+.pdp-nav { z-index: 3; }
