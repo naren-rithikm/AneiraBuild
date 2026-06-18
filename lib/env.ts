@@ -127,6 +127,13 @@ export const env = createEnv({
     // Google Business Profile; a wrong number marks you as inconsistent).
     NEXT_PUBLIC_CONTACT_PHONE: z.string().min(6).optional(),
     NEXT_PUBLIC_CONTACT_EMAIL: z.string().email().optional(),
+    // WhatsApp number in E.164 without the '+' (`919876543210`). The
+    // floating WhatsApp button reads this; when unset, the button is
+    // not rendered — better than a dead "+91 90000 00000" CTA in prod.
+    NEXT_PUBLIC_WHATSAPP_E164: z
+      .string()
+      .regex(/^[0-9]{8,15}$/, 'WhatsApp number must be digits only, no + sign, 8-15 chars')
+      .optional(),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
@@ -160,6 +167,7 @@ export const env = createEnv({
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_CONTACT_PHONE: process.env.NEXT_PUBLIC_CONTACT_PHONE,
     NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
+    NEXT_PUBLIC_WHATSAPP_E164: process.env.NEXT_PUBLIC_WHATSAPP_E164,
   },
   skipValidation:
     !!process.env.SKIP_ENV_VALIDATION || process.env.NODE_ENV === 'test',

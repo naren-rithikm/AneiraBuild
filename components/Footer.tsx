@@ -1,10 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { subscribeNewsletterAction } from '@/actions/newsletter';
 
 export default function Footer() {
   const [subscribed, setSubscribed] = useState(false);
+  const [submitting, startSubmit] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [website, setWebsite] = useState(''); // honeypot
 
   return (
     <footer>
@@ -63,7 +68,19 @@ export default function Footer() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    setSubscribed(true);
+                    setError(null);
+                    startSubmit(async () => {
+                      const r = await subscribeNewsletterAction({
+                        email,
+                        website,
+                        source: 'footer',
+                      });
+                      if (r.ok) {
+                        setSubscribed(true);
+                      } else {
+                        setError(r.error);
+                      }
+                    });
                   }}
                 >
                   <label htmlFor="footer-email" className="sr-only">
@@ -74,12 +91,36 @@ export default function Footer() {
                     type="email"
                     placeholder="Your email"
                     autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     required
+                    disabled={submitting}
                   />
-                  <button type="submit">
-                    Subscribe <span aria-hidden="true">→</span>
+                  {/* Honeypot — hidden from real users via CSS in
+                      globals.css (display:none + autocomplete:off).
+                      Bots fill it; we silently no-op server-side. */}
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    style={{ display: 'none' }}
+                    aria-hidden="true"
+                  />
+                  <button type="submit" disabled={submitting}>
+                    {submitting ? 'Subscribing…' : <>Subscribe <span aria-hidden="true">→</span></>}
                   </button>
                 </form>
+                {error && (
+                  <p
+                    role="alert"
+                    style={{ marginTop: 8, color: '#fca5a5', fontSize: 13 }}
+                  >
+                    {error}
+                  </p>
+                )}
                 <p>
                   <span className="offer">Enjoy 10% off your first piece</span> when you subscribe.
                   First access to new collections, atelier events, and the slow stories behind the craft.
