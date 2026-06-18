@@ -4,18 +4,24 @@ import Image from 'next/image';
 import { useState } from 'react';
 
 /**
- * PDP main-image stage with hover-zoom + click-to-lightbox.
+ * PDP main-image stage with hover-zoom only.
  *
  *   - Desktop hover → image scales 2× from cursor position
- *     (transform-origin tracks mouse, CSS does the rest — no JS animation loop)
- *   - Click anywhere → fires `onClick` (caller opens lightbox)
- *   - Touch devices: no hover effect (pointer:fine media query). Tap opens
- *     lightbox via the same onClick handler.
- *   - Mouse leave → instantly snaps back to centered scale(1)
+ *     (transform-origin tracks mouse; CSS does the easing)
+ *   - Mouse leave → snaps back to centered scale(1)
+ *   - Touch / coarse-pointer devices: no hover effect via CSS media
+ *     query. The image is static — users still get the browser's
+ *     native pinch-to-zoom on the underlying image.
  *
- * Accessibility: rendered as a <button> so it's keyboard-reachable and
- * announces as a button to screen readers. Enter / Space activate
- * (opens lightbox).
+ * No click interaction. Earlier iterations opened a fullscreen
+ * lightbox on click; operator feedback was "remove click, keep hover
+ * only". The wrapper is rendered as a plain <div> (not a <button>)
+ * because there is no activatable action — a button with no handler
+ * is misleading to screen readers.
+ *
+ * Accessibility: the image carries its alt text; sighted keyboard
+ * users tab past the gallery without a stuck focus stop. Reduced
+ * motion respected via CSS.
  */
 
 export interface HoverZoomStageProps {
@@ -24,7 +30,6 @@ export interface HoverZoomStageProps {
   priority?: boolean;
   /** unique key for image animation between slides */
   imgKey?: string | number;
-  onClick: () => void;
 }
 
 const ZOOM_LEVEL = 2;
@@ -34,12 +39,11 @@ export default function HoverZoomStage({
   alt,
   priority,
   imgKey,
-  onClick,
 }: HoverZoomStageProps) {
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const [zoomed, setZoomed] = useState(false);
 
-  function handleMove(e: React.MouseEvent<HTMLButtonElement>) {
+  function handleMove(e: React.MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
@@ -50,11 +54,8 @@ export default function HoverZoomStage({
   }
 
   return (
-    <button
-      type="button"
+    <div
       className="hover-zoom-stage"
-      aria-label={`${alt} — click to open full-size gallery`}
-      onClick={onClick}
       onMouseEnter={() => setZoomed(true)}
       onMouseLeave={() => setZoomed(false)}
       onMouseMove={handleMove}
@@ -76,6 +77,6 @@ export default function HoverZoomStage({
           className="hover-zoom-img"
         />
       </div>
-    </button>
+    </div>
   );
 }
