@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import PincodeCheck from './PincodeCheck';
-import ImageLightbox from './ImageLightbox';
 import HoverZoomStage from './HoverZoomStage';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
@@ -80,7 +79,6 @@ export default function PDPView({
   );
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [bestsellerOpen, setBestsellerOpen] = useState(false);
   const [accordion, setAccordion] = useState<Record<string, boolean>>({
     shipping: false
@@ -184,7 +182,6 @@ export default function PDPView({
                 alt={`${product.name} — view ${activeImg + 1}`}
                 priority={activeImg === 0}
                 imgKey={activeImg}
-                onClick={() => setLightboxOpen(true)}
               />
               {imgCount > 1 && (
                 <>
@@ -529,14 +526,6 @@ export default function PDPView({
         )}
       </section>
 
-      {lightboxOpen && product.images.length > 0 && (
-        <ImageLightbox
-          images={product.images}
-          productName={product.name}
-          startIndex={activeImg}
-          onClose={() => setLightboxOpen(false)}
-        />
-      )}
     </div>
   );
 }
