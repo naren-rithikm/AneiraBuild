@@ -66,10 +66,30 @@ export function isAdminApiConfigured(): boolean {
  * `errors` on the top-level response indicates a request-level failure
  * (auth, throttle, syntax) — we throw `ShopifyAdminApiError`.
  */
+// Throttle / transient-error retry policy. Shopify Admin REST uses a
+// leaky-bucket throttle; under burst load a request returns 429 with
+// `Retry-After` (seconds). 5xx is also retryable. We retry ONCE — more
+// risks Vercel function timeout on top of the bucket recovery wait.
+const RETRY_AFTER_DEFAULT_MS = 2_000;
+const RETRY_AFTER_MAX_MS = 10_000;
+
+function parseRetryAfterMs(value: string | null): number {
+  if (!value) return RETRY_AFTER_DEFAULT_MS;
+  const seconds = Number(value.trim());
+  if (!Number.isFinite(seconds) || seconds <= 0) return RETRY_AFTER_DEFAULT_MS;
+  return Math.min(seconds * 1000, RETRY_AFTER_MAX_MS);
+}
+
+function isRetryableStatus(status: number): boolean {
+  // 429 throttle; 502/503/504 transient backend; not 5xx in general
+  // (500 may be a deterministic query error we don't want to repeat).
+  return status === 429 || status === 502 || status === 503 || status === 504;
+}
+
 export async function shopifyAdminFetch<TData, TVars extends Record<string, unknown> = Record<string, unknown>>(
   query: string,
   variables?: TVars,
-  opts: { signal?: AbortSignal } = {}
+  opts: { signal?: AbortSignal; retried?: boolean } = {}
 ): Promise<AdminGraphqlResponse<TData>> {
   if (!env.SHOPIFY_ADMIN_API_TOKEN) {
     throw new ShopifyAdminConfigError(
@@ -114,6 +134,20 @@ export async function shopifyAdminFetch<TData, TVars extends Record<string, unkn
       { status: res.status, elapsedMs, body: body.slice(0, 500) },
       'shopify-admin: non-2xx response'
     );
+
+    if (isRetryableStatus(res.status) && !opts.retried) {
+      const waitMs = parseRetryAfterMs(res.headers.get('retry-after'));
+      logger.warn(
+        { status: res.status, waitMs },
+        'shopify-admin: transient failure, retrying once'
+      );
+      await new Promise((r) => setTimeout(r, waitMs));
+      return shopifyAdminFetch<TData, TVars>(query, variables, {
+        ...opts,
+        retried: true,
+      });
+    }
+
     throw new ShopifyAdminApiError(
       `Admin API returned ${res.status}`,
       res.status

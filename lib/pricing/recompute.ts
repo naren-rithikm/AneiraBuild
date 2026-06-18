@@ -73,6 +73,14 @@ export interface RecomputeRunResult {
 
 const UNCHANGED_THRESHOLD_INR = 1; // |new - old| ≤ ₹1 → skip write
 const BATCH_SIZE = 100; // Shopify productVariantsBulkUpdate cap
+// Vercel serverless functions default to 60s. We bail out at 45s so the
+// closeRun() call below still has 15s to write the failure row to
+// Supabase — otherwise a hard timeout leaves status='running' forever.
+// Partial-run safety: an aborted recompute can be re-run; the
+// ±₹1 unchanged-skip threshold means any variants whose price already
+// matches the target value are skipped on the second pass, so the
+// run converges rather than re-writing.
+const RECOMPUTE_DEADLINE_MS = 45_000;
 
 /**
  * Compute the diff WITHOUT writing. Powers the admin dry-run preview:
@@ -177,11 +185,13 @@ interface BulkUpdateResponse {
 export async function executeRecompute(
   initiatedBy: string | null
 ): Promise<RecomputeRunResult> {
+  const startMs = Date.now();
   const plan = await buildRecomputePlan();
   const runId = await openRun(plan.rates, initiatedBy);
   const errors: Array<{ variantId: string; message: string }> = [];
   let updated = 0;
   let failed = 0;
+  let timedOut = false;
 
   // Group updates by productId — productVariantsBulkUpdate takes a
   // single productId and the variants belonging to it.
@@ -202,10 +212,38 @@ export async function executeRecompute(
 
   const changedHandles = new Set<string>();
 
-  for (const [productId, items] of byProduct.entries()) {
+  productLoop: for (const [productId, items] of byProduct.entries()) {
     // BATCH_SIZE applies to per-product variant count. Most jewellery
     // products have 1-3 variants; this loop almost always runs once.
     for (let i = 0; i < items.length; i += BATCH_SIZE) {
+      if (Date.now() - startMs > RECOMPUTE_DEADLINE_MS) {
+        timedOut = true;
+        logger.warn(
+          { elapsedMs: Date.now() - startMs, runId },
+          'recompute: deadline exceeded, aborting remaining batches'
+        );
+        // Count the not-yet-attempted variants in the current chunk + all
+        // remaining items in this product + everything in later products.
+        const remainingHere = items.slice(i);
+        for (const c of remainingHere) {
+          errors.push({ variantId: c.variantId, message: 'aborted: deadline' });
+          failed += 1;
+        }
+        // Add the rest of byProduct that hasn't been visited yet.
+        let seenCurrent = false;
+        for (const [pid, rest] of byProduct.entries()) {
+          if (pid === productId) {
+            seenCurrent = true;
+            continue;
+          }
+          if (!seenCurrent) continue;
+          for (const c of rest) {
+            errors.push({ variantId: c.variantId, message: 'aborted: deadline' });
+            failed += 1;
+          }
+        }
+        break productLoop;
+      }
       const chunk = items.slice(i, i + BATCH_SIZE);
       try {
         const res = await shopifyAdminFetch<BulkUpdateResponse>(
@@ -270,7 +308,16 @@ export async function executeRecompute(
 
   const skipped =
     plan.totals.skippedUnchanged + plan.totals.skippedMissing + plan.totals.skippedRate;
-  const status: 'completed' | 'failed' = failed > 0 && updated === 0 ? 'failed' : 'completed';
+  // Status policy:
+  //   - timedOut → 'failed' (operator must rerun; remaining variants
+  //     kept their current Shopify price thanks to the per-batch error
+  //     path that never wrote them)
+  //   - failed > 0 && updated == 0 → 'failed' (no progress at all)
+  //   - otherwise 'completed' (partial successes still count as completed
+  //     so the run row reflects reality; per-variant errors are in the
+  //     errors[] field for the operator to see).
+  const status: 'completed' | 'failed' =
+    timedOut || (failed > 0 && updated === 0) ? 'failed' : 'completed';
 
   await closeRun(runId, {
     status,
