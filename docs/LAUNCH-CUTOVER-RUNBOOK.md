@@ -109,7 +109,14 @@ domain status shows **Valid Configuration** and **Certificate Issued**
 |-------------------------------------------|---------------------------------------------------------------|-----------------------------------------------------------|
 | `SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI`   | `https://aneira-build.vercel.app/api/auth/callback`           | `https://aneira.com/api/auth/callback`                    |
 | `SERVER_ACTIONS_ALLOWED_ORIGINS`          | `aneira-build.vercel.app`                                     | `aneira.com,www.aneira.com`                               |
+| `NEXT_PUBLIC_SITE_URL`                    | `https://aneira-build.vercel.app` (default if unset)           | `https://aneira.com`                                       |
 | (everything else)                         | unchanged                                                     | unchanged                                                  |
+
+> ⚠️  `NEXT_PUBLIC_SITE_URL` drives every URL in `/sitemap.xml` and the
+> `Sitemap:` line in `/robots.txt`. If you skip this swap, Google
+> re-crawls the old vercel.app URLs and the real domain stays out of
+> the index. Verify post-swap via `curl https://aneira.com/sitemap.xml`
+> — every URL inside should start with `https://aneira.com`.
 
 After saving, **Redeploy** the latest commit (Vercel → Deployments → ⋯ →
 Redeploy) so the new env vars take effect.

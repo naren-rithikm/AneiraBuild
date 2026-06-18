@@ -5,6 +5,14 @@ import { loadProductsByCollection, loadCollections } from '@/lib/catalog-adapter
 import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import type { CollectionKey } from '@/lib/cms/types';
+import { buildBreadcrumbLd } from '@/lib/seo/jsonld';
+import { safeJsonLd } from '@/lib/cms/sanitize';
+import { env } from '@/lib/env';
+
+const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+  /\/$/,
+  ''
+);
 
 // Re-render at most once a minute so new/edited Shopify products + collections
 // surface automatically. Renders on-demand (no generateStaticParams) so ANY
@@ -30,7 +38,10 @@ export async function generateMetadata({ params }: { params: Params }) {
   const collections = await loadCollections();
   const handle = toHandle(params.filter);
   const match = collections.find((c) => c.key === handle);
-  return { title: match ? `${match.label} — Aneira` : 'Collection — Aneira' };
+  return {
+    title: match ? `${match.label} — Aneira` : 'Collection — Aneira',
+    alternates: { canonical: `/shop/${params.filter}` },
+  };
 }
 
 export default async function ShopFilterPage({ params }: { params: Params }) {
@@ -48,8 +59,21 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
     ? (params.filter as CollectionKey)
     : undefined;
 
+  const breadcrumbLd = buildBreadcrumbLd(
+    [
+      { name: 'Home', url: '/' },
+      { name: 'Shop', url: '/shop' },
+      { name: match.label, url: `/shop/${params.filter}` },
+    ],
+    SITE_URL
+  );
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
+      />
       <BannerSlot slot="plp-top" collectionKey={bannerKey} />
       <ShopView
         filter={handle}

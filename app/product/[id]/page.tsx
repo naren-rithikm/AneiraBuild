@@ -4,6 +4,13 @@ import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import { safeJsonLd, cleanProductHtml } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
+import { buildBreadcrumbLd, buildProductLd } from '@/lib/seo/jsonld';
+import { env } from '@/lib/env';
+
+const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+  /\/$/,
+  ''
+);
 
 // ISR: serve a cached PDP at the edge, regenerate at most once a minute so
 // price / stock / copy edits made in Shopify surface automatically.
@@ -45,60 +52,37 @@ export async function generateMetadata({ params }: { params: Params }) {
   };
 }
 
-function productJsonLd(p: NonNullable<Awaited<ReturnType<typeof loadProductByHandle>>>) {
-  return {
-    '@context': 'https://schema.org/',
-    '@type': 'Product',
-    name: p.name,
-    description: p.description,
-    image: p.images,
-    sku: p.id,
-    brand: { '@type': 'Brand', name: 'Aneira' },
-    category: p.collection,
-    offers: {
-      '@type': 'Offer',
-      url: `/product/${p.id}`,
-      priceCurrency: 'INR',
-      price: p.price.toFixed(2),
-      availability: 'https://schema.org/InStock',
-      itemCondition: 'https://schema.org/NewCondition',
-    },
-  } as const;
-}
-
-function breadcrumbJsonLd(
-  p: NonNullable<Awaited<ReturnType<typeof loadProductByHandle>>>
-) {
-  return {
-    '@context': 'https://schema.org/',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Shop', item: '/shop' },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: p.collection,
-        item: `/shop/${p.collectionKey}`,
-      },
-      { '@type': 'ListItem', position: 3, name: p.name, item: `/product/${p.id}` },
-    ],
-  } as const;
-}
-
 export default async function ProductPage({ params }: { params: Params }) {
   const ctx = getStaticCatalogCtx();
   const product = await loadProductByHandle(params.id, ctx);
   if (!product) notFound();
   const related = await loadRelatedFor(params.id, ctx);
+
+  // Build JSON-LD via the shared SEO module — absolute URLs, multi-variant
+  // AggregateOffer, price>0 guard, real availability. Returns null when
+  // unsafe to emit (price=0 / no images); we just skip the script tag in
+  // that case rather than emit invalid Search Console schema.
+  const productLd = buildProductLd({ product, siteUrl: SITE_URL });
+  const breadcrumbLd = buildBreadcrumbLd(
+    [
+      { name: 'Shop', url: '/shop' },
+      { name: product.collection, url: `/shop/${product.collectionKey}` },
+      { name: product.name, url: `/product/${product.id}` },
+    ],
+    SITE_URL
+  );
+
   return (
     <>
+      {productLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(productLd) }}
+        />
+      )}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(productJsonLd(product)) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd(product)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
       />
       <PDPView
         product={product}

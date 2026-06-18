@@ -24,6 +24,17 @@ import CookieConsent from '@/components/CookieConsent';
 import { getMetalPrices } from '@/lib/cms/public';
 import { getBannerForSlot } from '@/lib/cms/banners';
 import { cleanCmsHtml, safeJsonLd } from '@/lib/cms/sanitize';
+import { env } from '@/lib/env';
+
+// Site URL drives canonical, metadataBase, Organization URLs, sitemap.
+// Defensive `??` fallback because test runs set `skipValidation=true` and
+// then `env.NEXT_PUBLIC_SITE_URL` resolves to `undefined`. In production
+// the value comes from the Vercel env var; in dev / preview without the
+// var set, the vercel.app default works too.
+const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+  /\/$/,
+  ''
+);
 
 // Match the weights that previously shipped via the Google Fonts <link>:
 //   Cormorant Garamond — 300/400/500/600 + italics 300/400
@@ -47,7 +58,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://aneira-build.vercel.app'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'Aneira by Lalitha Thanga Maaligai. A quiet language of luxury.',
     template: '%s — Aneira'
@@ -73,7 +84,7 @@ export const metadata: Metadata = {
     siteName: 'Aneira',
     type: 'website',
     locale: 'en_IN',
-    url: 'https://aneira-build.vercel.app',
+    url: SITE_URL,
     images: [
       {
         url: '/opengraph-image',
@@ -104,34 +115,19 @@ export const metadata: Metadata = {
   }
 };
 
-// Organization JSON-LD — site-wide schema.org entity. Logo URL points at the
-// generated /icon route so we don't need to ship a static PNG.
-const ORGANIZATION_LD = {
-  '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: 'Aneira by Lalitha Thanga Maaligai',
-  legalName: 'Lalitha Thanga Maaligai',
-  url: 'https://aneira-build.vercel.app',
-  logo: 'https://aneira-build.vercel.app/icon',
-  foundingDate: '1986',
-  founder: { '@type': 'Person', name: 'Lalitha Aravindan' },
-  address: {
-    '@type': 'PostalAddress',
-    streetAddress: 'No. 11, Adambakkam Main Road',
-    addressLocality: 'Chennai',
-    postalCode: '600088',
-    addressRegion: 'Tamil Nadu',
-    addressCountry: 'IN'
+// Organization JSON-LD is built once from the lib/seo module so the
+// site URL + NAP toggle stay in a single source. contactPoint is
+// emitted ONLY when both NEXT_PUBLIC_CONTACT_PHONE and
+// NEXT_PUBLIC_CONTACT_EMAIL are set; stub phone/email in LocalBusiness
+// markup hurts Google's NAP consistency check.
+import { buildOrganizationLd } from '@/lib/seo/jsonld';
+const ORGANIZATION_LD = buildOrganizationLd({
+  siteUrl: SITE_URL,
+  contact: {
+    phone: env.NEXT_PUBLIC_CONTACT_PHONE,
+    email: env.NEXT_PUBLIC_CONTACT_EMAIL,
   },
-  contactPoint: {
-    '@type': 'ContactPoint',
-    telephone: '+91 90000 00000',
-    contactType: 'customer service',
-    email: 'hello@aneira.co',
-    areaServed: 'IN'
-  },
-  sameAs: ['https://instagram.com/aneira.bytm', 'https://pinterest.com/aneira']
-};
+});
 
 export default async function RootLayout({
   children

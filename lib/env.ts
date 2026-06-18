@@ -121,6 +121,12 @@ export const env = createEnv({
     // robots.txt URLs. MUST be set on the prod domain at cutover, else
     // Google sees only vercel.app URLs and de-indexes the real site.
     NEXT_PUBLIC_SITE_URL: z.string().url().default('https://aneira-build.vercel.app'),
+    // Optional public NAP (Name/Address/Phone) — emitted in Organization
+    // and JewelryStore JSON-LD ONLY when set. Stub values in structured
+    // data are worse than omitting it (Google cross-references against
+    // Google Business Profile; a wrong number marks you as inconsistent).
+    NEXT_PUBLIC_CONTACT_PHONE: z.string().min(6).optional(),
+    NEXT_PUBLIC_CONTACT_EMAIL: z.string().email().optional(),
   },
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
@@ -152,6 +158,8 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_CONTACT_PHONE: process.env.NEXT_PUBLIC_CONTACT_PHONE,
+    NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
   },
   skipValidation:
     !!process.env.SKIP_ENV_VALIDATION || process.env.NODE_ENV === 'test',
