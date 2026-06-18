@@ -400,14 +400,6 @@ const trustItemSchema = z.object({
   body: z.string().max(400)
 });
 
-const metalPricesSchema = z.object({
-  gold24: z.coerce.number().nonnegative().max(1_000_000),
-  gold22: z.coerce.number().nonnegative().max(1_000_000),
-  gold18: z.coerce.number().nonnegative().max(1_000_000),
-  silver: z.coerce.number().nonnegative().max(1_000_000),
-  show: z.coerce.boolean()
-});
-
 function firstIssue(parsed: { error: z.ZodError }): string {
   return parsed.error.issues[0]?.message ?? 'Invalid input.';
 }
@@ -486,24 +478,9 @@ export async function saveTrustAction(trust: CmsTrustItem[]): Promise<void> {
   });
 }
 
-export async function saveMetalPricesAction(
-  prices: Omit<CmsMetalPrices, 'updatedAt'>
-): Promise<void> {
-  const actor = await requireAdmin();
-  const parsed = metalPricesSchema.safeParse(prices);
-  if (!parsed.success) throw new Error(firstIssue(parsed));
-  await updateCms((d) => ({
-    ...d,
-    metalPrices: { ...parsed.data, updatedAt: new Date().toISOString() }
-  }));
-  revalidatePath('/', 'layout');
-  await logAdminAction({
-    actor,
-    action: 'save_metal_prices',
-    target: 'metal-prices',
-    diff: { gold22: parsed.data.gold22, silver: parsed.data.silver },
-  });
-}
+// `saveMetalPricesAction` was replaced by `actions/pricing.ts:saveMetalRatesAction`
+// (2026-06-17). The new action drives Supabase + recompute; this orphaned
+// CMS-JSON-only path was removed.
 
 // ── banners ──────────────────────────────────────────────────────────────
 
