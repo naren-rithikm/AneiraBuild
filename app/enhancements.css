@@ -819,10 +819,10 @@ html { scroll-behavior: smooth; }
   font-weight: 500;
 }
 .size-guide-modal h3 {
-  font-family: var(--display, 'Cormorant Garamond'), Georgia, serif;
-  font-weight: 300;
+  font-family: var(--sans);
+  font-weight: 600;
   font-size: clamp(28px, 4vw, 38px);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   margin: 8px 0 12px;
   color: var(--navy, #334F65);
 }
@@ -836,9 +836,10 @@ html { scroll-behavior: smooth; }
   margin-top: 26px;
 }
 .size-guide-section h4 {
-  font-family: var(--display, 'Cormorant Garamond'), Georgia, serif;
-  font-weight: 400;
+  font-family: var(--sans);
+  font-weight: 600;
   font-size: 20px;
+  letter-spacing: -0.01em;
   margin: 0 0 10px;
   color: var(--ink, #1A1A1A);
 }
