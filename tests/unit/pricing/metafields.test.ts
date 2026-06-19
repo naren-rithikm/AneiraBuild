@@ -38,13 +38,30 @@ describe('extractPricingInputs', () => {
     expect(out.metalWeightGrams).toBeNull();
   });
 
-  test('ignores metafields from other namespaces', () => {
+  test('accepts metafields from `custom` namespace (Shopify default)', () => {
     const out = extractPricingInputs([
       { namespace: 'custom', key: 'metal_type', value: 'gold_22k' },
       mf('metal_weight_grams', '5'),
     ]);
+    expect(out.metalType).toBe('gold_22k');
+    expect(out.metalWeightGrams).toBe(5);
+  });
+
+  test('ignores metafields from unrelated namespaces', () => {
+    const out = extractPricingInputs([
+      { namespace: 'global', key: 'metal_type', value: 'gold_22k' },
+      mf('metal_weight_grams', '5'),
+    ]);
     expect(out.metalType).toBeNull();
     expect(out.metalWeightGrams).toBe(5);
+  });
+
+  test('aneira namespace wins when both aneira + custom carry the same key', () => {
+    const out = extractPricingInputs([
+      { namespace: 'custom', key: 'metal_type', value: 'gold_18k' },
+      mf('metal_type', 'gold_22k'), // aneira ns
+    ]);
+    expect(out.metalType).toBe('gold_22k');
   });
 
   test('treats empty-string values as null', () => {

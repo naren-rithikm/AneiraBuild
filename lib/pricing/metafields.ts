@@ -32,15 +32,21 @@ export const PRICING_METAFIELD_KEYS = {
   stoneCount: 'stone_count',
 } as const;
 
-const NS = 'aneira';
+// Accepted namespaces, in priority order. `aneira` is the recommended
+// custom namespace; `custom` is Shopify's default. Operators who skip
+// the namespace tweak when defining metafields still get the breakup.
+const NAMESPACES = ['aneira', 'custom'] as const;
 
 function findValue(
   mfs: ReadonlyArray<RawMetafield | null>,
   key: string
 ): string | null {
-  for (const m of mfs) {
-    if (m && m.namespace === NS && m.key === key) {
-      return m.value;
+  // Match priority order: `aneira` wins over `custom` when both exist.
+  for (const ns of NAMESPACES) {
+    for (const m of mfs) {
+      if (m && m.namespace === ns && m.key === key) {
+        return m.value;
+      }
     }
   }
   return null;
