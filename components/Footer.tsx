@@ -35,11 +35,11 @@ export default function Footer() {
           <div className="footer-col">
             <h5>Help</h5>
             <ul>
-              <li><a href="#">Shipping</a></li>
-              <li><a href="#">Returns &amp; Exchange</a></li>
-              <li><a href="#">Jewellery Care</a></li>
-              <li><a href="mailto:hello@aneira.co">Contact</a></li>
-              <li><a href="#">FAQ</a></li>
+              <li><Link href="/shipping">Shipping</Link></li>
+              <li><Link href="/returns">Returns &amp; Exchange</Link></li>
+              <li><Link href="/care">Jewellery Care</Link></li>
+              <li><Link href="/contact">Contact</Link></li>
+              <li><Link href="/faq">FAQ</Link></li>
             </ul>
           </div>
           <div className="footer-col">
@@ -132,9 +132,9 @@ export default function Footer() {
         <div className="footer-bottom">
           <div>© 2026 Aneira by Lalitha Thanga Maaligai. All rights reserved.</div>
           <div className="footer-policies">
-            <a href="#">Privacy</a>
-            <a href="#">Terms</a>
-            <a href="#">Cookies</a>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/cookies">Cookies</Link>
           </div>
           <div className="footer-social">
             <a target="_blank" rel="noreferrer" href="https://instagram.com/aneira.bytm" aria-label="Instagram">

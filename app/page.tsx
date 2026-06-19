@@ -333,12 +333,23 @@ export default async function HomePage() {
                 Notes from the <em>atelier</em>.
               </h2>
             </div>
-            <a className="link">All Stories <span>→</span></a>
+            <Link className="link" href="/journal">All Stories <span>→</span></Link>
           </div>
 
           <div className="journal-grid">
+            {/* The CmsJournal teaser cards (home section) don't carry
+                article slugs — those live on CmsJournalArticle. Linking
+                each card to /journal (the index) means a click always
+                lands somewhere real; from there the customer picks the
+                actual article. Avoids the 404 trap of hardcoded
+                /journal/<unknown-slug>. */}
             {journals.map((j, i) => (
-              <article key={j.id} className="journal-card reveal" data-delay={i + 1}>
+              <Link
+                key={j.id}
+                href="/journal"
+                className="journal-card reveal"
+                data-delay={i + 1}
+              >
                 <div className="journal-img" style={{ backgroundImage: `url('${j.image}')` }} />
                 <div className="journal-meta">
                   <span className="journal-tag">{j.tag}</span>
@@ -349,7 +360,7 @@ export default async function HomePage() {
                 <span className="journal-read">
                   Read the story <span>→</span>
                 </span>
-              </article>
+              </Link>
             ))}
           </div>
         </div>

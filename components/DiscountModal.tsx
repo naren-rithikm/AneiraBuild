@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { subscribeNewsletterAction } from '@/actions/newsletter';
 
 type Status = 'hidden' | 'visible' | 'success' | 'dismissed';
 
@@ -9,6 +10,9 @@ const DISMISS_KEY = 'aneira.discountDismissed';
 export default function DiscountModal() {
   const [status, setStatus] = useState<Status>('hidden');
   const [email, setEmail] = useState('');
+  const [website, setWebsite] = useState(''); // honeypot
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, startSubmit] = useTransition();
   const dismissedRef = useRef(false);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
@@ -157,7 +161,19 @@ export default function DiscountModal() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    setStatus('success');
+                    setSubmitError(null);
+                    startSubmit(async () => {
+                      const r = await subscribeNewsletterAction({
+                        email,
+                        website,
+                        source: 'discount-modal',
+                      });
+                      if (r.ok) {
+                        setStatus('success');
+                      } else {
+                        setSubmitError(r.error);
+                      }
+                    });
                   }}
                 >
                   <label htmlFor="dm-email" className="sr-only">
@@ -173,6 +189,7 @@ export default function DiscountModal() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    disabled={submitting}
                   />
                   <label htmlFor="dm-phone" className="sr-only">
                     Phone (optional)
@@ -183,10 +200,45 @@ export default function DiscountModal() {
                     type="tel"
                     placeholder="Phone (optional)"
                     autoComplete="tel"
+                    disabled={submitting}
                   />
-                  <button className="btn btn--primary" type="submit">
-                    Send My Code <span className="arrow" aria-hidden="true">→</span>
+                  {/* Honeypot — hidden from real users; bots will fill it
+                      and the server action silently no-ops. */}
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={website}
+                    onChange={(e) => setWebsite(e.target.value)}
+                    aria-hidden="true"
+                    style={{ display: 'none' }}
+                  />
+                  <button
+                    className="btn btn--primary"
+                    type="submit"
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      'Sending…'
+                    ) : (
+                      <>
+                        Send My Code <span className="arrow" aria-hidden="true">→</span>
+                      </>
+                    )}
                   </button>
+                  {submitError && (
+                    <p
+                      role="alert"
+                      style={{
+                        marginTop: 8,
+                        color: '#b91c1c',
+                        fontSize: 13,
+                      }}
+                    >
+                      {submitError}
+                    </p>
+                  )}
                 </form>
                 <button className="discount-modal-no" type="button" onClick={dismiss}>
                   No thank you

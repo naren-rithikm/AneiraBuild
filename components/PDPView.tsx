@@ -3,10 +3,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import PincodeCheck from './PincodeCheck';
 import HoverZoomStage from './HoverZoomStage';
+import SizeGuideModal from './SizeGuideModal';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
@@ -51,6 +52,14 @@ export default function PDPView({
 }) {
   const router = useRouter();
   const { addToCart, toggleWishlist, isWished, checkoutUrl, showToast } = useStore();
+  // Ref mirror so the buyNow async loop reads the LIVE value, not the
+  // closure-captured value from when the click fired. Without this the
+  // loop spins on a stale `null`, falls through to the dev-toast even
+  // when Shopify has produced a real checkoutUrl. See audit B2.
+  const checkoutUrlRef = useRef(checkoutUrl);
+  useEffect(() => {
+    checkoutUrlRef.current = checkoutUrl;
+  }, [checkoutUrl]);
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0]
   );
@@ -79,6 +88,7 @@ export default function PDPView({
   );
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [bestsellerOpen, setBestsellerOpen] = useState(false);
   const [accordion, setAccordion] = useState<Record<string, boolean>>({
     shipping: false
@@ -111,6 +121,14 @@ export default function PDPView({
     : undefined;
   const selectedVariantId = selectedVariant?.id ?? product.defaultVariantId;
   const soldOut = selectedVariant ? selectedVariant.available === false : false;
+  // Live price for the selected variant. Falls back to product.price
+  // when the variant has no per-variant price override (single-price
+  // products + the static seed catalog). See audit B5: bait-and-switch
+  // at checkout otherwise.
+  const displayPrice =
+    typeof selectedVariant?.price === 'number' && selectedVariant.price > 0
+      ? selectedVariant.price
+      : product.price;
 
   const stepImg = (dir: number) =>
     setActiveImg((i) => (i + dir + imgCount) % imgCount);
@@ -122,8 +140,12 @@ export default function PDPView({
   };
 
   // Buy Now waits for the Shopify cart sync to populate `checkoutUrl`
-  // before redirecting. Without the wait, the click races the sync and
-  // either redirects to null or to a stale URL from the previous mutation.
+  // before redirecting. The loop reads `checkoutUrlRef.current` (NOT the
+  // destructured `checkoutUrl`) so the live value updated by the
+  // useEffect above reaches the running async function. Reading
+  // `checkoutUrl` directly here captures the render-time value at click
+  // and never sees the update — the loop spins, the 600ms times out,
+  // the fallback dev toast appears even in prod. Fixed via ref.
   const buyNow = () => {
     startBuyTransition(async () => {
       addToCart(product.id, qty, selectedSize, selectedVariantId);
@@ -131,11 +153,12 @@ export default function PDPView({
       // re-render with the fresh checkoutUrl. The 600 ms cap matches the
       // typical Shopify cart create + cartLinesAdd round-trip.
       const start = Date.now();
-      while (!checkoutUrl && Date.now() - start < 600) {
+      while (!checkoutUrlRef.current && Date.now() - start < 600) {
         await new Promise((r) => setTimeout(r, 50));
       }
-      if (checkoutUrl) {
-        window.location.href = checkoutUrl;
+      const url = checkoutUrlRef.current;
+      if (url) {
+        window.location.href = url;
         return;
       }
       showToast(
@@ -253,7 +276,7 @@ export default function PDPView({
 
             <div className="pdp-pricebox">
               <div className="pdp-pricebox-top">
-                <span className="pdp-price">{inr(product.price)}</span>
+                <span className="pdp-price">{inr(displayPrice)}</span>
                 <span className="pdp-tax">Inclusive of all taxes</span>
               </div>
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
@@ -334,12 +357,13 @@ export default function PDPView({
               <div className="pdp-size">
                 <div className="pdp-size-label">
                   <span>Size</span>
-                  <a
+                  <button
+                    type="button"
                     className="remove-link"
-                    href="mailto:hello@aneira.co?subject=Size%20guide"
+                    onClick={() => setSizeGuideOpen(true)}
                   >
                     Size guide
-                  </a>
+                  </button>
                 </div>
                 <div className="pdp-size-options">
                   {product.sizes.map((s) => (
@@ -358,7 +382,7 @@ export default function PDPView({
             )}
 
             <section className="pdp-pincode">
-              <PincodeCheck orderValueInr={product.price} />
+              <PincodeCheck orderValueInr={displayPrice} />
             </section>
 
             {/* Quantity + buy controls */}
@@ -526,6 +550,7 @@ export default function PDPView({
         )}
       </section>
 
+      <SizeGuideModal open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
     </div>
   );
 }
