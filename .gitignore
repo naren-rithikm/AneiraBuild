@@ -22,3 +22,5 @@ playwright/.cache/
 # Local CMS content store + uploaded media (custom admin)
 .data/
 public/uploads/
+.next-build2
+.next-build3

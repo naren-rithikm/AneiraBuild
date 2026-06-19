@@ -1,11 +1,15 @@
 import { notFound } from 'next/navigation';
 import PDPView from '@/components/PDPView';
+import PriceBreakup from '@/components/PriceBreakup';
 import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import { safeJsonLd, cleanProductHtml } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 import { buildBreadcrumbLd, buildProductLd } from '@/lib/seo/jsonld';
 import { env } from '@/lib/env';
+import { computeBreakup, type BreakupResult } from '@/lib/pricing/breakup';
+import { extractPricingInputs } from '@/lib/pricing/metafields';
+import { fetchMetalRates } from '@/lib/shopify/metal-rates';
 
 const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
   /\/$/,
@@ -54,9 +58,25 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 export default async function ProductPage({ params }: { params: Params }) {
   const ctx = getStaticCatalogCtx();
-  const product = await loadProductByHandle(params.id, ctx);
+  // Fetch product + related + current metal rates in parallel. The
+  // metal-rates read is one Storefront query against the `current-rates`
+  // metaobject; it returns null if the operator hasn't created the entry,
+  // in which case `breakup` skips and the PDP renders just the price.
+  const [product, related, rates] = await Promise.all([
+    loadProductByHandle(params.id, ctx),
+    loadRelatedFor(params.id, ctx),
+    fetchMetalRates(),
+  ]);
   if (!product) notFound();
-  const related = await loadRelatedFor(params.id, ctx);
+
+  // Compute the breakup server-side. Single function = both the
+  // displayed table and (in a follow-up PR) the variant.price recompute
+  // use the same numbers — by construction, the breakup grand total =
+  // what Shopify charges.
+  const pricingInputs = extractPricingInputs(product.rawMetafields ?? []);
+  const breakup: BreakupResult = rates
+    ? computeBreakup(pricingInputs, rates)
+    : { ok: false, skipReason: 'rate_not_set' };
 
   // Build JSON-LD via the shared SEO module — absolute URLs, multi-variant
   // AggregateOffer, price>0 guard, real availability. Returns null when
@@ -89,6 +109,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         related={related}
         descriptionHtml={cleanProductHtml(product.descriptionHtml)}
         pdpMidBanner={<BannerSlot slot="pdp-mid" />}
+        priceBreakup={breakup.ok ? <PriceBreakup result={breakup} /> : null}
       />
     </>
   );

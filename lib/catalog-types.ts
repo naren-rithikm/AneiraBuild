@@ -48,4 +48,10 @@ export type FEProduct = {
    * stub/single-option products omit this and PDP falls back to the
    * legacy `sizes` picker. */
   options?: FEOption[];
+  /** Raw Shopify metafield list (namespace + key + value). Carried through
+   * so callers can read product-specific data — most notably the
+   * price-breakup inputs (lib/pricing/metafields.ts) — without a second
+   * Storefront round-trip. Null when the catalog adapter is in
+   * static-seed mode. */
+  rawMetafields?: Array<{ namespace: string; key: string; value: string } | null>;
 };

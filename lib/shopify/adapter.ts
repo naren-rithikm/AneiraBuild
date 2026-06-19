@@ -190,5 +190,6 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     options,
     // A product is a "bestseller" when tagged `bestseller` in Shopify Admin.
     bestseller: tags.includes('bestseller'),
+    rawMetafields: metafieldNodes,
   };
 }
