@@ -202,50 +202,6 @@ body {
   text-transform: none;
 }
 
-/* ─── Marquee values strip ───────────────────────────────────────── */
-
-.marquee {
-  position: relative;
-  background: var(--cream);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 22px 0;
-  overflow: hidden;
-  font-family: var(--display);
-  font-style: italic;
-  color: var(--navy);
-  font-size: clamp(20px, 2vw, 28px);
-  font-weight: 400;
-  letter-spacing: -0.005em;
-}
-.marquee-track {
-  display: inline-flex;
-  white-space: nowrap;
-  gap: 56px;
-  padding-left: 56px;
-  animation: marquee-scroll 36s linear infinite;
-}
-.marquee-track > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 28px;
-}
-.marquee-track > span::after {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-  vertical-align: middle;
-  margin-left: 28px;
-}
-@keyframes marquee-scroll {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(-50%, 0, 0); }
-}
-.marquee:hover .marquee-track { animation-play-state: paused; }
-
 /* ─── Pull quote between sections ────────────────────────────────── */
 
 .pullquote {
@@ -531,6 +487,5 @@ footer::before {
   .hero-logo,
   .hero-cta-row { opacity: 1; transform: none; animation: none; }
   .hero-bg { animation: none; }
-  .marquee-track { animation: none; transform: none; }
   .hero .hero-label::before { animation: none; transform: none; }
 }

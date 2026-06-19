@@ -1,0 +1,94 @@
+/* ============================================================
+   INTER TYPE SYSTEM
+   The whole site is set in Inter (rsms/inter); `--display` now resolves to
+   Inter too. This sheet is imported LAST so its refinements win specificity
+   ties with the base rules. It establishes one clear, aesthetic hierarchy:
+
+     • Headings     — Inter 600/700, tight tracking, deep navy ink
+     • Subheadings  — Inter 600, uppercase, wide tracking, gold accent
+     • Content      — Inter 400, soft ink/muted, relaxed line-height
+
+   Inter renders visually lighter than the old serif, so heading weights are
+   bumped from 300 → 600/700 to keep their presence.
+   ============================================================ */
+
+/* ---- HEADINGS — heavier, tighter, deep navy ---- */
+.h-display {
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  color: var(--navy-darker);
+}
+h1.h-display { font-weight: 700; letter-spacing: -0.034em; }
+h2.h-display { font-weight: 700; letter-spacing: -0.028em; }
+h3.h-display { font-weight: 600; letter-spacing: -0.02em; }
+/* Emphasised words inside a heading become a gold accent. */
+.h-display em { font-style: italic; font-weight: 600; color: var(--gold); }
+
+/* Section / page headings on light surfaces. */
+.col-card-title,
+.shop-hero h1,
+.pdp-name,
+.related h3,
+.journal-title,
+.shop-sidebar-title,
+.discount-modal h3,
+.brand-bleed-title,
+.shop-empty p {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--navy-darker);
+}
+
+/* Big numerals & chapter marks — bold, keep their existing accent colour. */
+.story-since-num,
+.labgrown-point-num,
+.chapter-num,
+.pullquote-mark { font-weight: 700; letter-spacing: -0.02em; }
+
+/* Medium titles — semibold. (Dark-surface ones keep their own colour.) */
+.product-name,
+.trust-item h4,
+.labgrown-point h4,
+.drawer-side-head h3,
+.account-nav-item h3,
+.testimonial-name,
+.banner-title,
+.breakup-head h3,
+.pdp-care-head h3 { font-weight: 600; letter-spacing: -0.01em; }
+
+.product-name { color: var(--navy-darker); }
+
+/* Big nav links inside the mobile drawer. */
+.drawer-mobile-nav a { font-weight: 600; letter-spacing: -0.01em; }
+
+/* ---- SUBHEADINGS / EYEBROWS — gold accent, clearly above the body ----
+   Dark-surface variants (.atelier-content .label, .trust .label) keep their
+   gold-soft colour via their higher-specificity base rules. */
+.label,
+.pdp-collection,
+.product-collection {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* Editorial pages (journal, edits, maison, care, press, faq, contact) —
+   headings had no explicit weight, so bump them for Inter. Weight only (these
+   sit on varied backgrounds), so existing colours are preserved. */
+.editorial-prose h3,
+.journal-card-title,
+.article-related h2,
+.article-related-grid h3,
+.maison-timeline-title,
+.maison-craftsmen-title,
+.maison-craftsman-name,
+.care-card h2,
+.press-feature-title,
+.faq-category,
+.faq-row dt,
+.contact-info h2 { font-weight: 600; letter-spacing: -0.012em; }
+.maison-timeline-year { font-weight: 700; }
+
+/* ---- CONTENT — comfortable Inter reading ---- */
+.pdp-desc { color: var(--muted); line-height: 1.75; }
+.pdp-desc--rich p,
+.pdp-desc--rich li { color: var(--muted); }

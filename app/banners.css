@@ -274,7 +274,7 @@
 }
 .drawer-banner-title {
   margin: 2px 0 0;
-  font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
+  font-family: var(--display);
   font-size: 18px;
   line-height: 1.2;
 }

@@ -18,7 +18,7 @@ export default function OpenGraphImage() {
           alignItems: 'center',
           justifyContent: 'center',
           color: '#334F65',
-          fontFamily: 'serif',
+          fontFamily: 'sans-serif',
         }}
       >
         <div style={{ fontSize: 60, letterSpacing: 12, textTransform: 'uppercase' }}>Aneira</div>

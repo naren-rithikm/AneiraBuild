@@ -150,23 +150,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="marquee" aria-hidden="true">
-        <div className="marquee-track">
-          <span>BIS Hallmarked</span>
-          <span>IGI &amp; GIA Certified</span>
-          <span>Hand-made in Chennai</span>
-          <span>Lifetime Buyback</span>
-          <span>Same-day Chennai Delivery</span>
-          <span>Since 1986</span>
-          <span>BIS Hallmarked</span>
-          <span>IGI &amp; GIA Certified</span>
-          <span>Hand-made in Chennai</span>
-          <span>Lifetime Buyback</span>
-          <span>Same-day Chennai Delivery</span>
-          <span>Since 1986</span>
-        </div>
-      </div>
-
       <section className="story" id="story">
         <div className="container">
           <div className="story-grid">

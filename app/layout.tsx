@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, Inter } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import './enhancements.css';
 import './cinema.css';
 import './sections.css';
 import './banners.css';
 import './editorial.css';
+import './inter-type.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import NavSlot from '@/components/NavSlot';
 import Footer from '@/components/Footer';
@@ -36,23 +37,13 @@ const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app')
   ''
 );
 
-// Match the weights that previously shipped via the Google Fonts <link>:
-//   Cormorant Garamond — 300/400/500/600 + italics 300/400
-//   Inter — 300/400/500/600
-// globals.css uses font-weight:300 on .h-display and headings; missing
-// weights silently snap to the nearest, producing a subtle visual drift
-// on the locked Aneira identity. Keep the set in sync with the old link.
-const cormorant = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
-  style: ['normal', 'italic'],
-  display: 'swap',
-  variable: '--font-cormorant',
-});
-
+// The whole site is set in Inter (rsms/inter). Load the full weight range the
+// type system uses — 300 (fine print) through 700 (headings) — plus italics
+// for emphasised heading words. The hierarchy + colours live in inter-type.css.
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
+  weight: ['300', '400', '500', '600', '700'],
+  style: ['normal', 'italic'],
   display: 'swap',
   variable: '--font-inter',
 });
@@ -149,7 +140,7 @@ export default async function RootLayout({
       }
     : null;
   return (
-    <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
+    <html lang="en" className={inter.variable}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         {/* Shopify CDN hosts catalog images + checkout assets; preconnect saves

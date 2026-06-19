@@ -17,8 +17,9 @@ export default function Icon() {
           justifyContent: 'center',
           color: '#334F65',
           fontSize: 140,
-          fontFamily: 'serif',
-          fontWeight: 400,
+          fontFamily: 'sans-serif',
+          fontWeight: 700,
+          letterSpacing: '-0.04em',
         }}
       >
         A
