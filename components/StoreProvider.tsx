@@ -301,7 +301,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void syncAddToCart(variantId, qty).then((result) => {
         if (result.ok) {
           setServerCart(result.data);
-          showToast(p.name + ' added', 'success');
+          // Reservation hold cue. Server holds the variant for 12 minutes
+          // (lib/inventory/reservations.ts HOLD_DURATION_MS). The customer
+          // had no idea — audit F8. The toast keeps it quiet — luxury
+          // voice, not "ONLY 5 LEFT IN STOCK". One-of-one pieces means
+          // the hold actually matters.
+          showToast(p.name + ' — held for you for 12 minutes', 'success');
         } else if (result.reason === 'out_of_stock') {
           // Race lost: surface the toast and revert the optimistic local
           // mutation. Best-effort — undo exactly the quantity we added so

@@ -42,7 +42,10 @@ h3.h-display{font-size:clamp(26px,3vw,38px);line-height:1.2}
 .btn--primary:hover{background:var(--navy-deep)}
 .btn--secondary{background:var(--cream);color:var(--navy);border-color:var(--navy)}
 .btn--secondary:hover{background:var(--navy);color:var(--cream)}
-.btn--on-dark{background:transparent;color:var(--cream);border-color:rgba(250,247,242,.5)}
+/* Audit F11 — was border .5 which read at equal weight vs the
+   filled primary; both fought for the eye. Dropped to .28 so the
+   ghost CTA reads subordinate to the cream-fill primary. */
+.btn--on-dark{background:transparent;color:var(--cream);border-color:rgba(250,247,242,.28)}
 .btn--on-dark:hover{background:var(--cream);color:var(--navy);border-color:var(--cream)}
 .btn--on-dark-fill{background:var(--cream);color:var(--navy);border-color:var(--cream)}
 .btn--on-dark-fill:hover{background:var(--gold-soft);color:var(--navy-deep);border-color:var(--gold-soft)}

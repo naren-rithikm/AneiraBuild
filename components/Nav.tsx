@@ -15,7 +15,7 @@ export default function Nav({
   firstName?: string | null;
   email?: string | null;
 } = {}) {
-  const { cart, wishlist, openDrawer, showToast, cartBump } = useStore();
+  const { cart, wishlist, openDrawer, cartBump } = useStore();
   const [shrunk, setShrunk] = useState(false);
   const [bumping, setBumping] = useState(false);
 
@@ -67,12 +67,12 @@ export default function Nav({
         </Link>
 
         <div className="nav-actions">
-          <button type="button" aria-label="Search" onClick={() => showToast('Search coming with the backend')}>
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.2" />
-              <path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          </button>
+          {/* Search icon hidden until live search ships. Audit F3 —
+              the previous click handler fired a "coming soon" toast,
+              which is a false affordance: the icon promises search,
+              the toast says we don't have it. Hiding is more honest
+              than apologizing per-click. Re-render when /api/search
+              is wired. */}
           {signedIn ? (
             <UserMenu firstName={firstName} email={email} />
           ) : (
