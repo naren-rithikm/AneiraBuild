@@ -92,3 +92,24 @@ h3.h-display { font-weight: 600; letter-spacing: -0.02em; }
 .pdp-desc { color: var(--muted); line-height: 1.75; }
 .pdp-desc--rich p,
 .pdp-desc--rich li { color: var(--muted); }
+
+/* ============================================================
+   TEXT-OVER-IMAGE LEGIBILITY
+   Text laid over photography (hero, collection cards, image banners) gets a
+   soft shadow so it never blends into a bright part of the image. Pairs with
+   the strengthened gradient scrims.
+   ============================================================ */
+.hero-title,
+.hero-title em { text-shadow: 0 2px 28px rgba(15, 23, 32, 0.45); }
+
+.col-card-content .col-card-title,
+.col-card-content .col-card-eyebrow,
+.col-card-content .col-card-cta {
+  text-shadow: 0 1px 16px rgba(15, 23, 32, 0.55);
+}
+
+.banner--image .banner-title,
+.banner--image .banner-eyebrow,
+.banner--image .banner-body {
+  text-shadow: 0 1px 18px rgba(15, 23, 32, 0.5);
+}

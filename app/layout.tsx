@@ -19,7 +19,6 @@ import DeferredClientShell from '@/components/DeferredClientShell';
 import MetalPriceBar from '@/components/MetalPriceBar';
 import AnnouncementBarSlot from '@/components/banners/AnnouncementBarSlot';
 import BannerSlot from '@/components/banners/BannerSlot';
-import AdminLauncherSlot from '@/components/admin/AdminLauncherSlot';
 import PostHogProvider from '@/components/PostHogProvider';
 import CookieConsent from '@/components/CookieConsent';
 import { getMetalPrices } from '@/lib/cms/public';
@@ -172,7 +171,6 @@ export default async function RootLayout({
               non-critical — defer them out of the shared chunk via the
               client shell so they don't bloat every route's First Load JS. */}
           <DeferredClientShell />
-          <AdminLauncherSlot />
           <PostHogProvider />
           <CookieConsent />
           {env.NEXT_PUBLIC_WHATSAPP_E164 && (
