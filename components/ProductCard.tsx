@@ -44,7 +44,10 @@ export default function ProductCard({
     >
       <div className="product-img">
         {allOos && <span className="sold-out-badge">Sold out</span>}
-        {product.bestseller && (
+        {/* Suppress the bestseller badge when the piece is sold out —
+            audit F12. The two badges overlap visually and conflict
+            in voice ("popular!" vs "unavailable"). Sold-out wins. */}
+        {product.bestseller && !allOos && (
           <button
             type="button"
             className={'product-badge' + (badgeOpen ? ' show' : '')}

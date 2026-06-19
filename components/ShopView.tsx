@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import ProductCard from './ProductCard';
 import { filterProducts, type SortKey } from '@/lib/shop/filter';
@@ -48,6 +49,7 @@ export default function ShopView({
   /** Heading for the current view (collection title, or "All Pieces"). */
   title: string;
 }) {
+  const router = useRouter();
   const [{ minPrice, maxPrice, inStock, sort }, setFilters] =
     useState<FilterState>(() => readFiltersFromUrl());
 
@@ -98,7 +100,17 @@ export default function ShopView({
     <div id="view-shop" className="view">
       <button
         className="back-link"
-        onClick={() => { window.location.href = '/'; }}
+        onClick={() => {
+          // Audit F1 — was a hard reload to '/'. Use the browser
+          // history when we have it (PDP → Shop → Back returns to PDP),
+          // fall back to '/' on a cold load. Soft nav preserves
+          // scroll + state and avoids a full document reparse.
+          if (typeof window !== 'undefined' && window.history.length > 1) {
+            router.back();
+          } else {
+            router.push('/');
+          }
+        }}
         aria-label="Back"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">

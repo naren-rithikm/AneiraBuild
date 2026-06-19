@@ -332,21 +332,23 @@ export default function PDPView({
                 <div key={opt.name} className="pdp-option-group">
                   <div className="pdp-option-label">{opt.name}</div>
                   <div className="pdp-option-values">
-                    {opt.values.map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={
-                          'pdp-option-pill' +
-                          (optionSelections[opt.name] === val ? ' active' : '')
-                        }
-                        onClick={() =>
-                          setOptionSelections((s) => ({ ...s, [opt.name]: val }))
-                        }
-                      >
-                        {val}
-                      </button>
-                    ))}
+                    {opt.values.map((val) => {
+                      const pressed = optionSelections[opt.name] === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          className={'pdp-option-pill' + (pressed ? ' active' : '')}
+                          aria-pressed={pressed}
+                          aria-label={`${opt.name}: ${val}`}
+                          onClick={() =>
+                            setOptionSelections((s) => ({ ...s, [opt.name]: val }))
+                          }
+                        >
+                          {val}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -365,18 +367,22 @@ export default function PDPView({
                     Size guide
                   </button>
                 </div>
-                <div className="pdp-size-options">
-                  {product.sizes.map((s) => (
-                    <button
-                      key={s}
-                      className={
-                        'pdp-size-opt' + (selectedSize === s ? ' active' : '')
-                      }
-                      onClick={() => setSelectedSize(s)}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                <div className="pdp-size-options" role="group" aria-label="Size">
+                  {product.sizes.map((s) => {
+                    const pressed = selectedSize === s;
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        className={'pdp-size-opt' + (pressed ? ' active' : '')}
+                        aria-pressed={pressed}
+                        aria-label={`Size ${s}`}
+                        onClick={() => setSelectedSize(s)}
+                      >
+                        {s}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
