@@ -896,3 +896,107 @@ html { scroll-behavior: smooth; }
   border-top: 1px solid rgba(15, 26, 44, 0.08);
   padding-top: 18px;
 }
+
+/* ====== PDP PRICE BREAKUP TABLE ======
+   Renders the daily-gold-rate-driven breakup on the PDP. Brand voice:
+   restrained — no "MRP slashed" banners, the discount column is
+   factual not promotional. */
+.price-breakup {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(15, 26, 44, 0.08);
+}
+.price-breakup-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.price-breakup-head h3 {
+  font-family: var(--display, 'Inter'), Inter, sans-serif;
+  font-weight: 500;
+  font-size: clamp(20px, 2.4vw, 26px);
+  letter-spacing: -0.01em;
+  color: var(--navy, #334F65);
+  margin: 0;
+}
+.price-breakup-toggle {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--navy, #334F65);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.price-breakup-toggle:hover,
+.price-breakup-toggle:focus-visible {
+  color: var(--navy-deep, #243949);
+  outline: none;
+}
+.price-breakup-table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid rgba(15, 26, 44, 0.08);
+  border-radius: 4px;
+}
+.price-breakup-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--ink, #1A1A1A);
+}
+.price-breakup-table th {
+  text-align: left;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--muted, #6B6B6B);
+  padding: 12px 14px;
+  background: rgba(15, 26, 44, 0.03);
+  border-bottom: 1px solid rgba(15, 26, 44, 0.08);
+  white-space: nowrap;
+}
+.price-breakup-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(15, 26, 44, 0.04);
+  vertical-align: middle;
+}
+.price-breakup-table tr:last-child td {
+  border-bottom: none;
+}
+.price-breakup-table .pb-col-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pb-line--total td {
+  border-top: 1px solid rgba(15, 26, 44, 0.12);
+  background: rgba(15, 26, 44, 0.02);
+}
+.pb-line--gst td {
+  color: var(--muted, #6B6B6B);
+}
+.pb-line--grand td {
+  border-top: 1px solid rgba(15, 26, 44, 0.12);
+  background: rgba(15, 26, 44, 0.04);
+  font-size: 14px;
+}
+.price-breakup-foot {
+  margin: 14px 4px 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted, #6B6B6B);
+}
+@media (max-width: 600px) {
+  .price-breakup-table { font-size: 12px; }
+  .price-breakup-table th,
+  .price-breakup-table td { padding: 10px 8px; }
+  .price-breakup-table .pb-col-component { min-width: 110px; }
+}

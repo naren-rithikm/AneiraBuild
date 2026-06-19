@@ -39,7 +39,8 @@ export default function PDPView({
   product,
   related = [],
   descriptionHtml = '',
-  pdpMidBanner = null
+  pdpMidBanner = null,
+  priceBreakup = null
 }: {
   product: FEProduct;
   related?: FEProduct[];
@@ -49,6 +50,10 @@ export default function PDPView({
   /** Server-rendered banner injected between the accordion and the
    * related-products belt. Passed from app/product/[id]/page.tsx. */
   pdpMidBanner?: React.ReactNode;
+  /** Server-computed daily-rate-driven price breakup. Renders the GRT-style
+   * table below the price block. null when metafields are missing or the
+   * metaobject entry isn't set. */
+  priceBreakup?: React.ReactNode;
 }) {
   const router = useRouter();
   const { addToCart, toggleWishlist, isWished, checkoutUrl, showToast } = useStore();
@@ -386,6 +391,8 @@ export default function PDPView({
                 </div>
               </div>
             )}
+
+            {priceBreakup}
 
             <section className="pdp-pincode">
               <PincodeCheck orderValueInr={displayPrice} />
