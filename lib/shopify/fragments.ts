@@ -126,8 +126,9 @@ export const ProductFullFragment = /* GraphQL */ `
         { namespace: "aneira", key: "care" }
         { namespace: "aneira", key: "dispatch_window" }
         # Price-breakup inputs. Each metafield must have Storefront
-        # access enabled in Shopify or value comes back null. See
-        # lib/pricing/breakup.ts for the consuming formula.
+        # access enabled in Shopify or the value comes back null.
+        # We check BOTH namespaces (aneira + custom) so the breakup
+        # still renders when the operator forgets the namespace tweak.
         { namespace: "aneira", key: "metal_type" }
         { namespace: "aneira", key: "metal_weight_grams" }
         { namespace: "aneira", key: "making_type" }
@@ -136,6 +137,14 @@ export const ProductFullFragment = /* GraphQL */ `
         { namespace: "aneira", key: "stone_rate_carat" }
         { namespace: "aneira", key: "stone_carat" }
         { namespace: "aneira", key: "stone_count" }
+        { namespace: "custom", key: "metal_type" }
+        { namespace: "custom", key: "metal_weight_grams" }
+        { namespace: "custom", key: "making_type" }
+        { namespace: "custom", key: "making_value" }
+        { namespace: "custom", key: "making_discount_pct" }
+        { namespace: "custom", key: "stone_rate_carat" }
+        { namespace: "custom", key: "stone_carat" }
+        { namespace: "custom", key: "stone_count" }
       ]
     ) {
       namespace

@@ -10,6 +10,7 @@ import { env } from '@/lib/env';
 import { computeBreakup, type BreakupResult } from '@/lib/pricing/breakup';
 import { extractPricingInputs } from '@/lib/pricing/metafields';
 import { fetchMetalRates } from '@/lib/shopify/metal-rates';
+import { logger } from '@/lib/logger';
 
 const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
   /\/$/,
@@ -78,6 +79,26 @@ export default async function ProductPage({ params }: { params: Params }) {
     ? computeBreakup(pricingInputs, rates)
     : { ok: false, skipReason: 'rate_not_set' };
 
+  // Visibility log. When the breakup component doesn't render the
+  // operator has no way to know WHY from the rendered HTML alone (the
+  // section just disappears). This single log line surfaces in Vercel
+  // function logs the moment the page is requested, so the operator
+  // can search "pdp: breakup" and see: rate metaobject missing? specific
+  // metafield missing? typo in metal_type? Logged once per render —
+  // ISR de-duplicates beyond that.
+  logger.info(
+    {
+      handle: product.id,
+      ratesReceived: rates !== null,
+      metafieldCount: (product.rawMetafields ?? []).filter(Boolean).length,
+      inputs: pricingInputs,
+      breakup: breakup.ok
+        ? { ok: true, grandTotal: breakup.totals.grandTotalFinalValue }
+        : { ok: false, skipReason: breakup.skipReason },
+    },
+    'pdp: breakup state'
+  );
+
   // Build JSON-LD via the shared SEO module — absolute URLs, multi-variant
   // AggregateOffer, price>0 guard, real availability. Returns null when
   // unsafe to emit (price=0 / no images); we just skip the script tag in
@@ -109,7 +130,16 @@ export default async function ProductPage({ params }: { params: Params }) {
         related={related}
         descriptionHtml={cleanProductHtml(product.descriptionHtml)}
         pdpMidBanner={<BannerSlot slot="pdp-mid" />}
-        priceBreakup={breakup.ok ? <PriceBreakup result={breakup} /> : null}
+        priceBreakup={
+          <PriceBreakup
+            result={breakup}
+            // Show the diagnostic placeholder on Vercel previews +
+            // local dev so the operator can see exactly which
+            // metafield / metaobject field is missing. Stays silent
+            // in production (real customer never sees the placeholder).
+            showDiagnostic={process.env.VERCEL_ENV !== 'production'}
+          />
+        }
       />
     </>
   );
