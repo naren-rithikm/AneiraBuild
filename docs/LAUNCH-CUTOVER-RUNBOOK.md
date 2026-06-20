@@ -20,7 +20,7 @@ the verify fails, fix before moving on.
 | Service           | Action                                                                                                     | Env vars                                                                |
 |-------------------|------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 | Shopify           | Real store, payment gateway configured, tax rules set, ships-from address set, real legal/return policy URLs | (storefront token + customer-account-api already in env)               |
-| Shopify Admin App | `Aneira Pricing` custom app w/ `read_products`+`write_products` scopes                                     | `SHOPIFY_ADMIN_API_TOKEN`                                              |
+| Shopify metaobject `metal_rates` | One entry, handle `current-rates`, all rate fields filled, Storefront API access ON for the definition + each field | (none — read via Storefront token) |
 | Supabase          | Production project (already provisioned)                                                                   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`                            |
 | Upstash Redis     | Production database                                                                                        | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                   |
 | Resend (optional) | Domain verified, sending key                                                                               | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_NOTIFY_TO`                       |
