@@ -17,9 +17,8 @@ export default function AppleIcon() {
           justifyContent: 'center',
           color: '#C9A961',
           fontSize: 130,
-          fontFamily: 'sans-serif',
-          fontWeight: 700,
-          letterSpacing: '-0.04em',
+          fontFamily: 'serif',
+          fontWeight: 400,
         }}
       >
         A

@@ -50,14 +50,14 @@ export default function GlobalError({
           </span>
           <h1
             style={{
-              fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-              fontWeight: 700,
+              fontFamily: 'Cormorant Garamond, Georgia, serif',
+              fontWeight: 300,
               fontSize: 'clamp(40px, 6vw, 76px)',
               lineHeight: 1.05,
               color: '#334F65',
               margin: 0,
               marginBottom: 24,
-              letterSpacing: '-0.03em'
+              letterSpacing: '-0.01em'
             }}
           >
             The atelier is briefly closed.

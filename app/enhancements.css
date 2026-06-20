@@ -724,11 +724,10 @@ html { scroll-behavior: smooth; }
   color: var(--navy);
 }
 .pdp-care-head h3 {
-  font-family: var(--sans);
-  font-weight: 600;
+  font-family: var(--display);
+  font-weight: 400;
   font-size: 20px;
-  letter-spacing: -0.01em;
-  color: var(--navy-darker);
+  letter-spacing: .01em;
   margin: 0;
 }
 .pdp-care-list {
@@ -891,10 +890,10 @@ html { scroll-behavior: smooth; }
   font-weight: 500;
 }
 .size-guide-modal h3 {
-  font-family: var(--sans);
-  font-weight: 600;
+  font-family: var(--display, 'Cormorant Garamond'), Georgia, serif;
+  font-weight: 300;
   font-size: clamp(28px, 4vw, 38px);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   margin: 8px 0 12px;
   color: var(--navy, #334F65);
 }
@@ -908,10 +907,9 @@ html { scroll-behavior: smooth; }
   margin-top: 26px;
 }
 .size-guide-section h4 {
-  font-family: var(--sans);
-  font-weight: 600;
+  font-family: var(--display, 'Cormorant Garamond'), Georgia, serif;
+  font-weight: 400;
   font-size: 20px;
-  letter-spacing: -0.01em;
   margin: 0 0 10px;
   color: var(--ink, #1A1A1A);
 }
@@ -981,7 +979,7 @@ html { scroll-behavior: smooth; }
   flex-wrap: wrap;
 }
 .price-breakup-head h3 {
-  font-family: var(--display, 'Inter'), Inter, sans-serif;
+  font-family: var(--display);
   font-weight: 500;
   font-size: clamp(20px, 2.4vw, 26px);
   letter-spacing: -0.01em;

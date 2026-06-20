@@ -5,10 +5,7 @@
   --ink:#1A1A1A;--muted:#6B6B6B;
   --line:#E5DFD4;--line-strong:rgba(26,26,26,0.15);
   --white:#FFFFFF;
-  /* The whole site is set in Inter now (rsms/inter). `--display` keeps its
-     name so existing heading rules still resolve, but points at Inter; the
-     heading / subheading / content hierarchy lives in inter-type.css. */
-  --display:var(--font-inter),'Inter',system-ui,-apple-system,sans-serif;
+  --display:var(--font-cormorant),'Cormorant Garamond','Times New Roman',serif;
   --sans:var(--font-inter),'Inter',system-ui,-apple-system,sans-serif;
   --ease:cubic-bezier(0.22, 1, 0.36, 1);
   --d-fast:300ms;--d-med:600ms;--d-slow:900ms;
