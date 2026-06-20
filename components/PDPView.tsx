@@ -95,7 +95,6 @@ export default function PDPView({
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  const [bestsellerOpen, setBestsellerOpen] = useState(false);
   const [isAdding, startAddTransition] = useTransition();
   const [isBuying, startBuyTransition] = useTransition();
 
@@ -265,18 +264,11 @@ export default function PDPView({
           {/* ── Info column ── */}
           <div className="pdp-info">
             {product.bestseller && (
-              <button
-                type="button"
-                className={'pdp-badge' + (bestsellerOpen ? ' show' : '')}
-                onClick={() => setBestsellerOpen((o) => !o)}
-                aria-label="Bestseller"
-                title="Bestseller"
-              >
+              <span className="pdp-badge" aria-label="Bestseller" title="Bestseller">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27Z" />
                 </svg>
-                <span className="pdp-badge-text">Bestseller</span>
-              </button>
+              </span>
             )}
             <div className="pdp-collection">
               {product.jewelleryType

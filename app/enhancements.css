@@ -656,6 +656,7 @@ html { scroll-behavior: smooth; }
 /* ====== BESTSELLER BADGE (Shopify tag: bestseller) ======
    Icon-only by default; hover (desktop) or tap (mobile → .show) reveals the
    "Bestseller" label by expanding the pill. */
+/* Bestseller badge — star only, no label. */
 .product-badge {
   position: absolute;
   top: 10px;
@@ -666,86 +667,28 @@ html { scroll-behavior: smooth; }
   justify-content: center;
   width: 30px;
   height: 30px;
-  padding: 0;
   border: none;
   background: var(--navy);
   color: var(--gold-soft);
   border-radius: 999px;
-  cursor: pointer;
-  overflow: hidden;
-  white-space: nowrap;
   box-shadow: 0 2px 8px rgba(26, 26, 26, 0.18);
-  transition: width .35s var(--ease), padding .35s var(--ease);
 }
 .product-badge svg { flex: 0 0 auto; color: var(--gold); }
-.product-badge-text {
-  max-width: 0;
-  margin-left: 0;
-  overflow: hidden;
-  font-family: var(--sans);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  opacity: 0;
-  transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s var(--ease);
-}
-.product-badge:hover,
-.product-badge.show {
-  width: 122px;
-  padding: 0 12px;
-  justify-content: flex-start;
-}
-.product-badge:hover .product-badge-text,
-.product-badge.show .product-badge-text {
-  max-width: 90px;
-  margin-left: 6px;
-  opacity: 1;
-}
 
-/* PDP variant — same reveal, sits above the product name. */
+/* PDP variant — sits above the product name. */
 .pdp-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  padding: 0;
   margin-bottom: 12px;
   border: none;
   background: var(--navy);
   color: var(--gold-soft);
   border-radius: 999px;
-  cursor: pointer;
-  overflow: hidden;
-  white-space: nowrap;
-  transition: width .35s var(--ease), padding .35s var(--ease);
 }
 .pdp-badge svg { flex: 0 0 auto; color: var(--gold); }
-.pdp-badge-text {
-  max-width: 0;
-  margin-left: 0;
-  overflow: hidden;
-  font-family: var(--sans);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  opacity: 0;
-  transition: max-width .35s var(--ease), margin-left .35s var(--ease), opacity .2s var(--ease);
-}
-.pdp-badge:hover,
-.pdp-badge.show {
-  width: 128px;
-  padding: 0 13px;
-  justify-content: flex-start;
-}
-.pdp-badge:hover .pdp-badge-text,
-.pdp-badge.show .pdp-badge-text {
-  max-width: 95px;
-  margin-left: 7px;
-  opacity: 1;
-}
 
 /* ====== JEWELLERY CARE BOX (every product page) ====== */
 .pdp-care {
