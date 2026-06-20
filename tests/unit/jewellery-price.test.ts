@@ -132,7 +132,7 @@ describe('computeJewelleryPrice', () => {
       { metalType: 'gold_22', metalWeight: 5, stoneCost: 10000, stoneType: 'diamond' },
       RATES
     )!;
-    expect(diamondStone.stoneLabel).toBe('Diamond stone charge');
+    expect(diamondStone.stoneLabel).toBe('Diamond charge');
   });
 
   test('flat stone cost is added as-is', () => {

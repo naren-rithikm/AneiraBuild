@@ -74,10 +74,11 @@ function unitFor(key: string): 'g' | 'ct' {
 
 function stoneLabelFor(stoneType?: string): string {
   const t = stoneType?.trim();
+  // Blank → generic "Stone charge". Set → the type replaces "Stone":
+  // "diamond" → "Diamond charge", "ruby" → "Ruby charge", …
   if (!t) return 'Stone charge';
-  // "diamond" → "Diamond stone charge", "ruby" → "Ruby stone charge", …
   const titled = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-  return `${titled} stone charge`;
+  return `${titled} charge`;
 }
 
 export type JewelleryBreakup = {
