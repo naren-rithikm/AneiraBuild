@@ -4,7 +4,7 @@
  *
  *   a = metal weight (g) × metal rate (₹/g)        [rate chosen by metalType]
  *   b = making charge   (% of a, or ₹/gram), minus an optional making discount %
- *   c = stone charge    (stoneCarat × stoneRate, or × the store lab-diamond rate)
+ *   c = stone charge    (a flat amount entered on the product, added as-is)
  *   subtotal = a + b + c
  *   total    = subtotal + 3% GST
  *
@@ -32,17 +32,14 @@ export type JewelleryPricing = {
   makingValue?: number;
   /** Optional discount on the making charge, as a percentage (e.g. 20 = 20% off). */
   makingDiscountPct?: number;
-  /** Total stone weight in carats. */
-  stoneCarat?: number;
-  /** Stone price per carat (₹). Falls back to the store lab-diamond rate. */
-  stoneRate?: number;
+  /** Flat total stone charge (₹) for the whole piece — entered on the product
+   * in Shopify and added to the total as-is. */
+  stoneCost?: number;
 };
 
 /** The `metal_rates` metaobject as a raw key→₹ map. */
 export type MetalRates = Record<string, number>;
 
-/** Metaobject field key used for the default stone (lab-diamond) ₹/carat rate. */
-export const STONE_RATE_KEY = 'lab_diamond_rate';
 /** Fallback metal key for a gold-first store when metalType is blank/unknown. */
 export const DEFAULT_METAL_KEY = 'gold_22';
 
@@ -70,10 +67,8 @@ export type JewelleryBreakup = {
   makingDiscount: number;
   /** b — net making charge (gross − discount). */
   making: number;
-  /** c — stone charge. */
+  /** c — flat stone charge. */
   stone: number;
-  stoneCarat: number;
-  stoneRate: number;
   /** a + b + c. */
   subtotal: number;
   gstRate: number;
@@ -117,12 +112,9 @@ export function computeJewelleryPrice(
       ? `Making (₹${makingValue.toLocaleString('en-IN')}/g)`
       : `Making (${makingValue}%)`;
 
-  const stoneCarat = pricing.stoneCarat ?? 0;
-  const stoneRate =
-    pricing.stoneRate != null && pricing.stoneRate > 0
-      ? pricing.stoneRate
-      : (rates?.[STONE_RATE_KEY] ?? 0);
-  const stone = stoneCarat * stoneRate;
+  // Stone charge is a flat amount entered on the product — add it as-is.
+  // Only counts when the field is actually present (else it's just 0).
+  const stone = pricing.stoneCost ?? 0;
 
   const subtotal = metalValue + making + stone;
   const gst = subtotal * GST_RATE;
@@ -140,8 +132,6 @@ export function computeJewelleryPrice(
     makingDiscount: round(makingDiscount),
     making: round(making),
     stone: round(stone),
-    stoneCarat,
-    stoneRate,
     subtotal: round(subtotal),
     gstRate: GST_RATE,
     gst: round(gst),

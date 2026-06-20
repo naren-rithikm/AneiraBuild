@@ -134,17 +134,19 @@ export const ProductFullFragment = /* GraphQL */ `
         { namespace: "aneira", key: "making_type" }
         { namespace: "aneira", key: "making_value" }
         { namespace: "aneira", key: "making_discount_pct" }
-        { namespace: "aneira", key: "stone_rate_carat" }
-        { namespace: "aneira", key: "stone_carat" }
-        { namespace: "aneira", key: "stone_count" }
+        { namespace: "aneira", key: "stone_cost" }
+        { namespace: "aneira", key: "stone_charge" }
+        { namespace: "aneira", key: "stone_value" }
+        { namespace: "aneira", key: "stone_rate" }
         { namespace: "custom", key: "metal_type" }
         { namespace: "custom", key: "metal_weight_grams" }
         { namespace: "custom", key: "making_type" }
         { namespace: "custom", key: "making_value" }
         { namespace: "custom", key: "making_discount_pct" }
-        { namespace: "custom", key: "stone_rate_carat" }
-        { namespace: "custom", key: "stone_carat" }
-        { namespace: "custom", key: "stone_count" }
+        { namespace: "custom", key: "stone_cost" }
+        { namespace: "custom", key: "stone_charge" }
+        { namespace: "custom", key: "stone_value" }
+        { namespace: "custom", key: "stone_rate" }
       ]
     ) {
       namespace

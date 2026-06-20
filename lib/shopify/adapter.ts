@@ -209,8 +209,14 @@ function parsePricingMetafields(
     makingType,
     makingValue: mfNum(metafields, 'making_value', 'making_charge'),
     makingDiscountPct: mfNum(metafields, 'making_discount_pct', 'making_discount'),
-    stoneCarat: mfNum(metafields, 'stone_carat', 'carat', 'diamond_carat'),
-    stoneRate: mfNum(metafields, 'stone_rate', 'stone_rate_carat', 'diamond_rate'),
+    // Flat total stone charge — whichever stone field the operator filled in.
+    stoneCost: mfNum(
+      metafields,
+      'stone_cost',
+      'stone_charge',
+      'stone_value',
+      'stone_rate'
+    ),
   };
 }
 

@@ -11,14 +11,14 @@ const RATES = {
 };
 
 describe('computeJewelleryPrice', () => {
-  test('gold_22 + percent making + lab-diamond stone + GST', () => {
+  test('gold_22 + percent making + flat stone cost + GST', () => {
     const b = computeJewelleryPrice(
       {
         metalType: 'gold_22',
         metalWeight: 8,
         makingType: 'percent',
         makingValue: 12,
-        stoneCarat: 2, // no per-product stoneRate → uses lab_diamond_rate 12000
+        stoneCost: 24000, // flat total stone charge, added as-is
       },
       RATES
     )!;
@@ -27,7 +27,7 @@ describe('computeJewelleryPrice', () => {
     expect(b.metalValue).toBe(56000); // 8*7000
     expect(b.makingGross).toBe(6720); // 12%
     expect(b.making).toBe(6720); // no discount
-    expect(b.stone).toBe(24000); // 2*12000
+    expect(b.stone).toBe(24000); // flat
     expect(b.subtotal).toBe(86720);
     expect(b.gst).toBe(Math.round(86720 * 0.03));
     expect(b.total).toBe(86720 + Math.round(86720 * 0.03));
@@ -69,13 +69,22 @@ describe('computeJewelleryPrice', () => {
     expect(b.metalValue).toBe(2250);
   });
 
-  test('per-product stoneRate overrides the store lab-diamond rate', () => {
+  test('flat stone cost is added as-is', () => {
     const b = computeJewelleryPrice(
-      { metalType: 'gold_22', metalWeight: 4, stoneCarat: 1, stoneRate: 50000 },
+      { metalType: 'gold_22', metalWeight: 4, stoneCost: 50000 },
       RATES
     )!;
-    expect(b.stoneRate).toBe(50000);
     expect(b.stone).toBe(50000);
+    expect(b.subtotal).toBe(4 * 7000 + 50000); // metal + flat stone, no making
+  });
+
+  test('no stone field → stone is 0, only available params count', () => {
+    const b = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 4 },
+      RATES
+    )!;
+    expect(b.stone).toBe(0);
+    expect(b.subtotal).toBe(4 * 7000);
   });
 
   test('unset / unknown metalType falls back to gold_22', () => {

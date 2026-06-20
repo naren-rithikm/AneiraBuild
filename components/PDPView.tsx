@@ -291,9 +291,6 @@ export default function PDPView({
                 <div className="pdp-metal-summary">
                   <span>{priceBreakup.metalLabel}</span>
                   <span>{priceBreakup.metalWeight} g</span>
-                  {priceBreakup.stoneCarat > 0 && (
-                    <span>{priceBreakup.stoneCarat} ct stones</span>
-                  )}
                 </div>
               )}
             </div>
@@ -420,7 +417,7 @@ export default function PDPView({
                     )}
                     {priceBreakup.stone > 0 && (
                       <li>
-                        <span>Stones ({priceBreakup.stoneCarat} ct)</span>
+                        <span>Stones</span>
                         <span>{inr(priceBreakup.stone)}</span>
                       </li>
                     )}
