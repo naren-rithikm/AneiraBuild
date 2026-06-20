@@ -69,6 +69,39 @@ function shopifyHandleFor(collectionKey: string): string {
 /** Shopify collection handles that should never surface as a storefront filter. */
 const HIDDEN_COLLECTION_HANDLES = new Set(['frontpage']);
 
+// ── Jewellery-type collections (ring, chain, necklace…) ───────────────────
+// Derived live from each product's `jewelleryType` (Shopify Product type /
+// metafield). No Shopify collection needed — adding a product with a new type
+// makes a new collection appear on /shop automatically.
+
+/** URL slug for a jewellery type, e.g. "Ring" → "ring", "Nose Pin" → "nose-pin". */
+export function jewelleryTypeSlug(type: string): string {
+  return type.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+/** Display label for a type chip, pluralised: "ring" → "Rings". */
+export function jewelleryTypeLabel(type: string): string {
+  const t = type.trim();
+  const cap = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  return /s$/i.test(cap) ? cap : `${cap}s`;
+}
+
+/** Distinct jewellery-type filter chips from a product list, sorted by label. */
+export function deriveTypeFilters(
+  products: FEProduct[]
+): { key: string; label: string }[] {
+  const bySlug = new Map<string, string>();
+  for (const p of products) {
+    const t = p.jewelleryType?.trim();
+    if (!t) continue;
+    const slug = jewelleryTypeSlug(t);
+    if (!bySlug.has(slug)) bySlug.set(slug, t);
+  }
+  return [...bySlug.entries()]
+    .map(([key, type]) => ({ key, label: jewelleryTypeLabel(type) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 /**
  * All Shopify collections as `{ key, label }` for the /shop filter chips.
  * `key` is the real Shopify handle (used directly in /shop/<key>). Returns []

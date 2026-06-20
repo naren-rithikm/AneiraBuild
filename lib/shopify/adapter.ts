@@ -51,6 +51,9 @@ export type StorefrontProduct = {
   /** Shopify product tags. Drives the bestseller badge (tag: `bestseller`)
    * and homepage signature feature (tag: `signature`). */
   tags?: string[];
+  /** Shopify "Product type" (e.g. Ring, Chain, Necklace). PDP fragment + card
+   * both supply it; drives the type-based collections. */
+  productType?: string;
   priceRange: {
     minVariantPrice: ShopifyMoney;
   };
@@ -274,6 +277,18 @@ function parseColor(
   return text ? { name: text } : undefined;
 }
 
+// Jewellery type (ring/chain/necklace…) from Shopify's Product type field,
+// falling back to a jewellery_type / type / category metafield.
+function parseJewelleryType(
+  p: StorefrontProduct,
+  metafields: Array<ShopifyMetafield | null>
+): string | undefined {
+  const t =
+    p.productType?.trim() ||
+    mfRaw(metafields, 'jewellery_type', 'jewelry_type', 'type', 'category');
+  return t || undefined;
+}
+
 function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
   return variants.map((v) => ({
     id: v.id,
@@ -323,5 +338,6 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     rawMetafields: metafieldNodes,
     pricing: parsePricingMetafields(metafieldNodes),
     color: parseColor(p, metafieldNodes),
+    jewelleryType: parseJewelleryType(p, metafieldNodes),
   };
 }

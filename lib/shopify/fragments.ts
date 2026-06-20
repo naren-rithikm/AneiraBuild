@@ -79,6 +79,10 @@ const PRICING_METAFIELD_IDS = `
         { namespace: "custom", key: "stone_rate" }
         { namespace: "custom", key: "stone_type" }
         { namespace: "custom", key: "stone_weight" }
+        { namespace: "custom", key: "jewellery_type" }
+        { namespace: "custom", key: "jewelry_type" }
+        { namespace: "custom", key: "type" }
+        { namespace: "aneira", key: "jewellery_type" }
 `;
 
 export const ProductCardFragment = /* GraphQL */ `
@@ -88,6 +92,7 @@ export const ProductCardFragment = /* GraphQL */ `
     title
     description
     tags
+    productType
     priceRange {
       minVariantPrice {
         ...MoneyParts

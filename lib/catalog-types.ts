@@ -62,4 +62,8 @@ export type FEProduct = {
   /** Product colour, if set in Shopify (standard Color taxonomy or a
    * custom.color text metafield). `hex` is the swatch when available. */
   color?: { name: string; hex?: string };
+  /** Jewellery type — ring, chain, necklace, … From Shopify's Product type
+   * field, or a `jewellery_type`/`type` metafield. Drives the type-based
+   * collections on /shop and is shown on the product page. */
+  jewelleryType?: string;
 };

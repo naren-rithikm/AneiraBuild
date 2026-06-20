@@ -1,7 +1,13 @@
 import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
-import { loadProductsByCollection, loadCollections } from '@/lib/catalog-adapter';
+import {
+  loadAllProducts,
+  loadProductsByCollection,
+  loadCollections,
+  deriveTypeFilters,
+  jewelleryTypeSlug,
+} from '@/lib/catalog-adapter';
 import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import type { CollectionKey } from '@/lib/cms/types';
@@ -15,9 +21,7 @@ const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app')
 );
 
 // 10s ISR so live metal-rate changes reach card prices within ~10s (matches the
-// PDP), while new/edited Shopify products + collections still surface
-// automatically. Renders on-demand (no generateStaticParams) so ANY collection
-// created in Shopify is browseable immediately, then edge-cached.
+// PDP), while new/edited Shopify products + types still surface automatically.
 export const revalidate = 10;
 
 type Params = { filter: string };
@@ -36,9 +40,16 @@ function toHandle(filter: string): string {
 }
 
 export async function generateMetadata({ params }: { params: Params }) {
+  const products = await loadAllProducts();
+  const typeMatch = deriveTypeFilters(products).find((t) => t.key === params.filter);
+  if (typeMatch) {
+    return {
+      title: `${typeMatch.label} — Aneira`,
+      alternates: { canonical: `/shop/${params.filter}` },
+    };
+  }
   const collections = await loadCollections();
-  const handle = toHandle(params.filter);
-  const match = collections.find((c) => c.key === handle);
+  const match = collections.find((c) => c.key === toHandle(params.filter));
   return {
     title: match ? `${match.label} — Aneira` : 'Collection — Aneira',
     alternates: { canonical: `/shop/${params.filter}` },
@@ -47,24 +58,38 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 export default async function ShopFilterPage({ params }: { params: Params }) {
   const ctx = getStaticCatalogCtx();
-  const collections = await loadCollections(ctx);
-  const handle = toHandle(params.filter);
-  const match = collections.find((c) => c.key === handle);
+  const products = await loadAllProducts(ctx);
+  const typeFilters = deriveTypeFilters(products);
+  const filters = [{ key: 'all', label: 'All' }, ...typeFilters];
 
-  // Unknown handle that Shopify doesn't know about → 404.
-  if (!match) notFound();
+  let viewProducts;
+  let title: string;
+  let bannerKey: CollectionKey | undefined;
 
-  const products = await loadProductsByCollection(params.filter, ctx);
-  const filters = [{ key: 'all', label: 'All' }, ...collections];
-  const bannerKey = BANNER_KEYS.has(params.filter as CollectionKey)
-    ? (params.filter as CollectionKey)
-    : undefined;
+  // 1) Jewellery-type collection (ring, chain, necklace…) — the primary grouping.
+  const typeMatch = typeFilters.find((t) => t.key === params.filter);
+  if (typeMatch) {
+    viewProducts = products.filter(
+      (p) => p.jewelleryType && jewelleryTypeSlug(p.jewelleryType) === typeMatch.key
+    );
+    title = typeMatch.label;
+  } else {
+    // 2) Fall back to a real Shopify collection (e.g. the nav "Lab-Grown" link).
+    const collections = await loadCollections(ctx);
+    const match = collections.find((c) => c.key === toHandle(params.filter));
+    if (!match) notFound();
+    viewProducts = await loadProductsByCollection(params.filter, ctx);
+    title = match.label;
+    bannerKey = BANNER_KEYS.has(params.filter as CollectionKey)
+      ? (params.filter as CollectionKey)
+      : undefined;
+  }
 
   const breadcrumbLd = buildBreadcrumbLd(
     [
       { name: 'Home', url: '/' },
       { name: 'Shop', url: '/shop' },
-      { name: match.label, url: `/shop/${params.filter}` },
+      { name: title, url: `/shop/${params.filter}` },
     ],
     SITE_URL
   );
@@ -77,10 +102,10 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
       />
       <BannerSlot slot="plp-top" collectionKey={bannerKey} />
       <ShopView
-        filter={handle}
-        products={products}
+        filter={params.filter}
+        products={viewProducts}
         filters={filters}
-        title={match.label}
+        title={title}
       />
     </>
   );

@@ -278,7 +278,12 @@ export default function PDPView({
                 <span className="pdp-badge-text">Bestseller</span>
               </button>
             )}
-            <div className="pdp-collection">{product.collection}</div>
+            <div className="pdp-collection">
+              {product.jewelleryType
+                ? product.jewelleryType.charAt(0).toUpperCase() +
+                  product.jewelleryType.slice(1)
+                : product.collection}
+            </div>
             <h1 className="pdp-name">{product.name}</h1>
 
             <div className="pdp-pricebox">
