@@ -9,14 +9,19 @@
  * a migration.
  *
  * What it checks:
- *   - 11 expected tables exist in public schema
+ *   - expected tables exist in public schema
  *   - reservations_variant_active_unique partial-unique index is
  *     applied (this is the cross-cart contention point — without it,
  *     concurrent buyers can both claim the last piece of a 1-of-1 SKU)
- *   - metal_prices is seeded with all seven rows
  *
  * Does NOT check column shapes or RLS policies — those are best
  * verified by running the actual app against the database.
+ *
+ * NOTE: pricing tables (metal_prices, pricing_recompute_runs) from
+ * migration 0008 are intentionally NOT checked — the live pricing
+ * source is the Shopify metaobject `metal_rates` / `current-rates`
+ * (see lib/jewellery-price.ts). The old tables remain empty in prod
+ * as a no-op.
  */
 
 import { createClient } from '@supabase/supabase-js';
@@ -27,24 +32,17 @@ const REQUIRED_TABLES = [
   'cms_data',
   'cms_history',
   'contact_messages',
-  'metal_prices',
   'orders',
-  'pricing_recompute_runs',
   'reservations',
   'wishlist',
 ];
 
 const REQUIRED_INDEX = 'reservations_variant_active_unique';
 
-const REQUIRED_METAL_ROWS = [
-  'gold_22k',
-  'gold_18k',
-  'gold_14k',
-  'silver_925',
-  'rose_gold',
-  'platinum',
-  'lab_diamond_per_carat',
-];
+// The metal_prices + pricing_recompute_runs tables (migration 0008) are
+// retained as harmless empty tables in prod but are no longer written
+// to. The live pricing source is the Shopify metaobject `metal_rates` /
+// `current-rates` — see lib/jewellery-price.ts.
 
 function red(s: string): string { return `\x1b[31m${s}\x1b[0m`; }
 function green(s: string): string { return `\x1b[32m${s}\x1b[0m`; }
@@ -101,26 +99,6 @@ async function main(): Promise<void> {
       `  ! could not verify ${REQUIRED_INDEX} (no exec_sql_select_one RPC). ` +
       `Manually run: SELECT indexname FROM pg_indexes WHERE tablename = 'reservations';\n`
     ));
-  }
-
-  // 3. metal_prices seeded with all seven rows.
-  process.stdout.write('\n— metal_prices seed —\n');
-  const { data: rows, error: mpErr } = await client
-    .from('metal_prices')
-    .select('metal_type');
-  if (mpErr) {
-    process.stdout.write(red(`  ✗ could not read metal_prices: ${mpErr.message}\n`));
-    failures += 1;
-  } else {
-    const present = new Set((rows ?? []).map((r) => r.metal_type as string));
-    for (const m of REQUIRED_METAL_ROWS) {
-      if (present.has(m)) {
-        process.stdout.write(green(`  ✓ ${m}\n`));
-      } else {
-        process.stdout.write(red(`  ✗ ${m} missing — recompute will skip this metal.\n`));
-        failures += 1;
-      }
-    }
   }
 
   process.stdout.write(`\n${failures === 0 ? green('all green') : red(`${failures} failures`)}\n`);

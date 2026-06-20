@@ -35,16 +35,6 @@ export const env = createEnv({
     SHOPIFY_STOREFRONT_API_TOKEN: withStub(z.string().min(1), 'stub_storefront_token'),
     SHOPIFY_STOREFRONT_API_VERSION: z.string().default('2026-04'),
 
-    // Shopify Admin API. Required for dynamic pricing recompute (writes
-    // computed prices back to variant.price). Optional in dev — without
-    // it the pricing page renders but the "Recompute" action returns a
-    // configuration error rather than executing. The token carries the
-    // 'write_products' scope, which is the highest-blast-radius secret
-    // we hold: a leak lets an attacker rewrite every product price.
-    // Treat with the same care as SUPABASE_SERVICE_ROLE_KEY.
-    SHOPIFY_ADMIN_API_TOKEN: z.string().min(1).optional(),
-    SHOPIFY_ADMIN_API_VERSION: z.string().default('2026-04'),
-
     // Shopify Customer Account API (OAuth2 + PKCE)
     SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: withStub(z.string().min(1), 'stub-client-id'),
     SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: withStub(
@@ -140,8 +130,6 @@ export const env = createEnv({
     SHOPIFY_STORE_DOMAIN: process.env.SHOPIFY_STORE_DOMAIN,
     SHOPIFY_STOREFRONT_API_TOKEN: process.env.SHOPIFY_STOREFRONT_API_TOKEN,
     SHOPIFY_STOREFRONT_API_VERSION: process.env.SHOPIFY_STOREFRONT_API_VERSION,
-    SHOPIFY_ADMIN_API_TOKEN: process.env.SHOPIFY_ADMIN_API_TOKEN,
-    SHOPIFY_ADMIN_API_VERSION: process.env.SHOPIFY_ADMIN_API_VERSION,
     SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID,
     SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI: process.env.SHOPIFY_CUSTOMER_ACCOUNT_REDIRECT_URI,
     SHOPIFY_CUSTOMER_ACCOUNT_API_URL: process.env.SHOPIFY_CUSTOMER_ACCOUNT_API_URL,
