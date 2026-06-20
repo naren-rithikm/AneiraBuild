@@ -34,7 +34,8 @@ export default async function AccountPage() {
         <Link href="/account/addresses" className="account-nav-item">Addresses</Link>
         <Link href="/account/profile" className="account-nav-item">Profile</Link>
         <Link href="/account/wishlist" className="account-nav-item">Wishlist</Link>
-        <Link href="/api/auth/logout" className="account-nav-item" prefetch={false}>Sign out</Link>
+        {/* Plain <a> for the OAuth logout round-trip — see SignInButton.tsx */}
+        <a href="/api/auth/logout" className="account-nav-item">Sign out</a>
       </nav>
 
       <section className="account-section reveal">
