@@ -38,7 +38,11 @@ export default function UserMenu({
             <li><Link href="/account/profile" onClick={() => setOpen(false)}>Profile</Link></li>
             <li><Link href="/account/wishlist" onClick={() => setOpen(false)}>Wishlist</Link></li>
             <li className="sep" />
-            <li><Link href="/api/auth/logout" prefetch={false}>Sign out</Link></li>
+            {/* Plain <a> — same reason as SignInButton: /api/auth/logout
+                is a route handler that 307-redirects through Shopify.
+                <Link> would have the Next router stall for ~2s before
+                the browser actually navigates. */}
+            <li><a href="/api/auth/logout">Sign out</a></li>
           </ul>
         </>
       )}
