@@ -1,5 +1,6 @@
 import { logger } from '@/lib/logger';
 import type { FEOption, FEProduct, FEVariant } from '@/lib/catalog-types';
+import type { JewelleryPricing } from '@/lib/jewellery-price';
 
 export type ShopifyMoney = {
   amount: string;
@@ -144,6 +145,75 @@ function parseSpecsMetafield(
   }
 }
 
+// ── Jewellery pricing metafields ─────────────────────────────────────────
+// The ProductFullFragment fetches the pricing metafields under BOTH the
+// `aneira` and `custom` namespaces (operators put them in either). Read by
+// key across the array, taking the first non-empty value, and unwrap
+// "list of values" metafields, which arrive as a JSON-array string like
+// `["per_gram"]`.
+function mfRaw(
+  metafields: Array<ShopifyMetafield | null>,
+  ...keys: string[]
+): string | undefined {
+  for (const key of keys) {
+    for (const node of metafields) {
+      if (!node || node.key !== key || node.value == null) continue;
+      let v = node.value.trim();
+      if (v.startsWith('[')) {
+        try {
+          const arr = JSON.parse(v);
+          if (Array.isArray(arr) && arr.length) v = String(arr[0]).trim();
+        } catch {
+          /* not JSON — use the raw string */
+        }
+      }
+      if (v) return v;
+    }
+  }
+  return undefined;
+}
+
+function mfNum(
+  metafields: Array<ShopifyMetafield | null>,
+  ...keys: string[]
+): number | undefined {
+  const raw = mfRaw(metafields, ...keys);
+  if (raw == null) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function parsePricingMetafields(
+  metafields: Array<ShopifyMetafield | null>
+): JewelleryPricing | undefined {
+  const metalWeight = mfNum(
+    metafields,
+    'metal_weight_grams',
+    'metal_weight',
+    'weight',
+    'gold_weight',
+    'net_weight'
+  );
+  // Weight is required — without it there's no live price, so the PDP falls
+  // back to the plain Shopify price.
+  if (metalWeight == null || metalWeight <= 0) return undefined;
+  const makingTypeRaw = mfRaw(metafields, 'making_type', 'making_charge_type');
+  const makingType =
+    makingTypeRaw && /gram|per[_-]?g|\/g|amount/i.test(makingTypeRaw)
+      ? 'per_gram'
+      : 'percent';
+  return {
+    metalType: mfRaw(metafields, 'metal_type', 'metal'),
+    metalWeight,
+    metalRate: mfNum(metafields, 'metal_rate'),
+    makingType,
+    makingValue: mfNum(metafields, 'making_value', 'making_charge'),
+    makingDiscountPct: mfNum(metafields, 'making_discount_pct', 'making_discount'),
+    stoneCarat: mfNum(metafields, 'stone_carat', 'carat', 'diamond_carat'),
+    stoneRate: mfNum(metafields, 'stone_rate', 'stone_rate_carat', 'diamond_rate'),
+  };
+}
+
 function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
   return variants.map((v) => ({
     id: v.id,
@@ -191,5 +261,6 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     // A product is a "bestseller" when tagged `bestseller` in Shopify Admin.
     bestseller: tags.includes('bestseller'),
     rawMetafields: metafieldNodes,
+    pricing: parsePricingMetafields(metafieldNodes),
   };
 }

@@ -34,6 +34,22 @@ export const ListCollectionsQuery = /* GraphQL */ `
   }
 `;
 
+// Store-wide daily metal/stone rates, kept in a single `metal_rates`
+// metaobject entry (keys like gold_22, gold_18, silver, lab_diamond_rate).
+// Editing the entry once updates every product's computed price.
+export const MetalRatesQuery = /* GraphQL */ `
+  query MetalRates {
+    metaobjects(type: "metal_rates", first: 1) {
+      nodes {
+        fields {
+          key
+          value
+        }
+      }
+    }
+  }
+`;
+
 export const ListProductsQuery = /* GraphQL */ `
   query ListProducts($first: Int!, $after: String, $query: String, $sortKey: ProductSortKeys, $reverse: Boolean) {
     products(first: $first, after: $after, query: $query, sortKey: $sortKey, reverse: $reverse) {

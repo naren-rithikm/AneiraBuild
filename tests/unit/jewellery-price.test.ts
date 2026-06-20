@@ -1,0 +1,104 @@
+import { describe, expect, test } from 'vitest';
+import { computeJewelleryPrice } from '@/lib/jewellery-price';
+
+// Mirrors the real `metal_rates` metaobject keys.
+const RATES = {
+  gold_24: 8000,
+  gold_22: 7000,
+  gold_18: 6000,
+  silver: 90,
+  lab_diamond_rate: 12000, // ₹/carat
+};
+
+describe('computeJewelleryPrice', () => {
+  test('gold_22 + percent making + lab-diamond stone + GST', () => {
+    const b = computeJewelleryPrice(
+      {
+        metalType: 'gold_22',
+        metalWeight: 8,
+        makingType: 'percent',
+        makingValue: 12,
+        stoneCarat: 2, // no per-product stoneRate → uses lab_diamond_rate 12000
+      },
+      RATES
+    )!;
+    expect(b.metalLabel).toBe('Gold 22K');
+    expect(b.metalRate).toBe(7000);
+    expect(b.metalValue).toBe(56000); // 8*7000
+    expect(b.makingGross).toBe(6720); // 12%
+    expect(b.making).toBe(6720); // no discount
+    expect(b.stone).toBe(24000); // 2*12000
+    expect(b.subtotal).toBe(86720);
+    expect(b.gst).toBe(Math.round(86720 * 0.03));
+    expect(b.total).toBe(86720 + Math.round(86720 * 0.03));
+  });
+
+  test('making discount % reduces the making charge', () => {
+    const b = computeJewelleryPrice(
+      {
+        metalType: 'gold_22',
+        metalWeight: 10,
+        makingType: 'percent',
+        makingValue: 10,
+        makingDiscountPct: 20, // 20% off the making
+      },
+      RATES
+    )!;
+    expect(b.metalValue).toBe(70000); // 10*7000
+    expect(b.makingGross).toBe(7000); // 10% of 70000
+    expect(b.makingDiscount).toBe(1400); // 20% of 7000
+    expect(b.making).toBe(5600); // net
+    expect(b.subtotal).toBe(70000 + 5600);
+  });
+
+  test('per-gram making, gold_18', () => {
+    const b = computeJewelleryPrice(
+      { metalType: 'gold_18', metalWeight: 10, makingType: 'per_gram', makingValue: 600 },
+      RATES
+    )!;
+    expect(b.metalLabel).toBe('Gold 18K');
+    expect(b.metalRate).toBe(6000);
+    expect(b.makingGross).toBe(6000); // 600*10
+    expect(b.subtotal).toBe(66000);
+  });
+
+  test('silver uses the silver rate', () => {
+    const b = computeJewelleryPrice({ metalType: 'silver', metalWeight: 25 }, RATES)!;
+    expect(b.metalLabel).toBe('Silver');
+    expect(b.metalRate).toBe(90);
+    expect(b.metalValue).toBe(2250);
+  });
+
+  test('per-product stoneRate overrides the store lab-diamond rate', () => {
+    const b = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 4, stoneCarat: 1, stoneRate: 50000 },
+      RATES
+    )!;
+    expect(b.stoneRate).toBe(50000);
+    expect(b.stone).toBe(50000);
+  });
+
+  test('unset / unknown metalType falls back to gold_22', () => {
+    expect(
+      computeJewelleryPrice({ metalWeight: 5 }, RATES)!.metalLabel
+    ).toBe('Gold 22K');
+    expect(
+      computeJewelleryPrice({ metalType: 'Diamond', metalWeight: 5 }, RATES)!.metalRate
+    ).toBe(7000);
+  });
+
+  test('explicit metalRate override wins', () => {
+    const b = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 4, metalRate: 7500 },
+      RATES
+    )!;
+    expect(b.metalRate).toBe(7500);
+  });
+
+  test('returns null without weight, without rates, or undefined', () => {
+    expect(computeJewelleryPrice({ metalType: 'gold_22' }, RATES)).toBeNull();
+    expect(computeJewelleryPrice({ metalType: 'gold_22', metalWeight: 8 }, null)).toBeNull();
+    expect(computeJewelleryPrice({ metalWeight: 8 }, { gold_18: 6000 })).toBeNull(); // no gold_22
+    expect(computeJewelleryPrice(undefined, RATES)).toBeNull();
+  });
+});

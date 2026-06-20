@@ -37,12 +37,14 @@ import { toFEProduct, KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import {
   fetchCollectionByHandle,
   fetchCollections,
+  fetchMetalRates,
   fetchProductByHandle,
   fetchProducts,
   type CatalogRequestContext,
   type CollectionRef,
 } from '@/lib/shopify/catalog';
 import type { FEProduct } from '@/lib/catalog-types';
+import type { MetalRates } from '@/lib/jewellery-price';
 import { readCms } from '@/lib/cms/store';
 import { cmsToFE } from '@/lib/cms/to-fe';
 
@@ -83,6 +85,22 @@ export async function loadCollections(
   } catch (err) {
     logger.warn({ err }, 'catalog-adapter: loadCollections Shopify failed');
     return [];
+  }
+}
+
+/**
+ * Today's metal/stone rates from the Shopify `metal_rates` metaobject. Returns
+ * null on any failure (missing entry, no Storefront access, network) so the
+ * PDP degrades to the plain Shopify price instead of erroring.
+ */
+export async function loadMetalRates(
+  ctx: CatalogRequestContext = {}
+): Promise<MetalRates | null> {
+  try {
+    return await fetchMetalRates(ctx);
+  } catch (err) {
+    logger.warn({ err }, 'catalog-adapter: loadMetalRates Shopify failed');
+    return null;
   }
 }
 

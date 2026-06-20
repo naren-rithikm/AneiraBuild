@@ -1,16 +1,16 @@
 import { notFound } from 'next/navigation';
 import PDPView from '@/components/PDPView';
-import PriceBreakup from '@/components/PriceBreakup';
-import { loadProductByHandle, loadRelatedFor } from '@/lib/catalog-adapter';
+import {
+  loadProductByHandle,
+  loadRelatedFor,
+  loadMetalRates,
+} from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import { safeJsonLd, cleanProductHtml } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 import { buildBreadcrumbLd, buildProductLd } from '@/lib/seo/jsonld';
 import { env } from '@/lib/env';
-import { computeBreakup, type BreakupResult } from '@/lib/pricing/breakup';
-import { extractPricingInputs } from '@/lib/pricing/metafields';
-import { fetchMetalRates } from '@/lib/shopify/metal-rates';
-import { logger } from '@/lib/logger';
+import { computeJewelleryPrice } from '@/lib/jewellery-price';
 
 const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
   /\/$/,
@@ -59,45 +59,21 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 export default async function ProductPage({ params }: { params: Params }) {
   const ctx = getStaticCatalogCtx();
-  // Fetch product + related + current metal rates in parallel. The
-  // metal-rates read is one Storefront query against the `current-rates`
-  // metaobject; it returns null if the operator hasn't created the entry,
-  // in which case `breakup` skips and the PDP renders just the price.
+  // Fetch product + related + today's metal rates in parallel. The metal-rates
+  // read is one Storefront query against the `metal_rates` metaobject; it
+  // returns null when the entry doesn't exist or isn't Storefront-accessible,
+  // in which case the breakup is skipped and the PDP shows the Shopify price.
   const [product, related, rates] = await Promise.all([
     loadProductByHandle(params.id, ctx),
     loadRelatedFor(params.id, ctx),
-    fetchMetalRates(),
+    loadMetalRates(ctx),
   ]);
   if (!product) notFound();
 
-  // Compute the breakup server-side. Single function = both the
-  // displayed table and (in a follow-up PR) the variant.price recompute
-  // use the same numbers — by construction, the breakup grand total =
-  // what Shopify charges.
-  const pricingInputs = extractPricingInputs(product.rawMetafields ?? []);
-  const breakup: BreakupResult = rates
-    ? computeBreakup(pricingInputs, rates)
-    : { ok: false, skipReason: 'rate_not_set' };
-
-  // Visibility log. When the breakup component doesn't render the
-  // operator has no way to know WHY from the rendered HTML alone (the
-  // section just disappears). This single log line surfaces in Vercel
-  // function logs the moment the page is requested, so the operator
-  // can search "pdp: breakup" and see: rate metaobject missing? specific
-  // metafield missing? typo in metal_type? Logged once per render —
-  // ISR de-duplicates beyond that.
-  logger.info(
-    {
-      handle: product.id,
-      ratesReceived: rates !== null,
-      metafieldCount: (product.rawMetafields ?? []).filter(Boolean).length,
-      inputs: pricingInputs,
-      breakup: breakup.ok
-        ? { ok: true, grandTotal: breakup.totals.grandTotalFinalValue }
-        : { ok: false, skipReason: breakup.skipReason },
-    },
-    'pdp: breakup state'
-  );
+  // Live jewellery price breakup from the product's pricing metafields +
+  // today's metaobject rates: total = (weight×rate + making + stone) + 3% GST.
+  // Null when the product has no pricing metafields → PDP shows Shopify price.
+  const priceBreakup = computeJewelleryPrice(product.pricing, rates);
 
   // Build JSON-LD via the shared SEO module — absolute URLs, multi-variant
   // AggregateOffer, price>0 guard, real availability. Returns null when
@@ -130,16 +106,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         related={related}
         descriptionHtml={cleanProductHtml(product.descriptionHtml)}
         pdpMidBanner={<BannerSlot slot="pdp-mid" />}
-        priceBreakup={
-          <PriceBreakup
-            result={breakup}
-            // Show the diagnostic placeholder on Vercel previews +
-            // local dev so the operator can see exactly which
-            // metafield / metaobject field is missing. Stays silent
-            // in production (real customer never sees the placeholder).
-            showDiagnostic={process.env.VERCEL_ENV !== 'production'}
-          />
-        }
+        priceBreakup={priceBreakup}
       />
     </>
   );

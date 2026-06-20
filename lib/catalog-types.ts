@@ -1,3 +1,5 @@
+import type { JewelleryPricing } from '@/lib/jewellery-price';
+
 export type Spec = { label: string; value: string };
 
 export type FEOption = {
@@ -50,8 +52,11 @@ export type FEProduct = {
   options?: FEOption[];
   /** Raw Shopify metafield list (namespace + key + value). Carried through
    * so callers can read product-specific data — most notably the
-   * price-breakup inputs (lib/pricing/metafields.ts) — without a second
-   * Storefront round-trip. Null when the catalog adapter is in
-   * static-seed mode. */
+   * price-breakup inputs — without a second Storefront round-trip. Null
+   * when the catalog adapter is in static-seed mode. */
   rawMetafields?: Array<{ namespace: string; key: string; value: string } | null>;
+  /** Live jewellery pricing inputs parsed from the product's metafields
+   * (metal weight, making charge, stone carat …). Undefined when the product
+   * has no weight metafield — PDP then shows the plain Shopify price. */
+  pricing?: JewelleryPricing;
 };

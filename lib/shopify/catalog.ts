@@ -13,9 +13,11 @@ import {
   GetVariantsByIdsQuery,
   ListCollectionsQuery,
   ListProductsQuery,
+  MetalRatesQuery,
   PredictiveSearchQuery,
   ShopQuery,
 } from '@/lib/shopify/queries';
+import type { MetalRates } from '@/lib/jewellery-price';
 
 export type CollectionRef = { handle: string; title: string };
 
@@ -93,6 +95,29 @@ export async function fetchCollections(
   }>(ListCollectionsQuery, { variables: { first: 50 }, buyerIp: ctx.buyerIp });
   if (errors) throw new Error(shopifyErrorMessage(errors, 'fetchCollections'));
   return data?.collections.nodes ?? [];
+}
+
+/**
+ * Read the store-wide daily metal/stone rates from the `metal_rates`
+ * metaobject. Returns the raw key→₹ map (e.g. { gold_22: 7000, silver: 90,
+ * lab_diamond_rate: 12000 }), or null when the entry doesn't exist / isn't
+ * Storefront-accessible — in which case the PDP shows the plain Shopify price.
+ */
+export async function fetchMetalRates(
+  ctx: CatalogRequestContext = {}
+): Promise<MetalRates | null> {
+  const { data, errors } = await storefrontRequest<{
+    metaobjects: { nodes: Array<{ fields: Array<{ key: string; value: string }> }> };
+  }>(MetalRatesQuery, { buyerIp: ctx.buyerIp });
+  if (errors) throw new Error(shopifyErrorMessage(errors, 'fetchMetalRates'));
+  const fields = data?.metaobjects.nodes[0]?.fields;
+  if (!fields || fields.length === 0) return null;
+  const rates: MetalRates = {};
+  for (const f of fields) {
+    const n = Number(f.value);
+    if (Number.isFinite(n)) rates[f.key] = n;
+  }
+  return Object.keys(rates).length > 0 ? rates : null;
 }
 
 export async function fetchProductByHandle(

@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
-import PincodeCheck from './PincodeCheck';
 import HoverZoomStage from './HoverZoomStage';
 import SizeGuideModal from './SizeGuideModal';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
+import type { JewelleryBreakup } from '@/lib/jewellery-price';
 import { track } from '@/lib/analytics/track';
 
 const HEART = (
@@ -47,13 +47,14 @@ export default function PDPView({
   /** Sanitized Shopify description HTML. Server-sanitized in the page so this
    * client component can render it directly. Falls back to plain text. */
   descriptionHtml?: string;
-  /** Server-rendered banner injected between the accordion and the
+  /** Server-rendered banner injected between the product details and the
    * related-products belt. Passed from app/product/[id]/page.tsx. */
   pdpMidBanner?: React.ReactNode;
-  /** Server-computed daily-rate-driven price breakup. Renders the GRT-style
-   * table below the price block. null when metafields are missing or the
-   * metaobject entry isn't set. */
-  priceBreakup?: React.ReactNode;
+  /** Live gold-rate price breakup (gold + making + stone + GST). When present,
+   * the computed total replaces the static Shopify price and an expandable
+   * breakdown renders below it. null when the product has no pricing
+   * metafields or the rate metaobject isn't set. */
+  priceBreakup?: JewelleryBreakup | null;
 }) {
   const router = useRouter();
   const { addToCart, toggleWishlist, isWished, checkoutUrl, showToast } = useStore();
@@ -95,9 +96,6 @@ export default function PDPView({
   const [activeImg, setActiveImg] = useState(0);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [bestsellerOpen, setBestsellerOpen] = useState(false);
-  const [accordion, setAccordion] = useState<Record<string, boolean>>({
-    shipping: false
-  });
   const [isAdding, startAddTransition] = useTransition();
   const [isBuying, startBuyTransition] = useTransition();
 
@@ -134,6 +132,10 @@ export default function PDPView({
     typeof selectedVariant?.price === 'number' && selectedVariant.price > 0
       ? selectedVariant.price
       : product.price;
+
+  // When the product carries jewellery pricing metafields, the live gold-rate
+  // total is the price we show; otherwise fall back to the Shopify price.
+  const effectivePrice = priceBreakup ? priceBreakup.total : displayPrice;
 
   const stepImg = (dir: number) =>
     setActiveImg((i) => (i + dir + imgCount) % imgCount);
@@ -281,10 +283,19 @@ export default function PDPView({
 
             <div className="pdp-pricebox">
               <div className="pdp-pricebox-top">
-                <span className="pdp-price">{inr(displayPrice)}</span>
+                <span className="pdp-price">{inr(effectivePrice)}</span>
                 <span className="pdp-tax">Inclusive of all taxes</span>
               </div>
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
+              {priceBreakup && (
+                <div className="pdp-metal-summary">
+                  <span>{priceBreakup.metalLabel}</span>
+                  <span>{priceBreakup.metalWeight} g</span>
+                  {priceBreakup.stoneCarat > 0 && (
+                    <span>{priceBreakup.stoneCarat} ct stones</span>
+                  )}
+                </div>
+              )}
             </div>
 
             {descriptionHtml ? (
@@ -320,14 +331,6 @@ export default function PDPView({
                   </>
                 )}
               </div>
-              <a
-                className="pdp-customize"
-                href={`mailto:hello@aneira.co?subject=${encodeURIComponent(
-                  'Customise ' + product.name
-                )}`}
-              >
-                Customize
-              </a>
             </div>
 
             {/* Multi-option variant pickers (Shopify-backed products). One
@@ -392,11 +395,59 @@ export default function PDPView({
               </div>
             )}
 
-            {priceBreakup}
-
-            <section className="pdp-pincode">
-              <PincodeCheck orderValueInr={displayPrice} />
-            </section>
+            {priceBreakup && (
+              <details className="pdp-breakup-details">
+                <summary className="pdp-breakup-toggle">
+                  <span>View price breakdown</span>
+                  <span className="pdp-breakup-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="pdp-breakup">
+                  <ul className="pdp-breakup-rows">
+                    <li>
+                      <span>
+                        {priceBreakup.metalLabel} ({priceBreakup.metalWeight} g ×{' '}
+                        {inr(priceBreakup.metalRate)}/g)
+                      </span>
+                      <span>{inr(priceBreakup.metalValue)}</span>
+                    </li>
+                    {priceBreakup.makingGross > 0 && (
+                      <li>
+                        <span>{priceBreakup.makingLabel}</span>
+                        <span>{inr(priceBreakup.makingGross)}</span>
+                      </li>
+                    )}
+                    {priceBreakup.makingDiscount > 0 && (
+                      <li className="pdp-breakup-discount">
+                        <span>Making discount ({priceBreakup.makingDiscountPct}%)</span>
+                        <span>−{inr(priceBreakup.makingDiscount)}</span>
+                      </li>
+                    )}
+                    {priceBreakup.stone > 0 && (
+                      <li>
+                        <span>Stones ({priceBreakup.stoneCarat} ct)</span>
+                        <span>{inr(priceBreakup.stone)}</span>
+                      </li>
+                    )}
+                    <li className="pdp-breakup-sub">
+                      <span>Subtotal</span>
+                      <span>{inr(priceBreakup.subtotal)}</span>
+                    </li>
+                    <li>
+                      <span>GST ({Math.round(priceBreakup.gstRate * 100)}%)</span>
+                      <span>{inr(priceBreakup.gst)}</span>
+                    </li>
+                    <li className="pdp-breakup-total">
+                      <span>Total</span>
+                      <span>{inr(priceBreakup.total)}</span>
+                    </li>
+                  </ul>
+                  <p className="pdp-breakup-note">
+                    Metal value updates daily with the market rate. Final price
+                    is confirmed at checkout.
+                  </p>
+                </div>
+              </details>
+            )}
 
             {/* Quantity + buy controls */}
             <div className="pdp-buy-row">
@@ -447,84 +498,6 @@ export default function PDPView({
                 {soldOut ? 'Sold out' : isBuying ? 'Preparing…' : 'Buy It Now'}{' '}
                 {!soldOut && !isBuying && <span className="arrow">→</span>}
               </button>
-            </div>
-
-            <a
-              className="pdp-enquire"
-              href={`mailto:hello@aneira.co?subject=Enquiry%20about%20${encodeURIComponent(
-                product.name
-              )}`}
-            >
-              Enquire about this piece →
-            </a>
-
-            <div className="accordion">
-              <div
-                className={'accordion-item' + (accordion.shipping ? ' open' : '')}
-              >
-                <button
-                  className="accordion-trigger"
-                  onClick={() =>
-                    setAccordion((a) => ({ ...a, shipping: !a.shipping }))
-                  }
-                >
-                  Shipping &amp; Care
-                  <span className="plus" />
-                </button>
-                <div className="accordion-content">
-                  <div className="accordion-inner">
-                    <div className="trust-line">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path
-                          d="M8 1 2 4v4c0 4 2.5 6.5 6 7.5 3.5-1 6-3.5 6-7.5V4L8 1Z"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
-                      <span>
-                        BIS hallmarked. All certifications shipped with the piece.
-                      </span>
-                    </div>
-                    <div className="trust-line">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <rect
-                          x="1"
-                          y="4"
-                          width="10"
-                          height="7"
-                          rx="0.5"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                        />
-                        <path
-                          d="M11 6h2.5L15 8v3h-4"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
-                      <span>
-                        Free insured shipping across India. International from
-                        ₹2,500.
-                      </span>
-                    </div>
-                    <div className="trust-line">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path
-                          d="M2 8a6 6 0 1 1 12 0 6 6 0 0 1-12 0Z"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                        />
-                        <path
-                          d="M8 5v3l2 2"
-                          stroke="currentColor"
-                          strokeWidth="1.2"
-                        />
-                      </svg>
-                      <span>15-day exchange policy.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* ── Jewellery care ── at the bottom of the product details ── */}
