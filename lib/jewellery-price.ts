@@ -43,8 +43,12 @@ export type JewelleryPricing = {
    * in Shopify and added to the total as-is. */
   stoneCost?: number;
   /** Optional stone material, e.g. "diamond". When set, the stone line reads
-   * "<Type> stone charge" (so a diamond reads "Diamond stone charge"). */
+   * "<Type> charge" (so a diamond reads "Diamond charge"). */
   stoneType?: string;
+  /** Optional stone weight in carats (diamonds). Shown next to the stone line
+   * when present; omitted for plain stone charges. Display-only — the charge
+   * itself is the flat `stoneCost`. */
+  stoneWeight?: number;
 };
 
 /** The `metal_rates` metaobject as a raw key→₹ map. */
@@ -103,8 +107,10 @@ export type JewelleryBreakup = {
   making: number;
   /** c — flat stone charge. */
   stone: number;
-  /** Stone line label, e.g. "Stone charge" or "Diamond stone charge". */
+  /** Stone line label, e.g. "Stone charge" or "Diamond charge". */
   stoneLabel: string;
+  /** Stone weight in carats — 0 when not provided (plain stone charge). */
+  stoneWeight: number;
   /** a + b + c. */
   subtotal: number;
   gstRate: number;
@@ -172,6 +178,7 @@ export function computeJewelleryPrice(
     making: round(making),
     stone: round(stone),
     stoneLabel: stoneLabelFor(pricing.stoneType),
+    stoneWeight: pricing.stoneWeight ?? 0,
     subtotal: round(subtotal),
     gstRate: GST_RATE,
     gst: round(gst),

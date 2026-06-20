@@ -426,7 +426,11 @@ export default function PDPView({
                     )}
                     {priceBreakup.stone > 0 && (
                       <li>
-                        <span>{priceBreakup.stoneLabel}</span>
+                        <span>
+                          {priceBreakup.stoneLabel}
+                          {priceBreakup.stoneWeight > 0 &&
+                            ` (${priceBreakup.stoneWeight} ct)`}
+                        </span>
                         <span>{inr(priceBreakup.stone)}</span>
                       </li>
                     )}

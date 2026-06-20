@@ -226,6 +226,15 @@ function parsePricingMetafields(
     ),
     // Stone material (e.g. "diamond") — labels the stone line accordingly.
     stoneType: mfRaw(metafields, 'stone_type', 'stone'),
+    // Stone weight in carats (diamonds) — shown next to the stone line.
+    stoneWeight: mfNum(
+      metafields,
+      'stone_weight',
+      'stone_weight_carats',
+      'stone_carat',
+      'diamond_carat',
+      'carat'
+    ),
   };
 }
 
