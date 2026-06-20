@@ -510,15 +510,45 @@ html { scroll-behavior: smooth; }
 .pdp-variant-metal { font-weight: 500; }
 .pdp-variant-sep { color: var(--line-strong); }
 .pdp-variant-size { color: var(--muted); }
-.pdp-variant-color { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); }
+/* ── Colour row (swatch + name) ── */
+.pdp-color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 24px;
+  font-family: var(--sans);
+}
+.pdp-color-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 .pdp-color-dot {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   flex: none;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
+.pdp-color-name { font-size: 14px; font-weight: 500; color: var(--ink); }
+
+/* ── Section heading (Description, etc.) ── */
+.pdp-section { margin: 0 0 26px; }
+.pdp-section-title {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--navy);
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pdp-section .pdp-desc { margin: 0; }
 .pdp-customize {
   font-size: 13px; font-weight: 600;
   letter-spacing: .02em;

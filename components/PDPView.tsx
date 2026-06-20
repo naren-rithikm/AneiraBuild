@@ -303,56 +303,44 @@ export default function PDPView({
               )}
             </div>
 
-            {descriptionHtml ? (
-              <div
-                className="pdp-desc pdp-desc--rich"
-                dangerouslySetInnerHTML={{ __html: descriptionHtml }}
-              />
-            ) : (
-              <p className="pdp-desc">{product.description}</p>
+            {product.color && (
+              <div className="pdp-color-row">
+                <span className="pdp-color-eyebrow">Colour</span>
+                {product.color.hex && (
+                  <span
+                    className="pdp-color-dot"
+                    style={{ background: product.color.hex }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="pdp-color-name">{product.color.name}</span>
+              </div>
             )}
 
-            <ul className="pdp-spec-list">
-              {product.specs.map((s) => (
-                <li key={s.label}>
-                  <span className="pdp-spec-key">{s.label}:</span>
-                  <span className="pdp-spec-val">{s.value}</span>
-                </li>
-              ))}
-            </ul>
+            {(descriptionHtml || product.description) && (
+              <section className="pdp-section">
+                <h3 className="pdp-section-title">Description</h3>
+                {descriptionHtml ? (
+                  <div
+                    className="pdp-desc pdp-desc--rich"
+                    dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+                  />
+                ) : (
+                  <p className="pdp-desc">{product.description}</p>
+                )}
+              </section>
+            )}
 
-            {/* Variant card — metal · size · customise */}
-            <div className="pdp-variant-card">
-              <div className="pdp-variant-meta">
-                <span className="pdp-variant-dot" />
-                <span className="pdp-variant-metal">
-                  {priceBreakup?.metalLabel ??
-                    product.specs.find((s) => /metal/i.test(s.label))?.value ??
-                    product.collection}
-                </span>
-                {product.color && (
-                  <>
-                    <span className="pdp-variant-sep">|</span>
-                    <span className="pdp-variant-color">
-                      {product.color.hex && (
-                        <span
-                          className="pdp-color-dot"
-                          style={{ background: product.color.hex }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      {product.color.name}
-                    </span>
-                  </>
-                )}
-                {selectedSize && (
-                  <>
-                    <span className="pdp-variant-sep">|</span>
-                    <span className="pdp-variant-size">Size: {selectedSize}</span>
-                  </>
-                )}
-              </div>
-            </div>
+            {product.specs.length > 0 && (
+              <ul className="pdp-spec-list">
+                {product.specs.map((s) => (
+                  <li key={s.label}>
+                    <span className="pdp-spec-key">{s.label}:</span>
+                    <span className="pdp-spec-val">{s.value}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {/* Multi-option variant pickers (Shopify-backed products). One
                 group per product option (Size, Metal, Karat, …). */}
