@@ -103,6 +103,20 @@ export function deriveTypeFilters(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** Drop chips whose label repeats one already shown (case-insensitive),
+ * keeping the first — e.g. a "Bestseller" tag after a "bestseller" collection. */
+export function dedupeFilters(
+  filters: { key: string; label: string }[]
+): { key: string; label: string }[] {
+  const seen = new Set<string>();
+  return filters.filter((f) => {
+    const k = f.label.trim().toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 /** Title-case a tag for display: "best seller" → "Best Seller". */
 export function tagLabel(tag: string): string {
   return tag

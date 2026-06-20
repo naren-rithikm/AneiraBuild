@@ -7,6 +7,7 @@ import {
   loadCollections,
   deriveTypeFilters,
   deriveTagFilters,
+  dedupeFilters,
   jewelleryTypeSlug,
 } from '@/lib/catalog-adapter';
 import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
@@ -58,12 +59,12 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
   // Same combined bar as /shop: collections, then tags, then jewellery types.
   const typeFilters = deriveTypeFilters(products);
   const tagFilters = deriveTagFilters(products);
-  const filters = [
+  const filters = dedupeFilters([
     { key: 'all', label: 'All' },
     ...collections,
     ...tagFilters,
     ...typeFilters,
-  ];
+  ]);
 
   let viewProducts;
   let title: string;

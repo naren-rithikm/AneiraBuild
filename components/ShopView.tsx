@@ -144,23 +144,6 @@ export default function ShopView({
             </Link>
           ))}
         </div>
-        <div className="sort-wrap">
-          <label htmlFor="sort-select">Sort</label>
-          <select
-            id="sort-select"
-            value={sort}
-            onChange={(e) =>
-              updateParams({
-                sort: e.target.value === 'featured' ? null : e.target.value
-              })
-            }
-          >
-            <option value="featured">Featured</option>
-            <option value="price-asc">Price ↑</option>
-            <option value="price-desc">Price ↓</option>
-            <option value="newest">Newest</option>
-          </select>
-        </div>
       </div>
 
       <div className="shop-wrap shop-layout">
