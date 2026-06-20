@@ -39,7 +39,7 @@ export interface WebhookDeps {
    * unreachable — the route layer maps that to 503 so Shopify retries.
    */
   markProcessed: (webhookId: string) => Promise<boolean>;
-  revalidatePath: (path: string) => void;
+  revalidatePath: (path: string, type?: 'page' | 'layout') => void;
   revalidateTag: (tag: string) => void;
 }
 
@@ -147,6 +147,18 @@ function dispatch(
 
     case 'inventory_levels/update':
       deps.revalidateTag('inventory');
+      return;
+
+    case 'metaobjects/create':
+    case 'metaobjects/update':
+    case 'metaobjects/delete':
+      // The daily metal/stone rates live in the `metal_rates` metaobject, and
+      // every product's price is computed from them — so a single rate edit
+      // must refresh the price everywhere. Revalidate the whole site under the
+      // root layout (rate changes are rare — daily — so the broad sweep is
+      // cheap relative to getting a stale price in front of a buyer).
+      logger.info({ topic }, 'webhook: metaobject changed — revalidating catalog');
+      deps.revalidatePath('/', 'layout');
       return;
 
     case 'orders/create': {

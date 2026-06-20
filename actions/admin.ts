@@ -174,6 +174,17 @@ function revalidateProduct(handle: string) {
   revalidatePath('/shop');
 }
 
+/**
+ * Force every public page to re-render so a metal/stone rate change made in the
+ * Shopify `metal_rates` metaobject reflects in product prices immediately,
+ * instead of waiting out the 60s ISR window. Admin-only.
+ */
+export async function refreshPublicPricesAction(): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  revalidatePublic();
+  return { ok: true };
+}
+
 // ── image upload ─────────────────────────────────────────────────────────
 
 const uploadPrefixSchema = z

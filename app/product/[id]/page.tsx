@@ -17,8 +17,12 @@ const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app')
   ''
 );
 
-// ISR: serve a cached PDP at the edge, regenerate at most once a minute so
-// price / stock / copy edits made in Shopify surface automatically.
+// ISR: serve a cached PDP at the edge, regenerate at most once every 10s so a
+// metal-rate change in the Shopify `metal_rates` metaobject reaches customers
+// within ~10 seconds on a normal refresh (no hard-refresh needed). The price is
+// computed live from that rate, so the window is deliberately short. On-demand
+// revalidation (metaobject webhook + the admin "Refresh prices" button) makes a
+// rate change effectively instant; this 10s window is the automatic backstop.
 //
 // History — why this used to be `force-dynamic`:
 //   1. PDP previously read buyer IP via `getCatalogCtx()` (headers()), which
@@ -32,8 +36,8 @@ const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app')
 //   - We use `getStaticCatalogCtx()` (no headers() — buyer IP is only useful
 //     on cart mutations, not on catalog reads).
 //   - We do NOT `generateStaticParams`, so PDPs render on first request,
-//     not at build, then are cached at the edge with a 60s revalidate.
-export const revalidate = 60;
+//     not at build, then are cached at the edge with a 10s revalidate.
+export const revalidate = 10;
 
 type Params = { id: string };
 

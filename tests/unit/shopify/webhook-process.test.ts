@@ -241,6 +241,19 @@ describe('processShopifyWebhook — dispatch', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  test('metaobjects/update revalidates the whole catalog (rate change)', async () => {
+    const body = JSON.stringify({ id: 7, type: 'metal_rates' });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'metaobjects/update',
+      webhookId: 'mo',
+    });
+    const revalidatePath = vi.fn();
+    await processShopifyWebhook(req, makeDeps({ revalidatePath }));
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
   test('unknown topic returns 200 (no-op) without throwing', async () => {
     const body = JSON.stringify({});
     const req = makeRequest({

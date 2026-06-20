@@ -1,3 +1,5 @@
+import RefreshPricesButton from '@/components/admin/RefreshPricesButton';
+
 export const dynamic = 'force-dynamic';
 
 // Metal/stone rates now live in the Shopify `metal_rates` metaobject
@@ -20,6 +22,11 @@ export default function MetalPricesPage() {
         uses it. Make sure the entry is <strong>Active</strong> and has
         Storefront API access enabled.
       </p>
+      <p style={{ color: '#666' }}>
+        Prices refresh on their own within a minute. To see a rate change{' '}
+        <strong>immediately</strong>, click below after saving in Shopify:
+      </p>
+      <RefreshPricesButton />
     </div>
   );
 }
