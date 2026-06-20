@@ -2,7 +2,7 @@
  * Jewellery price computation — driven by the store's own metafields + the
  * `metal_rates` metaobject.
  *
- *   a = metal weight (g) × metal rate (₹/g)        [rate chosen by metalType]
+ *   a = metal weight (g) × metal rate (₹/g), minus an optional gold discount %
  *   b = making charge   (% of a, or ₹/gram), minus an optional making discount %
  *   c = stone charge    (a flat amount entered on the product, added as-is)
  *   subtotal = a + b + c
@@ -26,6 +26,8 @@ export type JewelleryPricing = {
   metalWeight?: number;
   /** Explicit ₹/g override (skips the metaobject lookup). */
   metalRate?: number;
+  /** Optional discount on the gold/metal charge, as a percentage (e.g. 20 = 20% off). */
+  goldDiscountPct?: number;
   /** How `makingValue` is read. Defaults to 'percent'. */
   makingType?: MakingType;
   /** Making charge — a percentage of the gold value, or ₹ per gram. */
@@ -57,8 +59,11 @@ export type JewelleryBreakup = {
   metalLabel: string;
   metalRate: number;
   metalWeight: number;
-  /** a — metal value. */
+  /** a — metal value before discount. */
   metalValue: number;
+  goldDiscountPct: number;
+  /** Amount knocked off the gold charge by the discount. */
+  goldDiscount: number;
   /** Making charge before discount. */
   makingGross: number;
   makingLabel: string;
@@ -99,6 +104,10 @@ export function computeJewelleryPrice(
   if (!rate || rate <= 0) return null;
 
   const metalValue = weight * rate;
+  // Gold discount — a percentage off the gold charge. 0 (or unset) = no change.
+  const goldDiscountPct = pricing.goldDiscountPct ?? 0;
+  const goldDiscount = metalValue * (goldDiscountPct / 100);
+  const metalNet = metalValue - goldDiscount;
 
   const makingType: MakingType = pricing.makingType ?? 'percent';
   const makingValue = pricing.makingValue ?? 0;
@@ -116,7 +125,7 @@ export function computeJewelleryPrice(
   // Only counts when the field is actually present (else it's just 0).
   const stone = pricing.stoneCost ?? 0;
 
-  const subtotal = metalValue + making + stone;
+  const subtotal = metalNet + making + stone;
   const gst = subtotal * GST_RATE;
   const total = subtotal + gst;
 
@@ -126,6 +135,8 @@ export function computeJewelleryPrice(
     metalRate: rate,
     metalWeight: weight,
     metalValue: round(metalValue),
+    goldDiscountPct,
+    goldDiscount: round(goldDiscount),
     makingGross: round(makingGross),
     makingLabel,
     makingDiscountPct,

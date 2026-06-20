@@ -403,6 +403,12 @@ export default function PDPView({
                       </span>
                       <span>{inr(priceBreakup.metalValue)}</span>
                     </li>
+                    {priceBreakup.goldDiscount > 0 && (
+                      <li className="pdp-breakup-discount">
+                        <span>Gold discount ({priceBreakup.goldDiscountPct}%)</span>
+                        <span>−{inr(priceBreakup.goldDiscount)}</span>
+                      </li>
+                    )}
                     {priceBreakup.makingGross > 0 && (
                       <li>
                         <span>{priceBreakup.makingLabel}</span>

@@ -131,18 +131,22 @@ export const ProductFullFragment = /* GraphQL */ `
         # still renders when the operator forgets the namespace tweak.
         { namespace: "aneira", key: "metal_type" }
         { namespace: "aneira", key: "metal_weight_grams" }
+        { namespace: "aneira", key: "gold_discount" }
         { namespace: "aneira", key: "making_type" }
         { namespace: "aneira", key: "making_value" }
         { namespace: "aneira", key: "making_discount_pct" }
+        { namespace: "aneira", key: "making_discount" }
         { namespace: "aneira", key: "stone_cost" }
         { namespace: "aneira", key: "stone_charge" }
         { namespace: "aneira", key: "stone_value" }
         { namespace: "aneira", key: "stone_rate" }
         { namespace: "custom", key: "metal_type" }
         { namespace: "custom", key: "metal_weight_grams" }
+        { namespace: "custom", key: "gold_discount" }
         { namespace: "custom", key: "making_type" }
         { namespace: "custom", key: "making_value" }
         { namespace: "custom", key: "making_discount_pct" }
+        { namespace: "custom", key: "making_discount" }
         { namespace: "custom", key: "stone_cost" }
         { namespace: "custom", key: "stone_charge" }
         { namespace: "custom", key: "stone_value" }

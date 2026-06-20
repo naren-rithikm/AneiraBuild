@@ -206,6 +206,13 @@ function parsePricingMetafields(
     metalType: mfRaw(metafields, 'metal_type', 'metal'),
     metalWeight,
     metalRate: mfNum(metafields, 'metal_rate'),
+    goldDiscountPct: mfNum(
+      metafields,
+      'gold_discount',
+      'gold_discount_pct',
+      'metal_discount',
+      'metal_discount_pct'
+    ),
     makingType,
     makingValue: mfNum(metafields, 'making_value', 'making_charge'),
     makingDiscountPct: mfNum(metafields, 'making_discount_pct', 'making_discount'),

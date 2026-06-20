@@ -33,6 +33,41 @@ describe('computeJewelleryPrice', () => {
     expect(b.total).toBe(86720 + Math.round(86720 * 0.03));
   });
 
+  test('gold discount % reduces the gold charge', () => {
+    const b = computeJewelleryPrice(
+      {
+        metalType: 'gold_22',
+        metalWeight: 10,
+        goldDiscountPct: 20, // 20% off the gold
+        makingValue: 0,
+      },
+      RATES
+    )!;
+    expect(b.metalValue).toBe(70000); // 10*7000 (gross, shown)
+    expect(b.goldDiscount).toBe(14000); // 20% of 70000
+    expect(b.subtotal).toBe(70000 - 14000); // net gold, no making/stone
+  });
+
+  test('gold + making discounts stack; 0% discounts change nothing', () => {
+    const withZero = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 10, makingValue: 10, goldDiscountPct: 0, makingDiscountPct: 0 },
+      RATES
+    )!;
+    const without = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 10, makingValue: 10 },
+      RATES
+    )!;
+    expect(withZero.total).toBe(without.total); // 0% = no change
+
+    const discounted = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 10, makingValue: 10, goldDiscountPct: 50, makingDiscountPct: 50 },
+      RATES
+    )!;
+    expect(discounted.goldDiscount).toBe(35000); // 50% of 70000
+    expect(discounted.makingDiscount).toBe(3500); // 50% of (10% of 70000 = 7000)
+    expect(discounted.subtotal).toBe(35000 + 3500); // net gold + net making
+  });
+
   test('making discount % reduces the making charge', () => {
     const b = computeJewelleryPrice(
       {
