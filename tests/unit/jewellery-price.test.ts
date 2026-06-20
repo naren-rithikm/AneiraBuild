@@ -104,6 +104,37 @@ describe('computeJewelleryPrice', () => {
     expect(b.metalValue).toBe(2250);
   });
 
+  test('gold/silver price per gram (g)', () => {
+    expect(computeJewelleryPrice({ metalType: 'gold_22', metalWeight: 5 }, RATES)!.unit).toBe('g');
+    expect(computeJewelleryPrice({ metalType: 'silver', metalWeight: 5 }, RATES)!.unit).toBe('g');
+  });
+
+  test('diamond material is priced per carat (ct) and labelled "Diamond"', () => {
+    const b = computeJewelleryPrice(
+      { metalType: 'lab_diamond_rate', metalWeight: 2 }, // 2 carats
+      RATES
+    )!;
+    expect(b.metalLabel).toBe('Diamond');
+    expect(b.unit).toBe('ct');
+    expect(b.metalRate).toBe(12000);
+    expect(b.metalValue).toBe(24000); // 2 ct × 12000
+  });
+
+  test('makingLabel is always "Making charge"; stone label follows stoneType', () => {
+    const plain = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 5, makingValue: 10, stoneCost: 1000 },
+      RATES
+    )!;
+    expect(plain.makingLabel).toBe('Making charge');
+    expect(plain.stoneLabel).toBe('Stone charge');
+
+    const diamondStone = computeJewelleryPrice(
+      { metalType: 'gold_22', metalWeight: 5, stoneCost: 10000, stoneType: 'diamond' },
+      RATES
+    )!;
+    expect(diamondStone.stoneLabel).toBe('Diamond stone charge');
+  });
+
   test('flat stone cost is added as-is', () => {
     const b = computeJewelleryPrice(
       { metalType: 'gold_22', metalWeight: 4, stoneCost: 50000 },

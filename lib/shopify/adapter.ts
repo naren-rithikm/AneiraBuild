@@ -224,6 +224,8 @@ function parsePricingMetafields(
       'stone_value',
       'stone_rate'
     ),
+    // Stone material (e.g. "diamond") — labels the stone line accordingly.
+    stoneType: mfRaw(metafields, 'stone_type', 'stone'),
   };
 }
 

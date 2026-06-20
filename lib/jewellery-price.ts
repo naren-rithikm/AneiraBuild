@@ -2,15 +2,20 @@
  * Jewellery price computation — driven by the store's own metafields + the
  * `metal_rates` metaobject.
  *
- *   a = metal weight (g) × metal rate (₹/g), minus an optional gold discount %
- *   b = making charge   (% of a, or ₹/gram), minus an optional making discount %
+ *   a = material weight × material rate, minus an optional gold/material discount %
+ *   b = making charge   (% of a), minus an optional making discount %
  *   c = stone charge    (a flat amount entered on the product, added as-is)
  *   subtotal = a + b + c
  *   total    = subtotal + 3% GST
  *
+ * Works for any material, not just gold: the `metalType` selects a metaobject
+ * rate key (gold_22, gold_18, silver, a diamond rate, …). Gold/silver are
+ * priced per gram; diamonds per carat — the displayed unit (g vs ct) follows
+ * the material automatically.
+ *
  * `MetalRates` is the raw metaobject as a key→₹ map (e.g. { gold_22: 7000,
  * gold_18: 6000, silver: 90, lab_diamond_rate: 12000 }). A product's
- * `metalType` selects which key to use (e.g. "gold_22"). Unknown/blank metal
+ * `metalType` selects which key to use (e.g. "gold_22"). Unknown/blank material
  * falls back to gold 22K (this is a gold-first store).
  *
  * Returns null when there's no weight or no resolvable rate, so the PDP falls
@@ -37,6 +42,9 @@ export type JewelleryPricing = {
   /** Flat total stone charge (₹) for the whole piece — entered on the product
    * in Shopify and added to the total as-is. */
   stoneCost?: number;
+  /** Optional stone material, e.g. "diamond". When set, the stone line reads
+   * "<Type> stone charge" (so a diamond reads "Diamond stone charge"). */
+  stoneType?: string;
 };
 
 /** The `metal_rates` metaobject as a raw key→₹ map. */
@@ -52,20 +60,40 @@ function metalLabelFor(key: string): string {
   if (m) return `Gold ${m[1]}K`;
   if (/silver/i.test(key)) return 'Silver';
   if (/platinum/i.test(key)) return 'Platinum';
-  return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  if (/diamond/i.test(key)) return 'Diamond';
+  return key
+    .replace(/_rate$/i, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Diamonds are sold by carat; metals (gold/silver/platinum) by gram. */
+function unitFor(key: string): 'g' | 'ct' {
+  return /diamond/i.test(key) ? 'ct' : 'g';
+}
+
+function stoneLabelFor(stoneType?: string): string {
+  const t = stoneType?.trim();
+  if (!t) return 'Stone charge';
+  // "diamond" → "Diamond stone charge", "ruby" → "Ruby stone charge", …
+  const titled = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  return `${titled} stone charge`;
 }
 
 export type JewelleryBreakup = {
   metalLabel: string;
+  /** Display unit for the material — 'g' for metals, 'ct' for diamonds. */
+  unit: 'g' | 'ct';
   metalRate: number;
   metalWeight: number;
-  /** a — metal value before discount. */
+  /** a — material value before discount. */
   metalValue: number;
   goldDiscountPct: number;
-  /** Amount knocked off the gold charge by the discount. */
+  /** Amount knocked off the material charge by the discount. */
   goldDiscount: number;
   /** Making charge before discount. */
   makingGross: number;
+  /** Always "Making charge" (the percentage lives in the maths, not the label). */
   makingLabel: string;
   makingDiscountPct: number;
   /** Amount knocked off making by the discount. */
@@ -74,6 +102,8 @@ export type JewelleryBreakup = {
   making: number;
   /** c — flat stone charge. */
   stone: number;
+  /** Stone line label, e.g. "Stone charge" or "Diamond stone charge". */
+  stoneLabel: string;
   /** a + b + c. */
   subtotal: number;
   gstRate: number;
@@ -116,10 +146,6 @@ export function computeJewelleryPrice(
   const makingDiscountPct = pricing.makingDiscountPct ?? 0;
   const makingDiscount = makingGross * (makingDiscountPct / 100);
   const making = makingGross - makingDiscount;
-  const makingLabel =
-    makingType === 'per_gram'
-      ? `Making (₹${makingValue.toLocaleString('en-IN')}/g)`
-      : `Making (${makingValue}%)`;
 
   // Stone charge is a flat amount entered on the product — add it as-is.
   // Only counts when the field is actually present (else it's just 0).
@@ -132,17 +158,19 @@ export function computeJewelleryPrice(
   const round = (n: number) => Math.round(n);
   return {
     metalLabel: metalLabelFor(key),
+    unit: unitFor(key),
     metalRate: rate,
     metalWeight: weight,
     metalValue: round(metalValue),
     goldDiscountPct,
     goldDiscount: round(goldDiscount),
     makingGross: round(makingGross),
-    makingLabel,
+    makingLabel: 'Making charge',
     makingDiscountPct,
     makingDiscount: round(makingDiscount),
     making: round(making),
     stone: round(stone),
+    stoneLabel: stoneLabelFor(pricing.stoneType),
     subtotal: round(subtotal),
     gstRate: GST_RATE,
     gst: round(gst),

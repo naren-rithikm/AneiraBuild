@@ -290,7 +290,9 @@ export default function PDPView({
               {priceBreakup && (
                 <div className="pdp-metal-summary">
                   <span>{priceBreakup.metalLabel}</span>
-                  <span>{priceBreakup.metalWeight} g</span>
+                  <span>
+                    {priceBreakup.metalWeight} {priceBreakup.unit}
+                  </span>
                 </div>
               )}
             </div>
@@ -398,32 +400,33 @@ export default function PDPView({
                 <ul className="pdp-breakup-rows">
                     <li>
                       <span>
-                        {priceBreakup.metalLabel} ({priceBreakup.metalWeight} g ×{' '}
-                        {inr(priceBreakup.metalRate)}/g)
+                        {priceBreakup.metalLabel} ({priceBreakup.metalWeight}{' '}
+                        {priceBreakup.unit} × {inr(priceBreakup.metalRate)}/
+                        {priceBreakup.unit})
                       </span>
                       <span>{inr(priceBreakup.metalValue)}</span>
                     </li>
                     {priceBreakup.goldDiscount > 0 && (
                       <li className="pdp-breakup-discount">
-                        <span>Gold discount ({priceBreakup.goldDiscountPct}%)</span>
+                        <span>Material discount</span>
                         <span>−{inr(priceBreakup.goldDiscount)}</span>
                       </li>
                     )}
                     {priceBreakup.makingGross > 0 && (
                       <li>
-                        <span>{priceBreakup.makingLabel}</span>
+                        <span>Making charge</span>
                         <span>{inr(priceBreakup.makingGross)}</span>
                       </li>
                     )}
                     {priceBreakup.makingDiscount > 0 && (
                       <li className="pdp-breakup-discount">
-                        <span>Making discount ({priceBreakup.makingDiscountPct}%)</span>
+                        <span>Making discount</span>
                         <span>−{inr(priceBreakup.makingDiscount)}</span>
                       </li>
                     )}
                     {priceBreakup.stone > 0 && (
                       <li>
-                        <span>Stones</span>
+                        <span>{priceBreakup.stoneLabel}</span>
                         <span>{inr(priceBreakup.stone)}</span>
                       </li>
                     )}
@@ -441,8 +444,8 @@ export default function PDPView({
                     </li>
                   </ul>
                 <p className="pdp-breakup-note">
-                  Metal value updates daily with the market rate. Final price is
-                  confirmed at checkout.
+                  Rates update daily with the market. Final price is confirmed at
+                  checkout.
                 </p>
               </div>
             )}

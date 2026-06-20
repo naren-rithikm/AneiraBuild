@@ -63,6 +63,7 @@ const PRICING_METAFIELD_IDS = `
         { namespace: "aneira", key: "stone_charge" }
         { namespace: "aneira", key: "stone_value" }
         { namespace: "aneira", key: "stone_rate" }
+        { namespace: "aneira", key: "stone_type" }
         { namespace: "custom", key: "metal_type" }
         { namespace: "custom", key: "metal_weight_grams" }
         { namespace: "custom", key: "metal_rate" }
@@ -75,6 +76,7 @@ const PRICING_METAFIELD_IDS = `
         { namespace: "custom", key: "stone_charge" }
         { namespace: "custom", key: "stone_value" }
         { namespace: "custom", key: "stone_rate" }
+        { namespace: "custom", key: "stone_type" }
 `;
 
 export const ProductCardFragment = /* GraphQL */ `
