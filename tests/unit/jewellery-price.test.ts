@@ -172,6 +172,28 @@ describe('computeJewelleryPrice', () => {
     expect(computeJewelleryPrice({ metalType: 'platinum', metalWeight: 5 }, RATES)).toBeNull();
   });
 
+  test('rate lookup tolerates label-style metaobject keys (gold_22k_rate, silver_925_rate)', () => {
+    const labelRates = {
+      gold_22k_rate: 13390,
+      gold_18k_rate: 11100,
+      silver_925_rate: 255,
+      platinum_rate: 1000,
+      lab_diamond_rate: 10000,
+    };
+    // Products use clean metal_type values; the metaobject uses label-style keys.
+    expect(
+      computeJewelleryPrice({ metalType: 'gold_22', metalWeight: 2 }, labelRates)!.metalRate
+    ).toBe(13390);
+    expect(
+      computeJewelleryPrice({ metalType: 'silver', metalWeight: 2 }, labelRates)!.metalRate
+    ).toBe(255);
+    // Exact key still wins when present.
+    expect(
+      computeJewelleryPrice({ metalType: 'gold_22', metalWeight: 2 }, { gold_22: 7000, ...labelRates })!
+        .metalRate
+    ).toBe(7000);
+  });
+
   test('explicit metalRate override wins', () => {
     const b = computeJewelleryPrice(
       { metalType: 'gold_22', metalWeight: 4, metalRate: 7500 },

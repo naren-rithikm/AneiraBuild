@@ -76,6 +76,29 @@ function unitFor(key: string): 'g' | 'ct' {
   return /diamond/i.test(key) ? 'ct' : 'g';
 }
 
+/**
+ * Look up a material's rate in the metaobject map, tolerating the key-naming
+ * variants operators use. A product's metal_type (e.g. "gold_22", "silver")
+ * resolves whether the metaobject field key is the clean form ("gold_22",
+ * "silver") OR a label-style form ("gold_22k_rate", "silver_925_rate",
+ * "platinum_rate"). The EXACT key always wins, so this never overrides a value
+ * that's actually present — it only fills in when the clean key is missing.
+ */
+function resolveRate(metalType: string, rates: MetalRates): number | undefined {
+  if (rates[metalType] != null) return rates[metalType];
+  const m = metalType.toLowerCase().trim();
+  const tries: string[] = [`${m}_rate`];
+  const g = /^gold[_-]?(\d+)/.exec(m);
+  if (g) tries.push(`gold_${g[1]}k_rate`, `gold_${g[1]}k`, `gold_${g[1]}_rate`);
+  if (/silver/.test(m)) tries.push('silver_925_rate', 'silver_925', 'silver_rate');
+  if (/platinum/.test(m)) tries.push('platinum_rate', 'platinum_950_rate');
+  if (/diamond/.test(m)) tries.push('lab_diamond_rate', 'diamond_rate', 'diamond');
+  for (const t of tries) {
+    if (rates[t] != null) return rates[t];
+  }
+  return undefined;
+}
+
 function stoneLabelFor(stoneType?: string): string {
   const t = stoneType?.trim();
   // Blank → generic "Stone charge". Set → the type replaces "Stone":
@@ -137,7 +160,7 @@ export function computeJewelleryPrice(
   const key = pricing.metalType?.trim() || DEFAULT_METAL_KEY;
   const override =
     pricing.metalRate != null && pricing.metalRate > 0 ? pricing.metalRate : undefined;
-  const rate = override ?? (rates ? rates[key] : undefined);
+  const rate = override ?? (rates ? resolveRate(key, rates) : undefined);
   if (!rate || rate <= 0) return null;
 
   const metalValue = weight * rate;
