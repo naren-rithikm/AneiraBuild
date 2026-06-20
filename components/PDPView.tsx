@@ -293,6 +293,12 @@ export default function PDPView({
                   <span>
                     {priceBreakup.metalWeight} {priceBreakup.unit}
                   </span>
+                  {priceBreakup.stoneWeight > 0 && (
+                    <span>
+                      {priceBreakup.stoneLabel.replace(/ charge$/i, '')}{' '}
+                      {priceBreakup.stoneWeight} ct
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -320,8 +326,9 @@ export default function PDPView({
               <div className="pdp-variant-meta">
                 <span className="pdp-variant-dot" />
                 <span className="pdp-variant-metal">
-                  {product.specs.find((s) => /metal/i.test(s.label))?.value ??
-                    'Gold'}
+                  {priceBreakup?.metalLabel ??
+                    product.specs.find((s) => /metal/i.test(s.label))?.value ??
+                    product.collection}
                 </span>
                 {selectedSize && (
                   <>
