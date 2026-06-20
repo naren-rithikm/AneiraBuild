@@ -396,13 +396,9 @@ export default function PDPView({
             )}
 
             {priceBreakup && (
-              <details className="pdp-breakup-details">
-                <summary className="pdp-breakup-toggle">
-                  <span>View price breakdown</span>
-                  <span className="pdp-breakup-chevron" aria-hidden="true">⌄</span>
-                </summary>
-                <div className="pdp-breakup">
-                  <ul className="pdp-breakup-rows">
+              <div className="pdp-breakup">
+                <div className="pdp-breakup-head">Price breakdown</div>
+                <ul className="pdp-breakup-rows">
                     <li>
                       <span>
                         {priceBreakup.metalLabel} ({priceBreakup.metalWeight} g ×{' '}
@@ -441,12 +437,11 @@ export default function PDPView({
                       <span>{inr(priceBreakup.total)}</span>
                     </li>
                   </ul>
-                  <p className="pdp-breakup-note">
-                    Metal value updates daily with the market rate. Final price
-                    is confirmed at checkout.
-                  </p>
-                </div>
-              </details>
+                <p className="pdp-breakup-note">
+                  Metal value updates daily with the market rate. Final price is
+                  confirmed at checkout.
+                </p>
+              </div>
             )}
 
             {/* Quantity + buy controls */}
