@@ -86,7 +86,8 @@ export function jewelleryTypeLabel(type: string): string {
   return /s$/i.test(cap) ? cap : `${cap}s`;
 }
 
-/** Distinct jewellery-type filter chips from a product list, sorted by label. */
+/** Distinct jewellery-type filter chips. Keys are `type-<slug>` so they never
+ * collide with collection handles or tags. */
 export function deriveTypeFilters(
   products: FEProduct[]
 ): { key: string; label: string }[] {
@@ -98,7 +99,31 @@ export function deriveTypeFilters(
     if (!bySlug.has(slug)) bySlug.set(slug, t);
   }
   return [...bySlug.entries()]
-    .map(([key, type]) => ({ key, label: jewelleryTypeLabel(type) }))
+    .map(([slug, type]) => ({ key: `type-${slug}`, label: jewelleryTypeLabel(type) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Title-case a tag for display: "best seller" → "Best Seller". */
+export function tagLabel(tag: string): string {
+  return tag
+    .trim()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Distinct tag filter chips from the catalog. Keys are `tag-<tag>`. */
+export function deriveTagFilters(
+  products: FEProduct[]
+): { key: string; label: string }[] {
+  const tags = new Set<string>();
+  for (const p of products) {
+    for (const t of p.tags ?? []) {
+      const v = t.trim().toLowerCase();
+      if (v) tags.add(v);
+    }
+  }
+  return [...tags]
+    .map((t) => ({ key: `tag-${t}`, label: tagLabel(t) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 

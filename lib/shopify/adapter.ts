@@ -339,5 +339,6 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     pricing: parsePricingMetafields(metafieldNodes),
     color: parseColor(p, metafieldNodes),
     jewelleryType: parseJewelleryType(p, metafieldNodes),
+    tags,
   };
 }

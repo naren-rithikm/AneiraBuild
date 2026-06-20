@@ -6,6 +6,7 @@ import {
   loadProductsByCollection,
   loadCollections,
   deriveTypeFilters,
+  deriveTagFilters,
   jewelleryTypeSlug,
 } from '@/lib/catalog-adapter';
 import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
@@ -20,13 +21,10 @@ const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app')
   ''
 );
 
-// 10s ISR so live metal-rate changes reach card prices within ~10s (matches the
-// PDP), while new/edited Shopify products + types still surface automatically.
 export const revalidate = 10;
 
 type Params = { filter: string };
 
-// Legacy internal keys the CMS banner targeting understands.
 const BANNER_KEYS = new Set<CollectionKey>([
   'everyday-gold',
   'bridal-gold',
@@ -41,41 +39,54 @@ function toHandle(filter: string): string {
 
 export async function generateMetadata({ params }: { params: Params }) {
   const products = await loadAllProducts();
-  const typeMatch = deriveTypeFilters(products).find((t) => t.key === params.filter);
-  if (typeMatch) {
-    return {
-      title: `${typeMatch.label} — Aneira`,
-      alternates: { canonical: `/shop/${params.filter}` },
-    };
-  }
-  const collections = await loadCollections();
-  const match = collections.find((c) => c.key === toHandle(params.filter));
+  const chip =
+    deriveTypeFilters(products).find((t) => t.key === params.filter) ??
+    deriveTagFilters(products).find((t) => t.key === params.filter) ??
+    (await loadCollections()).find((c) => c.key === toHandle(params.filter));
   return {
-    title: match ? `${match.label} — Aneira` : 'Collection — Aneira',
+    title: chip ? `${chip.label} — Aneira` : 'Collection — Aneira',
     alternates: { canonical: `/shop/${params.filter}` },
   };
 }
 
 export default async function ShopFilterPage({ params }: { params: Params }) {
   const ctx = getStaticCatalogCtx();
-  const products = await loadAllProducts(ctx);
+  const [products, collections] = await Promise.all([
+    loadAllProducts(ctx),
+    loadCollections(ctx),
+  ]);
+  // Same combined bar as /shop: collections, then tags, then jewellery types.
   const typeFilters = deriveTypeFilters(products);
-  const filters = [{ key: 'all', label: 'All' }, ...typeFilters];
+  const tagFilters = deriveTagFilters(products);
+  const filters = [
+    { key: 'all', label: 'All' },
+    ...collections,
+    ...tagFilters,
+    ...typeFilters,
+  ];
 
   let viewProducts;
   let title: string;
   let bannerKey: CollectionKey | undefined;
 
-  // 1) Jewellery-type collection (ring, chain, necklace…) — the primary grouping.
-  const typeMatch = typeFilters.find((t) => t.key === params.filter);
-  if (typeMatch) {
+  if (params.filter.startsWith('type-')) {
+    // Jewellery-type collection (ring, chain, necklace…).
+    const match = typeFilters.find((t) => t.key === params.filter);
+    if (!match) notFound();
+    const slug = params.filter.slice('type-'.length);
     viewProducts = products.filter(
-      (p) => p.jewelleryType && jewelleryTypeSlug(p.jewelleryType) === typeMatch.key
+      (p) => p.jewelleryType && jewelleryTypeSlug(p.jewelleryType) === slug
     );
-    title = typeMatch.label;
+    title = match.label;
+  } else if (params.filter.startsWith('tag-')) {
+    // Tag collection (signature, bestseller, trending…).
+    const match = tagFilters.find((t) => t.key === params.filter);
+    if (!match) notFound();
+    const tag = params.filter.slice('tag-'.length).toLowerCase();
+    viewProducts = products.filter((p) => (p.tags ?? []).includes(tag));
+    title = match.label;
   } else {
-    // 2) Fall back to a real Shopify collection (e.g. the nav "Lab-Grown" link).
-    const collections = await loadCollections(ctx);
+    // Real Shopify collection (e.g. the nav "Lab-Grown" → lab-diamond).
     const match = collections.find((c) => c.key === toHandle(params.filter));
     if (!match) notFound();
     viewProducts = await loadProductsByCollection(params.filter, ctx);

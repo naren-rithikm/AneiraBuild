@@ -1,6 +1,11 @@
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
-import { loadAllProducts, deriveTypeFilters } from '@/lib/catalog-adapter';
+import {
+  loadAllProducts,
+  loadCollections,
+  deriveTypeFilters,
+  deriveTagFilters,
+} from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import { buildBreadcrumbLd } from '@/lib/seo/jsonld';
 import { safeJsonLd } from '@/lib/cms/sanitize';
@@ -25,10 +30,18 @@ export const revalidate = 10;
 
 export default async function ShopPage() {
   const ctx = getStaticCatalogCtx();
-  const products = await loadAllProducts(ctx);
-  // Collections are driven by jewellery type (Rings, Chains, Necklaces…),
-  // derived live from the products themselves.
-  const filters = [{ key: 'all', label: 'All' }, ...deriveTypeFilters(products)];
+  const [products, collections] = await Promise.all([
+    loadAllProducts(ctx),
+    loadCollections(ctx),
+  ]);
+  // The filter bar combines three sources, in order: Shopify collections,
+  // tags (signature/bestseller/trending…), then jewellery types (Rings…).
+  const filters = [
+    { key: 'all', label: 'All' },
+    ...collections,
+    ...deriveTagFilters(products),
+    ...deriveTypeFilters(products),
+  ];
   const breadcrumbLd = buildBreadcrumbLd(
     [
       { name: 'Home', url: '/' },
