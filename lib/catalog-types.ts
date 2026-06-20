@@ -59,4 +59,7 @@ export type FEProduct = {
    * (metal weight, making charge, stone carat …). Undefined when the product
    * has no weight metafield — PDP then shows the plain Shopify price. */
   pricing?: JewelleryPricing;
+  /** Product colour, if set in Shopify (standard Color taxonomy or a
+   * custom.color text metafield). `hex` is the swatch when available. */
+  color?: { name: string; hex?: string };
 };

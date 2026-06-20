@@ -172,12 +172,32 @@ export const ProductFullFragment = /* GraphQL */ `
         # null. We check BOTH namespaces (aneira + custom) so the breakup still
         # renders when the operator forgets the namespace tweak.
         ${PRICING_METAFIELD_IDS}
+        # Plain-text colour, if the operator uses a simple metafield.
+        { namespace: "custom", key: "color" }
+        { namespace: "custom", key: "colour" }
+        { namespace: "aneira", key: "color" }
       ]
     ) {
       namespace
       key
       value
       type
+    }
+    # Shopify's standard taxonomy colour (Color) — a metaobject reference; we
+    # resolve it to the colour's label + swatch hex for display.
+    colorPattern: metafield(namespace: "shopify", key: "color-pattern") {
+      references(first: 1) {
+        nodes {
+          ... on Metaobject {
+            label: field(key: "label") {
+              value
+            }
+            swatch: field(key: "color") {
+              value
+            }
+          }
+        }
+      }
     }
     seo {
       title

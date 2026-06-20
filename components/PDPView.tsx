@@ -330,6 +330,21 @@ export default function PDPView({
                     product.specs.find((s) => /metal/i.test(s.label))?.value ??
                     product.collection}
                 </span>
+                {product.color && (
+                  <>
+                    <span className="pdp-variant-sep">|</span>
+                    <span className="pdp-variant-color">
+                      {product.color.hex && (
+                        <span
+                          className="pdp-color-dot"
+                          style={{ background: product.color.hex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {product.color.name}
+                    </span>
+                  </>
+                )}
                 {selectedSize && (
                   <>
                     <span className="pdp-variant-sep">|</span>

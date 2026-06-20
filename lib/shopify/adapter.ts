@@ -71,6 +71,18 @@ export type StorefrontProduct = {
    * (e.g. Size, Metal, Karat). Card fragment omits it.
    */
   options?: ShopifyOption[];
+  /**
+   * Shopify's standard "Color" taxonomy metafield, resolved to the colour
+   * metaobject's label + swatch hex. PDP-only.
+   */
+  colorPattern?: {
+    references: {
+      nodes: Array<{
+        label?: { value: string } | null;
+        swatch?: { value: string } | null;
+      }>;
+    };
+  } | null;
 };
 
 /**
@@ -238,6 +250,30 @@ function parsePricingMetafields(
   };
 }
 
+// Resolve a product's colour for display: prefer Shopify's standard "Color"
+// taxonomy (label + swatch hex), else a plain-text custom.color metafield.
+function parseColor(
+  p: StorefrontProduct,
+  metafields: Array<ShopifyMetafield | null>
+): FEProduct['color'] {
+  const ref = p.colorPattern?.references?.nodes?.[0];
+  const label = ref?.label?.value?.trim();
+  if (label) {
+    let hex = ref?.swatch?.value?.trim();
+    if (hex && hex.startsWith('[')) {
+      try {
+        const arr = JSON.parse(hex);
+        if (Array.isArray(arr) && arr.length) hex = String(arr[0]).trim();
+      } catch {
+        /* keep raw */
+      }
+    }
+    return { name: label, hex: hex && /^#?[0-9a-f]{3,8}$/i.test(hex) ? hex : undefined };
+  }
+  const text = mfRaw(metafields, 'color', 'colour', 'metal_color');
+  return text ? { name: text } : undefined;
+}
+
 function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
   return variants.map((v) => ({
     id: v.id,
@@ -286,5 +322,6 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     bestseller: tags.includes('bestseller'),
     rawMetafields: metafieldNodes,
     pricing: parsePricingMetafields(metafieldNodes),
+    color: parseColor(p, metafieldNodes),
   };
 }
