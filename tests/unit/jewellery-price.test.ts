@@ -161,13 +161,15 @@ describe('computeJewelleryPrice', () => {
     expect(b.subtotal).toBe(4 * 7000);
   });
 
-  test('unset / unknown metalType falls back to gold_22', () => {
-    expect(
-      computeJewelleryPrice({ metalWeight: 5 }, RATES)!.metalLabel
-    ).toBe('Gold 22K');
-    expect(
-      computeJewelleryPrice({ metalType: 'Diamond', metalWeight: 5 }, RATES)!.metalRate
-    ).toBe(7000);
+  test('blank metalType falls back to gold_22; a named material is NOT silently priced as gold', () => {
+    // Blank → gold-first default.
+    expect(computeJewelleryPrice({ metalWeight: 5 }, RATES)!.metalLabel).toBe('Gold 22K');
+    // Named material with a matching rate → that material (here silver exists).
+    expect(computeJewelleryPrice({ metalType: 'silver', metalWeight: 5 }, RATES)!.metalLabel).toBe(
+      'Silver'
+    );
+    // Named material with NO matching metaobject rate → null, never gold_22.
+    expect(computeJewelleryPrice({ metalType: 'platinum', metalWeight: 5 }, RATES)).toBeNull();
   });
 
   test('explicit metalRate override wins', () => {

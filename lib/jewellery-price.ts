@@ -127,17 +127,17 @@ export function computeJewelleryPrice(
   const weight = pricing.metalWeight;
   if (!weight || weight <= 0) return null;
 
-  // Resolve the metal rate + its key.
-  let key = DEFAULT_METAL_KEY;
-  if (pricing.metalType && rates && rates[pricing.metalType] != null) {
-    key = pricing.metalType;
-  }
-  const rate =
-    pricing.metalRate != null && pricing.metalRate > 0
-      ? pricing.metalRate
-      : rates
-        ? rates[key]
-        : undefined;
+  // Resolve the material rate + its key.
+  //  - Blank metalType → gold-first default (gold_22).
+  //  - Explicit metalType → use THAT key. We never silently fall back to gold
+  //    for a named material — that mislabels e.g. a silver piece as "Gold 22K"
+  //    and prices it with the gold rate. If the rate is missing from the
+  //    metaobject (and there's no per-product override), return null so the
+  //    misconfiguration is visible (the operator just needs to add the key).
+  const key = pricing.metalType?.trim() || DEFAULT_METAL_KEY;
+  const override =
+    pricing.metalRate != null && pricing.metalRate > 0 ? pricing.metalRate : undefined;
+  const rate = override ?? (rates ? rates[key] : undefined);
   if (!rate || rate <= 0) return null;
 
   const metalValue = weight * rate;
