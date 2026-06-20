@@ -120,6 +120,19 @@ describe('computeJewelleryPrice', () => {
     expect(b.metalValue).toBe(24000); // 2 ct × 12000
   });
 
+  test('metal_type "diamond" resolves to lab_diamond_rate and prices per carat', () => {
+    // A diamond PRODUCT: metal_type=diamond, weight is the carat count.
+    const b = computeJewelleryPrice({ metalType: 'diamond', metalWeight: 2 }, RATES)!;
+    expect(b.metalLabel).toBe('Diamond');
+    expect(b.unit).toBe('ct');
+    expect(b.metalRate).toBe(12000); // RATES.lab_diamond_rate
+    expect(b.metalValue).toBe(24000); // 2 ct × 12000
+    // The clean "lab_diamond_rate" value also works as metal_type.
+    expect(
+      computeJewelleryPrice({ metalType: 'lab_diamond_rate', metalWeight: 2 }, RATES)!.unit
+    ).toBe('ct');
+  });
+
   test('makingLabel is always "Making charge"; stone label follows stoneType', () => {
     const plain = computeJewelleryPrice(
       { metalType: 'gold_22', metalWeight: 5, makingValue: 10, stoneCost: 1000 },
