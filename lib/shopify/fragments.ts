@@ -45,6 +45,38 @@ export const VariantFragment = /* GraphQL */ `
   ${ImageFragment}
 `;
 
+// Per-product jewellery pricing metafields, checked in both the `aneira` and
+// `custom` namespaces. Shared by the card + full product queries so the
+// computed total price is available in product grids AND on the PDP. Each
+// metafield must have Storefront API access enabled in Shopify or it comes
+// back null.
+const PRICING_METAFIELD_IDS = `
+        { namespace: "aneira", key: "metal_type" }
+        { namespace: "aneira", key: "metal_weight_grams" }
+        { namespace: "aneira", key: "metal_rate" }
+        { namespace: "aneira", key: "gold_discount" }
+        { namespace: "aneira", key: "making_type" }
+        { namespace: "aneira", key: "making_value" }
+        { namespace: "aneira", key: "making_discount_pct" }
+        { namespace: "aneira", key: "making_discount" }
+        { namespace: "aneira", key: "stone_cost" }
+        { namespace: "aneira", key: "stone_charge" }
+        { namespace: "aneira", key: "stone_value" }
+        { namespace: "aneira", key: "stone_rate" }
+        { namespace: "custom", key: "metal_type" }
+        { namespace: "custom", key: "metal_weight_grams" }
+        { namespace: "custom", key: "metal_rate" }
+        { namespace: "custom", key: "gold_discount" }
+        { namespace: "custom", key: "making_type" }
+        { namespace: "custom", key: "making_value" }
+        { namespace: "custom", key: "making_discount_pct" }
+        { namespace: "custom", key: "making_discount" }
+        { namespace: "custom", key: "stone_cost" }
+        { namespace: "custom", key: "stone_charge" }
+        { namespace: "custom", key: "stone_value" }
+        { namespace: "custom", key: "stone_rate" }
+`;
+
 export const ProductCardFragment = /* GraphQL */ `
   fragment ProductCardParts on Product {
     id
@@ -73,6 +105,12 @@ export const ProductCardFragment = /* GraphQL */ `
         handle
         title
       }
+    }
+    metafields(identifiers: [${PRICING_METAFIELD_IDS}]) {
+      namespace
+      key
+      value
+      type
     }
   }
   ${MoneyFragment}
@@ -125,32 +163,11 @@ export const ProductFullFragment = /* GraphQL */ `
         { namespace: "aneira", key: "materials" }
         { namespace: "aneira", key: "care" }
         { namespace: "aneira", key: "dispatch_window" }
-        # Price-breakup inputs. Each metafield must have Storefront
-        # access enabled in Shopify or the value comes back null.
-        # We check BOTH namespaces (aneira + custom) so the breakup
-        # still renders when the operator forgets the namespace tweak.
-        { namespace: "aneira", key: "metal_type" }
-        { namespace: "aneira", key: "metal_weight_grams" }
-        { namespace: "aneira", key: "gold_discount" }
-        { namespace: "aneira", key: "making_type" }
-        { namespace: "aneira", key: "making_value" }
-        { namespace: "aneira", key: "making_discount_pct" }
-        { namespace: "aneira", key: "making_discount" }
-        { namespace: "aneira", key: "stone_cost" }
-        { namespace: "aneira", key: "stone_charge" }
-        { namespace: "aneira", key: "stone_value" }
-        { namespace: "aneira", key: "stone_rate" }
-        { namespace: "custom", key: "metal_type" }
-        { namespace: "custom", key: "metal_weight_grams" }
-        { namespace: "custom", key: "gold_discount" }
-        { namespace: "custom", key: "making_type" }
-        { namespace: "custom", key: "making_value" }
-        { namespace: "custom", key: "making_discount_pct" }
-        { namespace: "custom", key: "making_discount" }
-        { namespace: "custom", key: "stone_cost" }
-        { namespace: "custom", key: "stone_charge" }
-        { namespace: "custom", key: "stone_value" }
-        { namespace: "custom", key: "stone_rate" }
+        # Price-breakup inputs (shared with the card query). Each metafield must
+        # have Storefront access enabled in Shopify or the value comes back
+        # null. We check BOTH namespaces (aneira + custom) so the breakup still
+        # renders when the operator forgets the namespace tweak.
+        ${PRICING_METAFIELD_IDS}
       ]
     ) {
       namespace

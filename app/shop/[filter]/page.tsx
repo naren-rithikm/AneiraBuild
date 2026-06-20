@@ -14,10 +14,11 @@ const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app')
   ''
 );
 
-// Re-render at most once a minute so new/edited Shopify products + collections
-// surface automatically. Renders on-demand (no generateStaticParams) so ANY
-// collection created in Shopify is browseable immediately, then edge-cached.
-export const revalidate = 60;
+// 10s ISR so live metal-rate changes reach card prices within ~10s (matches the
+// PDP), while new/edited Shopify products + collections still surface
+// automatically. Renders on-demand (no generateStaticParams) so ANY collection
+// created in Shopify is browseable immediately, then edge-cached.
+export const revalidate = 10;
 
 type Params = { filter: string };
 

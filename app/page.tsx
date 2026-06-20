@@ -14,9 +14,9 @@ import {
 import { cleanCmsHtml } from '@/lib/cms/sanitize';
 import BannerSlot from '@/components/banners/BannerSlot';
 
-// Re-render at most once a minute so Shopify product/tag changes (e.g. adding
-// a `signature` tag) surface here automatically, without a redeploy.
-export const revalidate = 60;
+// 10s ISR so live metal-rate changes (and Shopify product/tag changes) reach
+// the homepage card prices within ~10s, matching the PDP. No redeploy needed.
+export const revalidate = 10;
 
 const StarRow = ({ size = 14 }: { size?: number }) => (
   <>

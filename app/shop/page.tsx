@@ -17,10 +17,11 @@ export const metadata = {
   alternates: { canonical: '/shop' },
 };
 
-// Re-render at most once a minute so new/edited Shopify products + collections
-// appear automatically. Pairs with `getStaticCatalogCtx()` to keep this page
+// 10s ISR so live metal-rate changes reach card prices within ~10s (matches the
+// PDP), while new/edited Shopify products + collections still appear
+// automatically. Pairs with `getStaticCatalogCtx()` to keep this page
 // statically rendered + edge-cached (no `headers()` access).
-export const revalidate = 60;
+export const revalidate = 10;
 
 export default async function ShopPage() {
   const ctx = getStaticCatalogCtx();

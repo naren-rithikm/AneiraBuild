@@ -44,7 +44,7 @@ import {
   type CollectionRef,
 } from '@/lib/shopify/catalog';
 import type { FEProduct } from '@/lib/catalog-types';
-import type { MetalRates } from '@/lib/jewellery-price';
+import { computeJewelleryPrice, type MetalRates } from '@/lib/jewellery-price';
 import { readCms } from '@/lib/cms/store';
 import { cmsToFE } from '@/lib/cms/to-fe';
 
@@ -125,6 +125,26 @@ function mergeCms(base: FEProduct[], cms: FEProduct[]): FEProduct[] {
   return [...cms, ...base.filter((p) => !cmsIds.has(p.id))];
 }
 
+/**
+ * Override each product's display price with its live computed jewellery total
+ * (gold + making + stone + GST) when it carries pricing metafields, fetching
+ * the metal rates once for the whole list. Products without pricing keep their
+ * Shopify price. Used by the grid/card loaders so listings show the same total
+ * as the PDP instead of a raw (often ₹0) Shopify price.
+ */
+async function withComputedPrices(
+  products: FEProduct[],
+  ctx: CatalogRequestContext
+): Promise<FEProduct[]> {
+  if (!products.some((p) => p.pricing)) return products;
+  const rates = await loadMetalRates(ctx);
+  if (!rates) return products;
+  return products.map((p) => {
+    const breakup = computeJewelleryPrice(p.pricing, rates);
+    return breakup ? { ...p, price: breakup.total } : p;
+  });
+}
+
 export async function loadAllProducts(
   ctx: CatalogRequestContext = {}
 ): Promise<FEProduct[]> {
@@ -135,7 +155,7 @@ export async function loadAllProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    return mergeCms(products.map(toFEProduct), cms);
+    return withComputedPrices(mergeCms(products.map(toFEProduct), cms), ctx);
   } catch (err) {
     logger.warn({ err }, 'catalog-adapter: loadAllProducts Shopify failed');
     return cms;
@@ -160,7 +180,7 @@ export async function loadProductsByCollection(
       { first: 100, buyerIp: ctx.buyerIp }
     );
     const nodes = collection?.products.nodes ?? [];
-    return mergeCms(nodes.map(toFEProduct), cms);
+    return withComputedPrices(mergeCms(nodes.map(toFEProduct), cms), ctx);
   } catch (err) {
     logger.warn(
       { err, collectionKey },
@@ -206,7 +226,7 @@ export async function loadSignatureProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    return pad(products.map(toFEProduct));
+    return withComputedPrices(pad(products.map(toFEProduct)), ctx);
   } catch (err) {
     logger.warn({ err }, 'catalog-adapter: loadSignatureProducts Shopify failed');
     return pad([]);
@@ -233,10 +253,11 @@ export async function loadRelatedFor(
       { first: 5, buyerIp: ctx.buyerIp }
     );
     if (collection) {
-      return collection.products.nodes
+      const related = collection.products.nodes
         .map(toFEProduct)
         .filter((p) => p.id !== handle)
         .slice(0, 4);
+      return withComputedPrices(related, ctx);
     }
   } catch (err) {
     logger.warn({ err, handle }, 'catalog-adapter: loadRelatedFor Shopify failed');
