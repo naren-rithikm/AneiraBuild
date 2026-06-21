@@ -63,12 +63,18 @@ export default function ContactForm() {
       <button type="submit" disabled={pending} className="btn btn--primary">
         {pending ? 'Sending…' : 'Send message'}
       </button>
+      {/* Audit A2 — status messages must announce to assistive tech.
+          role=alert + aria-live=polite (WCAG 4.1.3 Status Messages). */}
       {status === 'sent' && (
-        <p className="contact-status sent">
+        <p className="contact-status sent" role="alert" aria-live="polite">
           Thank you — we'll respond within 24 hours.
         </p>
       )}
-      {status === 'error' && error && <p className="contact-status error">{error}</p>}
+      {status === 'error' && error && (
+        <p className="contact-status error" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
