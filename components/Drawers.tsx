@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cartSubtotal, inr, lineKey, useStore, type CartLine } from './StoreProvider';
 import { getProduct } from '@/lib/products';
 
@@ -145,6 +145,28 @@ function DrawerBanner({
   );
 }
 
+/**
+ * Audit S8 — keep the drawer body mounted only while open (plus a brief
+ * tail for the slide-out animation). The aside frame stays in the DOM
+ * for ARIA continuity; only the heavy contents (cart line list,
+ * wishlist items, mobile nav with logo + tel/mailto links) reconcile
+ * when the drawer is actually used. First-paint hydration on every
+ * route skips the drawer body entirely — that was a big chunk of the
+ * "1-3s click lag" before.
+ */
+function useKeepMounted(open: boolean, tailMs = 420): boolean {
+  const [keep, setKeep] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setKeep(true);
+      return;
+    }
+    const id = setTimeout(() => setKeep(false), tailMs);
+    return () => clearTimeout(id);
+  }, [open, tailMs]);
+  return keep;
+}
+
 export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload | null }) {
   const {
     drawer,
@@ -199,6 +221,13 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
   const cartHidden = drawer !== 'cart';
   const wishlistHidden = drawer !== 'wishlist';
 
+  // Audit S8 — body-gate flags. Each drawer's inner content renders
+  // only when actually used (plus a brief tail for the close
+  // animation). The aside frame itself stays in the DOM.
+  const renderMobile = useKeepMounted(drawer === 'mobile');
+  const renderCart = useKeepMounted(drawer === 'cart');
+  const renderWishlist = useKeepMounted(drawer === 'wishlist');
+
   return (
     <>
       <aside
@@ -208,33 +237,37 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
         // React 18+ supports `inert` natively; pass as string to satisfy DOM.
         {...(mobileHidden ? { inert: '' as unknown as boolean } : {})}
       >
-        <div className="drawer-mobile-head">
-          <Link href="/" onClick={closeDrawers} className="logo" aria-label="Aneira">
-            <span className="logo-img logo-img--drawer" />
-          </Link>
-          <button
-            type="button"
-            ref={mobileCloseRef}
-            className="drawer-mobile-close"
-            onClick={closeDrawers}
-            aria-label="Close"
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M3 3l14 14M3 17 17 3" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
-          </button>
-        </div>
-        <nav className="drawer-mobile-nav">
-          <Link href="/shop" onClick={closeDrawers}>Collections</Link>
-          <Link href="/shop/lab-diamond" onClick={closeDrawers}><em>Lab-Grown</em></Link>
-          <Link href="/#story" onClick={closeDrawers}>Story</Link>
-          <Link href="/#atelier-section" onClick={closeDrawers}>Atelier</Link>
-          <Link href="/#trust-section" onClick={closeDrawers}>Trust</Link>
-        </nav>
-        <div className="drawer-mobile-foot">
-          <a href="tel:+919000000000">+91 90000 00000</a>
-          <a href="mailto:hello@aneira.co">hello@aneira.co</a>
-        </div>
+        {renderMobile && (
+          <>
+            <div className="drawer-mobile-head">
+              <Link href="/" onClick={closeDrawers} className="logo" aria-label="Aneira">
+                <span className="logo-img logo-img--drawer" />
+              </Link>
+              <button
+                type="button"
+                ref={mobileCloseRef}
+                className="drawer-mobile-close"
+                onClick={closeDrawers}
+                aria-label="Close"
+              >
+                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3 3l14 14M3 17 17 3" stroke="currentColor" strokeWidth="1.2" />
+                </svg>
+              </button>
+            </div>
+            <nav className="drawer-mobile-nav">
+              <Link href="/shop" onClick={closeDrawers}>Collections</Link>
+              <Link href="/shop/lab-diamond" onClick={closeDrawers}><em>Lab-Grown</em></Link>
+              <Link href="/#story" onClick={closeDrawers}>Story</Link>
+              <Link href="/#atelier-section" onClick={closeDrawers}>Atelier</Link>
+              <Link href="/#trust-section" onClick={closeDrawers}>Trust</Link>
+            </nav>
+            <div className="drawer-mobile-foot">
+              <a href="tel:+919000000000">+91 90000 00000</a>
+              <a href="mailto:hello@aneira.co">hello@aneira.co</a>
+            </div>
+          </>
+        )}
       </aside>
 
       <aside
@@ -244,6 +277,8 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
         aria-hidden={cartHidden}
         {...(cartHidden ? { inert: '' as unknown as boolean } : {})}
       >
+        {renderCart && (
+        <>
         <div className="drawer-side-head">
           <h3>Cart</h3>
           <span className="count">{cartQty + (cartQty === 1 ? ' item' : ' items')}</span>
@@ -383,6 +418,8 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
             <p className="cart-note">Secure checkout · GST inclusive · Insured shipping</p>
           </div>
         )}
+        </>
+        )}
       </aside>
 
       <aside
@@ -392,6 +429,8 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
         aria-hidden={wishlistHidden}
         {...(wishlistHidden ? { inert: '' as unknown as boolean } : {})}
       >
+        {renderWishlist && (
+        <>
         <div className="drawer-side-head">
           <h3>Wishlist</h3>
           <span className="count">{wishlist.size} saved</span>
@@ -474,6 +513,8 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
             })
           )}
         </div>
+        </>
+        )}
       </aside>
 
       <div

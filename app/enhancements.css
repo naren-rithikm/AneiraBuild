@@ -1047,3 +1047,44 @@ html { scroll-behavior: smooth; }
   .price-breakup-table td { padding: 10px 8px; }
   .price-breakup-table .pb-col-component { min-width: 110px; }
 }
+
+/* ====== AUDIT S9 — SHOP FILTER GROUPS ======
+   Grouping headers + horizontal scroll on mobile so the combined chip
+   bag (Collections + Tags + Types) reads as 3 hierarchical rows
+   instead of one ragged wrap. */
+.filter-group {
+  margin-bottom: 12px;
+}
+.filter-group:last-child {
+  margin-bottom: 0;
+}
+.filter-group-label {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--muted, #6B6B6B);
+  margin-bottom: 8px;
+  padding-left: 2px;
+}
+/* On wide viewports keep the existing wrap behaviour. On phones, the
+   row scrolls horizontally with snap so each chip lands cleanly and
+   the row stays one line tall (not three). */
+@media (max-width: 768px) {
+  .filter-group .filter-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    /* Hide the scrollbar but keep the scroll. Safari + Firefox + Chromium. */
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .filter-group .filter-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-group .filter-chips > * {
+    scroll-snap-align: start;
+    flex: 0 0 auto;
+  }
+}
