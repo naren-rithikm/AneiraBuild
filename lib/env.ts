@@ -69,10 +69,43 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
 
-    // Resend (enquiry form emails only; order emails handled by Shopify)
+    // Resend (enquiry form emails + Tax Invoice emails for paid orders)
     RESEND_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().email().optional(),
     EMAIL_NOTIFY_TO: z.string().email().optional(),
+
+    // ── GST Tax Invoice (CGST Rule 46) ──
+    // Seller block printed on every invoice. All required by Rule 46(a-c).
+    // GSTIN is a 15-character alphanumeric (2-state-code + 10-PAN + entity
+    // + Z + checksum). State code must match GSTIN's first two chars.
+    INVOICE_SELLER_GSTIN: z
+      .string()
+      .regex(
+        /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
+        'GSTIN must be 15 chars in CGST Rule 46(a) format'
+      )
+      .optional(),
+    INVOICE_SELLER_LEGAL_NAME: z.string().min(1).optional(),
+    INVOICE_SELLER_ADDRESS_LINE1: z.string().min(1).optional(),
+    INVOICE_SELLER_ADDRESS_LINE2: z.string().min(1).optional(),
+    INVOICE_SELLER_CITY: z.string().min(1).optional(),
+    INVOICE_SELLER_STATE: z.string().min(1).optional(),
+    INVOICE_SELLER_STATE_CODE: z
+      .string()
+      .regex(/^[0-9]{2}$/, 'State code is 2 digits (TN = 33)')
+      .optional(),
+    INVOICE_SELLER_PIN: z.string().regex(/^[0-9]{6}$/).optional(),
+    // Numbering: `<PREFIX>/<FY>/<seq>`. FY is auto-derived (2026-27 etc).
+    // Operator can override the prefix or override the entire pattern via
+    // INVOICE_NUMBER_PREFIX. Default keeps it short + brandable.
+    INVOICE_NUMBER_PREFIX: z.string().min(1).default('ANE'),
+    // Default HSN code for line items. 7113 = articles of jewellery
+    // (gold/silver/platinum) under the GST Customs Tariff.
+    INVOICE_HSN_CODE: z.string().regex(/^[0-9]{4,8}$/).default('7113'),
+    // Supabase Storage private bucket where rendered invoice PDFs live.
+    // Created via Supabase Dashboard before first run; signed URLs are
+    // generated per /account/orders/[id] view, 10-minute expiry.
+    INVOICE_STORAGE_BUCKET: z.string().min(1).default('invoices'),
 
     // Shiprocket — serviceability + COD eligibility. Optional in dev.
     SHIPROCKET_EMAIL: z.string().email().optional(),
@@ -142,6 +175,17 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_NOTIFY_TO: process.env.EMAIL_NOTIFY_TO,
+    INVOICE_SELLER_GSTIN: process.env.INVOICE_SELLER_GSTIN,
+    INVOICE_SELLER_LEGAL_NAME: process.env.INVOICE_SELLER_LEGAL_NAME,
+    INVOICE_SELLER_ADDRESS_LINE1: process.env.INVOICE_SELLER_ADDRESS_LINE1,
+    INVOICE_SELLER_ADDRESS_LINE2: process.env.INVOICE_SELLER_ADDRESS_LINE2,
+    INVOICE_SELLER_CITY: process.env.INVOICE_SELLER_CITY,
+    INVOICE_SELLER_STATE: process.env.INVOICE_SELLER_STATE,
+    INVOICE_SELLER_STATE_CODE: process.env.INVOICE_SELLER_STATE_CODE,
+    INVOICE_SELLER_PIN: process.env.INVOICE_SELLER_PIN,
+    INVOICE_NUMBER_PREFIX: process.env.INVOICE_NUMBER_PREFIX,
+    INVOICE_HSN_CODE: process.env.INVOICE_HSN_CODE,
+    INVOICE_STORAGE_BUCKET: process.env.INVOICE_STORAGE_BUCKET,
     SHIPROCKET_EMAIL: process.env.SHIPROCKET_EMAIL,
     SHIPROCKET_PASSWORD: process.env.SHIPROCKET_PASSWORD,
     SHIPROCKET_TOKEN_TTL_MS: process.env.SHIPROCKET_TOKEN_TTL_MS,

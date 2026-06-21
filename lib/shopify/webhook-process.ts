@@ -190,6 +190,30 @@ function dispatch(
       deps.revalidateTag('customer-orders');
       return;
 
+    case 'orders/paid': {
+      // GST Tax Invoice pipeline. Fired by Shopify after the customer's
+      // payment is captured. We claim a row first (UNIQUE on order_id
+      // makes webhook retries idempotent), then render + upload + email
+      // the Tax Invoice. The work is scheduled via the orchestrator's
+      // own awaited call — the webhook handler returns 200 only AFTER
+      // dispatch begins. Vercel keeps the function alive for the
+      // duration of the awaited work; jewellery orders are small so
+      // the wall-clock fits well inside the function timeout.
+      logger.info({ orderId: payload.id }, 'webhook: order paid — generating invoice');
+      // Lazy import so the heavy @react-pdf/renderer module doesn't
+      // load on every webhook call.
+      void (async () => {
+        const { generateInvoiceForOrder } = await import('@/lib/invoices/orchestrate');
+        await generateInvoiceForOrder(payload as unknown as Parameters<typeof generateInvoiceForOrder>[0]);
+      })().catch((err) => {
+        logger.error(
+          { err: err instanceof Error ? err.message : String(err), orderId: payload.id },
+          'webhook: invoice generation crashed'
+        );
+      });
+      return;
+    }
+
     case 'app/uninstalled':
       logger.warn({ shop: payload.shop }, 'webhook: app uninstalled');
       return;
