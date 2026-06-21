@@ -328,10 +328,15 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                   key={key}
                 >
                   {display.imageUrl && (
+                    // Audit A11 — image is mouse convenience for nav; the
+                    // .cart-line-name below carries role=link + keyboard
+                    // handler. Marking image aria-hidden avoids SR
+                    // duplicate "image, name, link name" announcement.
                     <Image
                       className="cart-line-img"
                       src={display.imageUrl}
-                      alt={display.name}
+                      alt=""
+                      aria-hidden="true"
                       width={80}
                       height={100}
                       sizes="80px"
@@ -474,7 +479,8 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                     <Image
                       className="wishlist-line-img"
                       src={p.images[0]}
-                      alt={p.name}
+                      alt=""
+                      aria-hidden="true"
                       width={80}
                       height={100}
                       sizes="80px"
@@ -483,9 +489,21 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                   )}
                   <div className="wishlist-line-info">
                     <div>
+                      {/* Audit A1 — was a div with onClick, unreachable by
+                          keyboard / SR. Now a role=link with Enter/Space
+                          handler. Image alongside is now aria-hidden (it's
+                          decorative; SR users navigate via this name). */}
                       <div
                         className="wishlist-line-name cart-line-name"
+                        role="link"
+                        tabIndex={0}
                         onClick={() => goToProduct(p.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            goToProduct(p.id);
+                          }
+                        }}
                       >
                         {p.name}
                       </div>

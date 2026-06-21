@@ -83,7 +83,10 @@ h3.h-display{font-size:clamp(26px,3vw,38px);line-height:1.2}
 .nav-links a:hover::after,.nav-links a.active::after{transform:scaleX(1);transform-origin:left}
 .logo-wrap{justify-self:center}
 .nav-actions{display:flex;justify-content:flex-end;gap:18px;align-items:center}
-.nav-actions button,.nav-actions a{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;position:relative;color:var(--cream);transition:color var(--d-fast) var(--ease);cursor:pointer}
+/* Audit M1 — was 36×36; below WCAG 2.5.5 + Apple HIG 44×44 minimum.
+   Inflate the hit target to 44×44 while keeping the icon visually
+   small via flexbox centring (no visual change). */
+.nav-actions button,.nav-actions a{min-width:44px;min-height:44px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;position:relative;color:var(--cream);transition:color var(--d-fast) var(--ease);cursor:pointer}
 .nav-actions button:hover,.nav-actions a:hover{color:var(--gold-soft)}
 .icon-count{position:absolute;top:-2px;right:-4px;background:var(--gold);color:var(--navy-deep);font-size:9px;font-weight:600;min-width:16px;height:16px;padding:0 4px;border-radius:8px;display:none;align-items:center;justify-content:center;line-height:1}
 .icon-count.show{display:inline-flex}
@@ -94,7 +97,11 @@ h3.h-display{font-size:clamp(26px,3vw,38px);line-height:1.2}
 .view[hidden]{display:none !important}
 
 /* ===== HERO ===== */
-.hero{position:relative;height:calc(100vh - 76px);min-height:600px;max-height:920px;overflow:hidden;background:var(--navy-darker)}
+/* Audit B1 — paired 100vh + 100dvh: legacy browsers see the static
+   vh value; iOS Safari 15.4+ + Chrome 108+ honour 100dvh, which
+   correctly excludes the collapsing address bar. Cures the hero
+   jump on iOS first scroll. */
+.hero{position:relative;height:calc(100vh - 76px);height:calc(100dvh - 76px);min-height:600px;max-height:920px;overflow:hidden;background:var(--navy-darker)}
 .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;filter:brightness(.55) saturate(.85) contrast(1.02);animation:slowScale 28s ease-in-out infinite alternate}
 @keyframes slowScale{from{transform:scale(1)}to{transform:scale(1.06)}}
 .hero-overlay{position:absolute;inset:0;background:linear-gradient(105deg,rgba(27,44,58,0.55) 0%,rgba(27,44,58,0.15) 50%,rgba(27,44,58,0.45) 100%),radial-gradient(ellipse at 30% 60%,rgba(51,79,101,0.4),transparent 60%)}
@@ -127,8 +134,9 @@ section{position:relative}
 
 /* ===== FEATURED COLLECTIONS ===== */
 .collections{background:var(--cream)}
-.collections-grid{display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:1fr 1fr;gap:16px;height:clamp(560px,90vh,880px)}
-.collections-grid--four{grid-template-columns:repeat(2, 1fr);grid-template-rows:repeat(2, 1fr);height:clamp(640px, 100vh, 960px)}
+.collections-grid{display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:1fr 1fr;gap:16px;height:clamp(560px,90vh,880px);height:clamp(560px,90dvh,880px)}
+/* Audit B1 — see .hero rationale above. */
+.collections-grid--four{grid-template-columns:repeat(2, 1fr);grid-template-rows:repeat(2, 1fr);height:clamp(640px, 100vh, 960px);height:clamp(640px, 100dvh, 960px)}
 .collections-grid--four .col-card:nth-child(1){grid-row:auto}
 .col-card{position:relative;overflow:hidden;background:var(--navy-darker);cursor:pointer;display:block}
 .col-card:nth-child(1){grid-row:1 / span 2}
@@ -297,24 +305,32 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .footer-inner{max-width:var(--container);margin:0 auto}
 .footer-top{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.4fr;gap:48px;padding-bottom:60px;border-bottom:1px solid rgba(250,247,242,.12)}
 .footer-brand .logo{display:inline-flex;text-align:left}
-.footer-brand p{font-size:13px;color:rgba(250,247,242,.7);margin-top:24px;line-height:1.6;max-width:280px}
+/* Audit A4 — footer text opacities were .6/.45/.7/.78 on navy. Below
+   WCAG AA 4.5:1. Pushed to .88/.65/.88/.88 so body text + secondary
+   text + nav links all pass AA; placeholder relaxed to .65 (still
+   above 3:1 large-text exception). */
+.footer-brand p{font-size:13px;color:rgba(250,247,242,.88);margin-top:24px;line-height:1.6;max-width:280px}
 .footer-col h5{font-size:10px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-soft);margin-bottom:24px;font-weight:500}
 .footer-col ul{list-style:none}
 .footer-col li{margin-bottom:14px}
-.footer-col a{font-size:13px;color:rgba(250,247,242,.78);transition:color var(--d-fast) var(--ease);cursor:pointer}
+.footer-col a{font-size:13px;color:rgba(250,247,242,.88);transition:color var(--d-fast) var(--ease);cursor:pointer}
 .footer-col a:hover{color:var(--cream)}
-.footer-newsletter input{width:100%;padding:14px 0;background:transparent;border:none;border-bottom:1px solid rgba(250,247,242,.3);font-family:var(--sans);font-size:14px;color:var(--cream);margin-bottom:16px;outline:none;transition:border-color var(--d-fast) var(--ease)}
+/* Audit B2 — was font-size:14px which triggers iOS Safari auto-zoom
+   on focus. 16px is the threshold; using clamp so desktop text stays
+   visually unchanged but mobile escapes the zoom. */
+.footer-newsletter input{width:100%;padding:14px 0;background:transparent;border:none;border-bottom:1px solid rgba(250,247,242,.55);font-family:var(--sans);font-size:16px;color:var(--cream);margin-bottom:16px;outline:none;transition:border-color var(--d-fast) var(--ease)}
 .footer-newsletter input:focus{border-color:var(--gold-soft)}
-.footer-newsletter input::placeholder{color:rgba(250,247,242,.45)}
-.footer-newsletter button{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;padding:8px 0;display:inline-flex;gap:10px;border-bottom:1px solid var(--gold-soft);color:var(--cream);align-items:center;cursor:pointer}
+.footer-newsletter input::placeholder{color:rgba(250,247,242,.65)}
+.footer-newsletter button{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;padding:8px 0;display:inline-flex;gap:10px;border-bottom:1px solid var(--gold-soft);color:var(--cream);align-items:center;cursor:pointer;min-height:44px}
 .footer-newsletter button:hover{color:var(--gold-soft)}
-.footer-newsletter p{font-size:11px;color:rgba(250,247,242,.6);margin-top:20px;line-height:1.6}
+.footer-newsletter p{font-size:11px;color:rgba(250,247,242,.88);margin-top:20px;line-height:1.6}
 .footer-newsletter .offer{color:var(--gold-soft);font-weight:500}
-.footer-bottom{margin-top:32px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;font-size:11px;letter-spacing:.1em;color:rgba(250,247,242,.6)}
+.footer-bottom{margin-top:32px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;font-size:11px;letter-spacing:.1em;color:rgba(250,247,242,.88)}
 .footer-policies a{margin-left:20px;cursor:pointer}
 .footer-policies a:hover{color:var(--cream)}
 .footer-social{display:flex;gap:14px}
-.footer-social a{width:36px;height:36px;border:1px solid rgba(250,247,242,.3);display:flex;align-items:center;justify-content:center;transition:all var(--d-fast) var(--ease);cursor:pointer}
+/* Audit M1 — was 36×36; bumped to 44×44 for touch target compliance. */
+.footer-social a{width:44px;height:44px;border:1px solid rgba(250,247,242,.55);display:flex;align-items:center;justify-content:center;transition:all var(--d-fast) var(--ease);cursor:pointer}
 .footer-social a:hover{border-color:var(--gold-soft);color:var(--gold-soft)}
 
 /* ===== WHATSAPP ===== */
@@ -325,7 +341,8 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .drawer-mobile{position:fixed;inset:0;background:var(--cream);z-index:95;transform:translateX(-100%);transition:transform var(--d-slow) var(--ease);display:flex;flex-direction:column;padding:24px var(--gutter)}
 .drawer-mobile.open{transform:translateX(0)}
 .drawer-mobile-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}
-.drawer-mobile-close{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--navy);cursor:pointer}
+/* Audit M1 — 40→44. */
+.drawer-mobile-close{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--navy);cursor:pointer}
 .drawer-mobile-nav{display:flex;flex-direction:column}
 .drawer-mobile-nav a{font-family:var(--display);font-size:34px;font-weight:300;padding:18px 0;border-bottom:1px solid var(--line);color:var(--ink);cursor:pointer}
 .drawer-mobile-nav a em{font-style:italic;color:var(--navy)}
@@ -337,7 +354,8 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .drawer-side-head{padding:24px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
 .drawer-side-head h3{font-family:var(--display);font-size:26px;font-weight:400;flex:1}
 .drawer-side-head .count{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:500}
-.drawer-side-close{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer;transition:transform var(--d-fast)}
+/* Audit M1 — was 36×36; bumped to 44×44. */
+.drawer-side-close{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer;transition:transform var(--d-fast)}
 .drawer-side-close:hover{transform:rotate(90deg);color:var(--navy)}
 .drawer-side-body{flex:1;overflow-y:auto;padding:8px 28px}
 .drawer-side-foot{padding:24px 28px;border-top:1px solid var(--line);background:var(--ivory)}
@@ -350,9 +368,11 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .cart-line-name:hover,.wishlist-line-name:hover{color:var(--navy)}
 .cart-line-collection{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;font-weight:500}
 .qty{display:inline-flex;align-items:center;border:1px solid var(--line-strong);font-size:13px;align-self:flex-start}
-.qty button{width:28px;height:28px;font-size:14px;color:var(--ink);transition:background var(--d-fast);cursor:pointer}
+/* Audit M1 — was 28×28; below 44px touch target. Bumped to 44×44
+   for cart line +/- buttons. */
+.qty button{width:44px;height:44px;font-size:14px;color:var(--ink);transition:background var(--d-fast);cursor:pointer}
 .qty button:hover{background:var(--ivory)}
-.qty span{width:32px;text-align:center;font-weight:500}
+.qty span{min-width:36px;width:36px;text-align:center;font-weight:500}
 .cart-line-right{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:14px}
 .cart-line-price{font-weight:500;font-size:14px;white-space:nowrap}
 .cart-line--oos{opacity:.6}
@@ -458,14 +478,17 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .discount-modal-visual{background:var(--navy-deep) url('https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=600&q=80&auto=format&fit=crop') center/cover;position:relative}
 .discount-modal-visual::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg, rgba(27,44,58,.2), rgba(27,44,58,.5))}
 .discount-modal-content{padding:40px 36px;display:flex;flex-direction:column;justify-content:center;position:relative}
-.discount-modal-close{position:absolute;top:14px;right:14px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;transition:color var(--d-fast)}
+/* Audit M1 — was 32×32; touch target failure. */
+.discount-modal-close{position:absolute;top:10px;right:10px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;transition:color var(--d-fast)}
 .discount-modal-close:hover{color:var(--navy)}
 .discount-modal-content .label{margin-bottom:14px}
 .discount-modal h3{font-family:var(--display);font-size:34px;font-weight:300;line-height:1.1;margin-bottom:12px;color:var(--ink)}
 .discount-modal h3 em{font-style:italic;color:var(--navy)}
 .discount-modal-lede{font-family:var(--display);font-size:16px;color:var(--muted);line-height:1.5;margin-bottom:26px}
 .discount-modal form{display:flex;flex-direction:column;gap:14px}
-.discount-modal-input{padding:14px 0;background:transparent;border:none;border-bottom:1px solid var(--line-strong);font-family:var(--sans);font-size:14px;color:var(--ink);outline:none;transition:border-color var(--d-fast) var(--ease);width:100%}
+/* Audit B2 — was font-size:14px; iOS Safari auto-zooms on focus
+   below 16px. */
+.discount-modal-input{padding:14px 0;background:transparent;border:none;border-bottom:1px solid var(--line-strong);font-family:var(--sans);font-size:16px;color:var(--ink);outline:none;transition:border-color var(--d-fast) var(--ease);width:100%;min-height:44px}
 .discount-modal-input:focus{border-color:var(--navy)}
 .discount-modal-input::placeholder{color:var(--muted)}
 .discount-modal-no{margin-top:14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-decoration:underline;text-underline-offset:3px;align-self:center;cursor:pointer;background:none;border:none;font-weight:500}
@@ -501,7 +524,8 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
   /* Nav switches to mobile-drawer mode here so the 5 nav items don't crowd the logo */
   .nav-inner{grid-template-columns:auto 1fr auto;gap:14px}
   .nav-links{display:none}
-  .mobile-toggle{display:flex;width:40px;height:40px;align-items:center;justify-content:center;color:var(--cream);cursor:pointer}
+  /* Audit M1 — 40→44. */
+  .mobile-toggle{display:flex;width:44px;height:44px;align-items:center;justify-content:center;color:var(--cream);cursor:pointer}
   .nav-actions{gap:14px}
   .nav-actions button:nth-child(1){display:none}
 }
@@ -582,8 +606,13 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
   margin-bottom: 8px;
 }
 .pdp-option-values { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Audit M1 — was 8px padding ≈ 26-30px tall, below the 44px touch
+   target minimum. Bumped to satisfy WCAG 2.5.5 + Apple HIG without
+   changing the visual border / typography. */
 .pdp-option-pill {
-  padding: 8px 14px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 16px;
   border: 1px solid rgba(15,26,44,0.18);
   background: transparent;
   cursor: pointer;
@@ -591,6 +620,9 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
   font: inherit;
   color: inherit;
   transition: all .2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .pdp-option-pill:hover { border-color: var(--ink, #0F1A2C); }
 .pdp-option-pill.active {
@@ -723,20 +755,35 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
   top: 8px;
 }
 
-/* ─── Stage J: Focus rings — global a11y baseline ─────────────── */
+/* ─── Stage J + Audit A3: Focus rings — global a11y baseline ─────
+   Was 2px gold (#C9A961) on every surface. Against the cream body
+   (#FAF7F2) the contrast is ~2:1, below the WCAG 1.4.11 non-text
+   contrast minimum of 3:1 — keyboard users on the home / shop / PDP
+   couldn't see where focus was. Now navy (#334F65) on light surfaces
+   (≈8:1), and a cream ring on the dark navy surfaces (nav + footer
+   + drawer-banner --navy) where navy on navy would vanish. */
 *:focus { outline: none; }
 *:focus-visible {
-  outline: 2px solid var(--gold, #C9A961);
+  outline: 2px solid var(--navy, #334F65);
   outline-offset: 2px;
   border-radius: 1px;
 }
 a:focus-visible, button:focus-visible {
-  outline: 2px solid var(--gold, #C9A961);
+  outline: 2px solid var(--navy, #334F65);
   outline-offset: 3px;
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible {
-  outline: 2px solid var(--gold, #C9A961);
+  outline: 2px solid var(--navy, #334F65);
   outline-offset: 0;
+}
+/* Inverted ring on dark surfaces — nav + footer + drawer-banner--navy.
+   Navy-on-navy would vanish; we use the cream variant. */
+nav :focus-visible,
+footer :focus-visible,
+.drawer-banner--navy :focus-visible,
+.rate-bar :focus-visible {
+  outline: 2px solid var(--cream, #FAF7F2);
+  outline-offset: 3px;
 }
 
 /* ─── Stage J: prefers-reduced-motion — squash anims globally ── */

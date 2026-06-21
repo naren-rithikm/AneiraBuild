@@ -106,12 +106,17 @@ export default function BookingForm() {
       <button type="submit" disabled={pending} className="btn btn--primary">
         {pending ? 'Sending…' : 'Request viewing'}
       </button>
+      {/* Audit A2 — status messages must announce to assistive tech. */}
       {status === 'sent' && (
-        <p className="contact-status sent">
+        <p className="contact-status sent" role="alert" aria-live="polite">
           Thank you — we'll confirm your viewing within 24 hours.
         </p>
       )}
-      {status === 'error' && error && <p className="contact-status error">{error}</p>}
+      {status === 'error' && error && (
+        <p className="contact-status error" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

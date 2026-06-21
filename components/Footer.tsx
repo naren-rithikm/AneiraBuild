@@ -55,14 +55,17 @@ export default function Footer() {
           <div className="footer-col footer-newsletter">
             <h5>Stay in Touch</h5>
             {subscribed ? (
-              <>
+              /* Audit A2 — wrap the post-submit confirmation in a polite
+                 live region so SR users hear the success after the form
+                 unmounts. */
+              <div role="status" aria-live="polite">
                 <h5 style={{ color: 'var(--gold-soft)' }}>You&apos;re in.</h5>
                 <p style={{ marginTop: 16, color: 'rgba(250,247,242,.85)', fontSize: 14, lineHeight: 1.6 }}>
                   Your 10% off code{' '}
                   <strong style={{ color: 'var(--cream)', letterSpacing: '.18em' }}>ANEIRA10</strong>{' '}
                   is on its way. Look for our first quiet letter on Sunday.
                 </p>
-              </>
+              </div>
             ) : (
               <>
                 <form
