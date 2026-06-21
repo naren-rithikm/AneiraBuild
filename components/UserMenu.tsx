@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function UserMenu({
   firstName,
@@ -11,12 +11,30 @@ export default function UserMenu({
   email: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const display = firstName?.trim() || email?.split('@')[0] || 'Account';
+
+  // Audit A6 — Esc to close. Click-outside was already handled by the
+  // nav-user-overlay below. Restore focus to the trigger on close so
+  // a keyboard user keeps their place in the tab order.
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   return (
     <div className="nav-user-wrap">
       <button
         type="button"
+        ref={triggerRef}
         className="nav-user"
         aria-haspopup="menu"
         aria-expanded={open}

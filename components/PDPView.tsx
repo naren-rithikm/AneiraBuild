@@ -238,15 +238,23 @@ export default function PDPView({
               )}
             </div>
             {imgCount > 1 && (
-              <div className="pdp-thumbs" role="tablist" aria-label="Product images">
+              // Audit A9 — was role=tablist + role=tab + aria-selected.
+              // Implementing the full WAI-ARIA tablist pattern needs
+              // arrow-key roving tabindex + role=tabpanel siblings; the
+              // shortcut version we had announces "selected" without
+              // delivering the keyboard contract SR users then expect.
+              // Strip the tab roles entirely — these are buttons that
+              // change the main image; aria-pressed conveys the active
+              // state under the well-supported toggle-button pattern.
+              <div className="pdp-thumbs" aria-label="Product image thumbnails">
                 {product.images.map((img, i) => (
                   <button
                     key={i}
+                    type="button"
                     className={'pdp-thumb' + (activeImg === i ? ' active' : '')}
                     onClick={() => setActiveImg(i)}
                     aria-label={`View image ${i + 1}`}
-                    aria-selected={activeImg === i}
-                    role="tab"
+                    aria-pressed={activeImg === i}
                   >
                     <Image
                       src={img}
@@ -316,7 +324,12 @@ export default function PDPView({
 
             {(descriptionHtml || product.description) && (
               <section className="pdp-section">
-                <h3 className="pdp-section-title">Description</h3>
+                {/* Audit A8 — was h3 directly under the product-name h1.
+                    Skipped h2 fails WCAG 2.4.1 (Headings & Labels).
+                    Description is the first section under the name; it
+                    is the h2. Subsequent sections (Jewellery Care,
+                    Specifications, Atelier Care) stay at h3. */}
+                <h2 className="pdp-section-title">Description</h2>
                 {descriptionHtml ? (
                   <div
                     className="pdp-desc pdp-desc--rich"

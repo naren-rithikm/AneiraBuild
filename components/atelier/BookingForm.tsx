@@ -7,6 +7,11 @@ export default function BookingForm() {
   const [pending, startTransition] = useTransition();
   const [status, setStatus] = useState<'idle' | 'sent' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
+  // Audit B3 — selected state was driven by CSS `:has(input:checked)`
+  // which Safari pre-15.4 / Firefox <121 do not support. Tracking the
+  // selected visit-type in component state lets us apply a `.checked`
+  // class to the label directly — works on every browser.
+  const [visitType, setVisitType] = useState<'in-store' | 'video-call' | 'home-visit'>('in-store');
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -31,21 +36,36 @@ export default function BookingForm() {
       <fieldset>
         <legend>Visit type</legend>
         <div className="visit-type-row">
-          <label>
+          <label className={visitType === 'in-store' ? 'checked' : undefined}>
             <input
               type="radio"
               name="visitType"
               value="in-store"
-              defaultChecked
+              checked={visitType === 'in-store'}
+              onChange={() => setVisitType('in-store')}
               required
             />{' '}
             In-store
           </label>
-          <label>
-            <input type="radio" name="visitType" value="video-call" /> Video call
+          <label className={visitType === 'video-call' ? 'checked' : undefined}>
+            <input
+              type="radio"
+              name="visitType"
+              value="video-call"
+              checked={visitType === 'video-call'}
+              onChange={() => setVisitType('video-call')}
+            />{' '}
+            Video call
           </label>
-          <label>
-            <input type="radio" name="visitType" value="home-visit" /> Home visit
+          <label className={visitType === 'home-visit' ? 'checked' : undefined}>
+            <input
+              type="radio"
+              name="visitType"
+              value="home-visit"
+              checked={visitType === 'home-visit'}
+              onChange={() => setVisitType('home-visit')}
+            />{' '}
+            Home visit
           </label>
         </div>
       </fieldset>
