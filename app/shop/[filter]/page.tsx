@@ -9,6 +9,7 @@ import {
   deriveTagFilters,
   dedupeFilters,
   jewelleryTypeSlug,
+  tagSlug,
 } from '@/lib/catalog-adapter';
 import { KEY_TO_SHOPIFY_HANDLE } from '@/lib/shopify/adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
@@ -83,8 +84,12 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
     // Tag collection (signature, bestseller, trending…).
     const match = tagFilters.find((t) => t.key === params.filter);
     if (!match) notFound();
-    const tag = params.filter.slice('tag-'.length).toLowerCase();
-    viewProducts = products.filter((p) => (p.tags ?? []).includes(tag));
+    const slug = params.filter.slice('tag-'.length);
+    // Compare via slug — raw tags can carry spaces / punctuation Next's
+    // route segment can't represent; matching on slug fixes audit S2.
+    viewProducts = products.filter((p) =>
+      (p.tags ?? []).some((t) => tagSlug(t) === slug)
+    );
     title = match.label;
   } else {
     // Real Shopify collection (e.g. the nav "Lab-Grown" → lab-diamond).
@@ -114,7 +119,7 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
       />
       <BannerSlot slot="plp-top" collectionKey={bannerKey} />
       <ShopView
-        filter={params.filter}
+        filter={toHandle(params.filter)}
         products={viewProducts}
         filters={filters}
         title={title}

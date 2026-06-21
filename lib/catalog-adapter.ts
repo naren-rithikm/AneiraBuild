@@ -125,19 +125,37 @@ export function tagLabel(tag: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** Distinct tag filter chips from the catalog. Keys are `tag-<tag>`. */
+/** URL-safe slug for a tag: "Best Seller" → "best-seller". Same shape Next
+ *  expects for an `[filter]` segment — no spaces, no underscores, no caps.
+ *  Audit S2: previously `tag-${raw}` left spaces in the URL and broke routing. */
+export function tagSlug(tag: string): string {
+  return tag
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Distinct tag filter chips from the catalog. Keys are `tag-<slug>`. */
 export function deriveTagFilters(
   products: FEProduct[]
 ): { key: string; label: string }[] {
-  const tags = new Set<string>();
+  // Map slug → display label. Multiple raw tags collapsing to the same
+  // slug share one chip; the first label wins for sort stability.
+  const bySlug = new Map<string, string>();
   for (const p of products) {
     for (const t of p.tags ?? []) {
-      const v = t.trim().toLowerCase();
-      if (v) tags.add(v);
+      const v = t.trim();
+      if (!v) continue;
+      const slug = tagSlug(v);
+      if (!slug || bySlug.has(slug)) continue;
+      bySlug.set(slug, tagLabel(v));
     }
   }
-  return [...tags]
-    .map((t) => ({ key: `tag-${t}`, label: tagLabel(t) }))
+  return [...bySlug.entries()]
+    .map(([slug, label]) => ({ key: `tag-${slug}`, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
