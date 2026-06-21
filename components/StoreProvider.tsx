@@ -70,6 +70,23 @@ type StoreContextValue = {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
+/**
+ * Audit S6 — wishlist-only context. ProductCard (and any other component
+ * that only needs `isWished` / `toggleWishlist`) subscribes here so it
+ * does NOT re-render on cart / drawer / toast / cartBump / checkoutUrl
+ * mutations. On a 12-card shop page that prevented ~100 unnecessary
+ * re-renders per cart change. `useStore` still exposes the wishlist for
+ * backward compat — but `useWishlist` is now the preferred hook for
+ * pure wishlist consumers.
+ */
+type WishlistContextValue = {
+  wishlist: Set<string>;
+  toggleWishlist: (id: string) => void;
+  isWished: (id: string) => boolean;
+};
+
+const WishlistContext = createContext<WishlistContextValue | null>(null);
+
 const lineKey = (l: CartLine) => (l.size ? l.id + ':' + l.size : l.id);
 
 const STORAGE_KEYS = { cart: 'aneira.cart', wishlist: 'aneira.wishlist' };
@@ -436,7 +453,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+  // Narrow wishlist-only value. Re-rendered only when the wishlist Set
+  // (or its mutators) actually change — NOT on cart / drawer / toast
+  // mutations. Subscribers via `useWishlist()` skip the grid-wide
+  // thrash that the full `useStore()` would cause.
+  const wishlistValue = useMemo<WishlistContextValue>(
+    () => ({ wishlist, toggleWishlist, isWished }),
+    [wishlist, toggleWishlist, isWished]
+  );
+
+  return (
+    <StoreContext.Provider value={value}>
+      <WishlistContext.Provider value={wishlistValue}>
+        {children}
+      </WishlistContext.Provider>
+    </StoreContext.Provider>
+  );
+}
+
+/**
+ * Narrow hook for components that only need wishlist state. Avoids the
+ * re-render thrash that subscribing to the full Store value causes on
+ * every cart / drawer / toast mutation. ProductCard uses this.
+ */
+export function useWishlist(): WishlistContextValue {
+  const ctx = useContext(WishlistContext);
+  if (!ctx) throw new Error('useWishlist must be used inside <StoreProvider>');
+  return ctx;
 }
 
 export function useStore() {

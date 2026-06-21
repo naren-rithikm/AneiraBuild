@@ -56,7 +56,7 @@ export default async function HomePage() {
         {hero.backgroundImage && (
           <Image
             src={hero.backgroundImage}
-            alt=""
+            alt="Aneira fine jewellery — a hero composition"
             fill
             priority
             sizes="100vw"

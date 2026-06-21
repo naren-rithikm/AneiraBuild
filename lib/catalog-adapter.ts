@@ -74,17 +74,19 @@ const HIDDEN_COLLECTION_HANDLES = new Set(['frontpage']);
 // metafield). No Shopify collection needed — adding a product with a new type
 // makes a new collection appear on /shop automatically.
 
-/** URL slug for a jewellery type, e.g. "Ring" → "ring", "Nose Pin" → "nose-pin". */
-export function jewelleryTypeSlug(type: string): string {
-  return type.trim().toLowerCase().replace(/\s+/g, '-');
-}
+// Pure slug helpers live in lib/shop/slugs.ts so client-side components
+// (ShopView) can import them without dragging server-only modules into
+// the client bundle. Imported here for use inside this module AND
+// re-exported for backward compatibility with existing server-side
+// callers that still import them off `@/lib/catalog-adapter`.
+import {
+  jewelleryTypeSlug,
+  jewelleryTypeLabel,
+  tagLabel,
+  tagSlug,
+} from '@/lib/shop/slugs';
 
-/** Display label for a type chip, pluralised: "ring" → "Rings". */
-export function jewelleryTypeLabel(type: string): string {
-  const t = type.trim();
-  const cap = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
-  return /s$/i.test(cap) ? cap : `${cap}s`;
-}
+export { jewelleryTypeSlug, jewelleryTypeLabel, tagLabel, tagSlug };
 
 /** Distinct jewellery-type filter chips. Keys are `type-<slug>` so they never
  * collide with collection handles or tags. */
@@ -115,27 +117,6 @@ export function dedupeFilters(
     seen.add(k);
     return true;
   });
-}
-
-/** Title-case a tag for display: "best seller" → "Best Seller". */
-export function tagLabel(tag: string): string {
-  return tag
-    .trim()
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-/** URL-safe slug for a tag: "Best Seller" → "best-seller". Same shape Next
- *  expects for an `[filter]` segment — no spaces, no underscores, no caps.
- *  Audit S2: previously `tag-${raw}` left spaces in the URL and broke routing. */
-export function tagSlug(tag: string): string {
-  return tag
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 /** Distinct tag filter chips from the catalog. Keys are `tag-<slug>`. */

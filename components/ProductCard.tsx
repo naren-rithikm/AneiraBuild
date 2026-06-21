@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useStore } from './StoreProvider';
+import { useWishlist } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
 
@@ -22,7 +22,10 @@ export default function ProductCard({
   /** Set on above-the-fold cards so the first image is eagerly loaded. */
   priority?: boolean;
 }) {
-  const { isWished, toggleWishlist } = useStore();
+  // Audit S6 — subscribe only to wishlist. Skips re-render on cart /
+  // drawer / toast / cartBump mutations (which used to thrash 12+
+  // cards on every cart change).
+  const { isWished, toggleWishlist } = useWishlist();
   const fav = isWished(product.id);
   // Sold out when no variant is available. Single-variant stub products
   // default to available: true, so this only triggers on real OOS.

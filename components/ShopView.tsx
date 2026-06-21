@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import ProductCard from './ProductCard';
-import { filterProducts, type SortKey } from '@/lib/shop/filter';
+import { filterProducts } from '@/lib/shop/filter';
+import { jewelleryTypeSlug, tagSlug } from '@/lib/shop/slugs';
 import type { FEProduct } from '@/lib/catalog-types';
 
 export type ShopFilter = { key: string; label: string };
@@ -15,25 +16,54 @@ export type ShopFilter = { key: string; label: string };
  * shop page to client-only render — that breaks SSR/SEO. We instead let
  * the SSR show all products unfiltered, then read the URL on mount and
  * apply filters in-browser. Mutations push to history without a navigation.
+ *
+ * Audit S10: dropped `sort` field — Sort UI was removed in df9be6d.
+ *
+ * Audit S5: tag/type chips on `/shop` (filter === 'all') now toggle
+ * URL params + in-page state instead of forcing a full RSC navigation.
+ * On `/shop/<collection>` they remain Links (full nav) because the
+ * underlying product list is collection-scoped server-side.
  */
 type FilterState = {
   minPrice: number;
   maxPrice: number;
   inStock: boolean;
-  sort: SortKey;
+  /** Tag slugs picked via the in-page chip row. Multi-select. */
+  tagSlugs: string[];
+  /** Jewellery-type slugs picked via the in-page chip row. Multi-select. */
+  typeSlugs: string[];
 };
+
+function csv(s: string | null): string[] {
+  if (!s) return [];
+  return s
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
 
 function readFiltersFromUrl(): FilterState {
   if (typeof window === 'undefined') {
-    return { minPrice: 0, maxPrice: 0, inStock: false, sort: 'featured' };
+    return { minPrice: 0, maxPrice: 0, inStock: false, tagSlugs: [], typeSlugs: [] };
   }
   const p = new URLSearchParams(window.location.search);
   return {
     minPrice: Number(p.get('minPrice')) || 0,
     maxPrice: Number(p.get('maxPrice')) || 0,
     inStock: p.get('inStock') === '1',
-    sort: (p.get('sort') as SortKey) || 'featured',
+    tagSlugs: csv(p.get('tags')),
+    typeSlugs: csv(p.get('types')),
   };
+}
+
+function chipKind(key: string): 'tag' | 'type' | 'collection' {
+  if (key.startsWith('tag-')) return 'tag';
+  if (key.startsWith('type-')) return 'type';
+  return 'collection';
+}
+
+function chipSlug(key: string, kind: 'tag' | 'type'): string {
+  return key.slice(kind === 'tag' ? 'tag-'.length : 'type-'.length);
 }
 
 export default function ShopView({
@@ -50,8 +80,13 @@ export default function ShopView({
   title: string;
 }) {
   const router = useRouter();
-  const [{ minPrice, maxPrice, inStock, sort }, setFilters] =
-    useState<FilterState>(() => readFiltersFromUrl());
+  const [state, setFilters] = useState<FilterState>(() => readFiltersFromUrl());
+  const { minPrice, maxPrice, inStock, tagSlugs, typeSlugs } = state;
+
+  // Audit S5 — chip in-page behaviour only applies when we're on the
+  // unfiltered shop. On /shop/<collection> the product list is
+  // server-scoped, so a tag/type chip click still needs full nav.
+  const isUnfilteredShop = filter === 'all';
 
   // Re-sync from URL on mount (covers back/forward nav).
   useEffect(() => {
@@ -73,16 +108,41 @@ export default function ShopView({
     setFilters(readFiltersFromUrl());
   };
 
-  const filtered = useMemo(
-    () =>
-      filterProducts(products, {
-        minPrice,
-        maxPrice,
-        inStockOnly: inStock,
-        sort
-      }),
-    [products, minPrice, maxPrice, inStock, sort]
-  );
+  const toggleInList = (
+    paramKey: 'tags' | 'types',
+    current: string[],
+    slug: string
+  ) => {
+    const next = current.includes(slug)
+      ? current.filter((x) => x !== slug)
+      : [...current, slug];
+    updateParams({ [paramKey]: next.length ? next.join(',') : null });
+  };
+
+  // Apply price + stock first via the existing pure filter; then layer
+  // the in-page tag / type filters on top. Tag/type only apply on
+  // /shop — on /shop/<collection> the URL params are ignored to avoid
+  // double-filtering against an already-scoped product list.
+  const filtered = useMemo(() => {
+    const base = filterProducts(products, {
+      minPrice,
+      maxPrice,
+      inStockOnly: inStock,
+    });
+    if (!isUnfilteredShop) return base;
+    let out = base;
+    if (tagSlugs.length) {
+      out = out.filter((p) =>
+        (p.tags ?? []).some((t) => tagSlugs.includes(tagSlug(t)))
+      );
+    }
+    if (typeSlugs.length) {
+      out = out.filter((p) =>
+        p.jewelleryType && typeSlugs.includes(jewelleryTypeSlug(p.jewelleryType))
+      );
+    }
+    return out;
+  }, [products, minPrice, maxPrice, inStock, tagSlugs, typeSlugs, isUnfilteredShop]);
 
   // Quick-pick price band detection — used to highlight the active button.
   const priceBand =
@@ -95,6 +155,68 @@ export default function ShopView({
           : minPrice === 0 && maxPrice === 0
             ? 'all'
             : 'custom';
+
+  // Audit S9 — group chips by kind so the row has visual hierarchy on
+  // mobile (Collections / Tags / Types), and each row scrolls
+  // horizontally with snap on small viewports instead of wrapping into
+  // 3-4 ragged lines.
+  const groups = useMemo(() => {
+    const collection: ShopFilter[] = [];
+    const tag: ShopFilter[] = [];
+    const type: ShopFilter[] = [];
+    for (const f of filters) {
+      const kind = chipKind(f.key);
+      if (kind === 'tag') tag.push(f);
+      else if (kind === 'type') type.push(f);
+      else collection.push(f);
+    }
+    return { collection, tag, type };
+  }, [filters]);
+
+  // Active-state predicate per chip.
+  const isChipActive = (f: ShopFilter): boolean => {
+    const kind = chipKind(f.key);
+    if (kind === 'collection') return filter === f.key;
+    if (!isUnfilteredShop) return false;
+    if (kind === 'tag') return tagSlugs.includes(chipSlug(f.key, 'tag'));
+    return typeSlugs.includes(chipSlug(f.key, 'type'));
+  };
+
+  const renderChip = (f: ShopFilter) => {
+    const kind = chipKind(f.key);
+    const active = isChipActive(f);
+    const className = 'filter-chip' + (active ? ' active' : '');
+
+    // Collection chips always navigate. So do tag/type chips when the
+    // user is on a scoped shop page — the product set is server-side.
+    if (kind === 'collection' || !isUnfilteredShop) {
+      return (
+        <Link
+          key={f.key}
+          href={f.key === 'all' ? '/shop' : '/shop/' + f.key}
+          className={className}
+        >
+          {f.label}
+        </Link>
+      );
+    }
+
+    // In-page filter on /shop.
+    return (
+      <button
+        key={f.key}
+        type="button"
+        className={className}
+        aria-pressed={active}
+        onClick={() => {
+          if (kind === 'tag') toggleInList('tags', tagSlugs, chipSlug(f.key, 'tag'));
+          else toggleInList('types', typeSlugs, chipSlug(f.key, 'type'));
+        }}
+      >
+        {f.label}
+      </button>
+    );
+  };
 
   return (
     <div id="view-shop" className="view">
@@ -133,17 +255,30 @@ export default function ShopView({
       </section>
 
       <div className="shop-toolbar">
-        <div className="filter-chips">
-          {filters.map((f) => (
-            <Link
-              key={f.key}
-              href={f.key === 'all' ? '/shop' : '/shop/' + f.key}
-              className={'filter-chip' + (filter === f.key ? ' active' : '')}
-            >
-              {f.label}
-            </Link>
-          ))}
-        </div>
+        {groups.collection.length > 0 && (
+          <div className="filter-group" aria-label="Collections">
+            <div className="filter-group-label">Collections</div>
+            <div className="filter-chips">
+              {groups.collection.map(renderChip)}
+            </div>
+          </div>
+        )}
+        {groups.type.length > 0 && (
+          <div className="filter-group" aria-label="Jewellery types">
+            <div className="filter-group-label">Types</div>
+            <div className="filter-chips">
+              {groups.type.map(renderChip)}
+            </div>
+          </div>
+        )}
+        {groups.tag.length > 0 && (
+          <div className="filter-group" aria-label="Tags">
+            <div className="filter-group-label">Tags</div>
+            <div className="filter-chips">
+              {groups.tag.map(renderChip)}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="shop-wrap shop-layout">
@@ -157,6 +292,7 @@ export default function ShopView({
                 className={
                   'shop-filter-btn' + (priceBand === 'under-25' ? ' active' : '')
                 }
+                aria-pressed={priceBand === 'under-25'}
                 onClick={() =>
                   updateParams({ minPrice: null, maxPrice: '25000' })
                 }
@@ -168,6 +304,7 @@ export default function ShopView({
                 className={
                   'shop-filter-btn' + (priceBand === '25-50' ? ' active' : '')
                 }
+                aria-pressed={priceBand === '25-50'}
                 onClick={() =>
                   updateParams({ minPrice: '25000', maxPrice: '50000' })
                 }
@@ -179,6 +316,7 @@ export default function ShopView({
                 className={
                   'shop-filter-btn' + (priceBand === 'over-50' ? ' active' : '')
                 }
+                aria-pressed={priceBand === 'over-50'}
                 onClick={() =>
                   updateParams({ minPrice: '50000', maxPrice: null })
                 }
@@ -190,6 +328,7 @@ export default function ShopView({
                 className={
                   'shop-filter-btn' + (priceBand === 'all' ? ' active' : '')
                 }
+                aria-pressed={priceBand === 'all'}
                 onClick={() =>
                   updateParams({ minPrice: null, maxPrice: null })
                 }
