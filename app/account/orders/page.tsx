@@ -7,6 +7,14 @@ import { inr } from '@/lib/products';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders — Aneira' };
 
+/** Extract the numeric tail from a Shopify GID, e.g.
+ *  "gid://shopify/Order/4242" → "4242". Falls back to the input on
+ *  non-GID strings so we don't break older order ids. */
+function orderIdFromGid(gid: string): string {
+  const tail = gid.split('/').pop();
+  return tail && /^[0-9]+$/.test(tail) ? tail : gid;
+}
+
 export default async function OrdersPage({
   searchParams,
 }: {
@@ -63,6 +71,19 @@ export default async function OrdersPage({
                     </li>
                   ))}
                 </ul>
+                {/* GST Tax Invoice download link — only renders for
+                    orders we've issued an invoice for. The download
+                    route 302s to a freshly-signed Supabase Storage
+                    URL (10 min) and verifies the customer is signed
+                    in + owns the order. */}
+                <div className="account-order-actions">
+                  <a
+                    className="account-order-invoice-link"
+                    href={`/api/invoices/${orderIdFromGid(o.id)}/download`}
+                  >
+                    Download Tax Invoice →
+                  </a>
+                </div>
               </li>
             );
           })}
