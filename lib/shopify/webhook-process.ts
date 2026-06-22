@@ -104,17 +104,20 @@ export async function processShopifyWebhook(
     logger.warn({ err, topic }, 'webhook: body not valid JSON');
   }
 
-  dispatch(topic, payload, deps);
+  // Dispatch may be sync (most topics) or async (orders/paid awaits
+  // the invoice pipeline so the work completes on Vercel before the
+  // function is torn down).
+  await dispatch(topic, payload, deps);
   return new Response('OK', { status: 200 });
 }
 
 const MAX_HANDLE_LENGTH = 256;
 
-function dispatch(
+async function dispatch(
   topic: string,
   payload: Record<string, unknown>,
   deps: WebhookDeps
-): void {
+): Promise<void> {
   let handle: string | undefined;
   if (typeof payload.handle === 'string') {
     const trimmed = payload.handle.trim();
@@ -192,25 +195,41 @@ function dispatch(
 
     case 'orders/paid': {
       // GST Tax Invoice pipeline. Fired by Shopify after the customer's
-      // payment is captured. We claim a row first (UNIQUE on order_id
-      // makes webhook retries idempotent), then render + upload + email
-      // the Tax Invoice. The work is scheduled via the orchestrator's
-      // own awaited call — the webhook handler returns 200 only AFTER
-      // dispatch begins. Vercel keeps the function alive for the
-      // duration of the awaited work; jewellery orders are small so
-      // the wall-clock fits well inside the function timeout.
+      // payment is captured. The orchestrator INSERTs first with
+      // status='pending' (UNIQUE on order_id makes retries safe), then
+      // renders + uploads + emails the Tax Invoice.
+      //
+      // We AWAIT the pipeline before returning 200 to Shopify so the
+      // Vercel function isn't torn down mid-render. Typical wall-clock
+      // is 2-3 s (Storefront fetch + PDF render + Supabase upload +
+      // Resend send) — well inside Shopify's 5 s webhook timeout AND
+      // Vercel's 60 s function budget. Even if the work exceeds 5 s
+      // and Shopify retries, our HMAC + Upstash dedupe layer rejects
+      // the replay so no duplicate invoice is issued.
+      //
+      // The orchestrator catches its own exceptions and marks the row
+      // 'failed' — this await never throws to webhook-process. We
+      // belt-and-braces wrap with a try anyway so a renderer crash
+      // can never bubble up and cause Shopify to retry.
       logger.info({ orderId: payload.id }, 'webhook: order paid — generating invoice');
-      // Lazy import so the heavy @react-pdf/renderer module doesn't
-      // load on every webhook call.
-      void (async () => {
-        const { generateInvoiceForOrder } = await import('@/lib/invoices/orchestrate');
-        await generateInvoiceForOrder(payload as unknown as Parameters<typeof generateInvoiceForOrder>[0]);
-      })().catch((err) => {
+      try {
+        // Lazy import so the heavy @react-pdf/renderer module doesn't
+        // load on every webhook call (only orders/paid pays the cost).
+        const { generateInvoiceForOrder } = await import(
+          '@/lib/invoices/orchestrate'
+        );
+        await generateInvoiceForOrder(
+          payload as unknown as Parameters<typeof generateInvoiceForOrder>[0]
+        );
+      } catch (err) {
         logger.error(
-          { err: err instanceof Error ? err.message : String(err), orderId: payload.id },
+          {
+            err: err instanceof Error ? err.message : String(err),
+            orderId: payload.id,
+          },
           'webhook: invoice generation crashed'
         );
-      });
+      }
       return;
     }
 

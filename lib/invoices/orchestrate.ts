@@ -166,7 +166,9 @@ export async function generateInvoiceForOrder(
 
   // Step 1: claim the order. ON CONFLICT DO NOTHING returns no row if
   // the order already has an invoices entry → idempotent webhook
-  // retry path.
+  // retry path. The full webhook payload is persisted alongside so a
+  // failed render can be re-driven later via replayInvoiceForOrder
+  // without re-fetching from Shopify.
   const { data: claimed, error: claimErr } = await supabase
     .from('invoices')
     .insert({
@@ -183,6 +185,7 @@ export async function generateInvoiceForOrder(
       subtotal_paise: 0,
       total_paise: 0,
       status: 'pending',
+      webhook_payload: order as unknown as Record<string, unknown>,
     })
     .select('id')
     .maybeSingle();
@@ -205,6 +208,29 @@ export async function generateInvoiceForOrder(
   }
   const rowId = claimed.id;
 
+  await renderAndDeliver(rowId, order, seller, fy);
+}
+
+/**
+ * Core render + upload + email pipeline. Extracted so it can be
+ * driven from both the first-time webhook flow AND the manual
+ * replay flow without duplicating the failure-handling shell.
+ *
+ * Marks the invoices row 'sent' on success, 'failed' on any
+ * exception with the error message persisted. Safe to call
+ * repeatedly for the same `rowId` — re-uses an existing
+ * invoice_number when present so Rule 46(b) gapless serial is
+ * preserved across replays.
+ */
+async function renderAndDeliver(
+  rowId: string,
+  order: ShopifyOrderWebhook,
+  seller: InvoiceSeller,
+  fy: ReturnType<typeof fiscalYearForDate>
+): Promise<void> {
+  const supabase = getSupabase();
+  const orderId = String(order.id);
+
   try {
     // Steps 2-3: resolve products + rates in parallel.
     const [productsByVariantId, rates] = await Promise.all([
@@ -212,13 +238,17 @@ export async function generateInvoiceForOrder(
       fetchMetalRates().catch(() => null),
     ]);
 
-    // Step 6 (early): allocate the number. We do this BEFORE rendering
-    // even though that creates a tiny race where a failed render
-    // burns a number. Trade-off: race is rare; alternative requires
-    // mutating the invoice number into the PDF after generation,
-    // which @react-pdf/renderer cannot do without re-render. The
-    // counter is per-FY, so any gap is auditable.
-    const invoiceNumber = await allocateInvoiceNumber(fy);
+    // Step 6 (early): allocate the number. Re-uses an existing
+    // invoice_number on the row when present (replay path) so we
+    // don't burn a fresh number on every retry — Rule 46(b) gapless
+    // serial preserved. New rows hit the atomic RPC.
+    const { data: existingNumberRow } = await supabase
+      .from('invoices')
+      .select('invoice_number')
+      .eq('id', rowId)
+      .maybeSingle();
+    const invoiceNumber =
+      existingNumberRow?.invoice_number ?? (await allocateInvoiceNumber(fy));
 
     // Step 4: build payload.
     const payload = buildInvoicePayload({
@@ -288,6 +318,84 @@ export async function generateInvoiceForOrder(
       .update({ status: 'failed', error: message })
       .eq('id', rowId);
   }
+}
+
+/**
+ * Operator-driven replay. Reads the stored `webhook_payload` from the
+ * existing invoices row and re-runs the render → upload → email
+ * pipeline. Use cases:
+ *
+ *   - Resend failed mid-render (Supabase Storage timeout, Resend
+ *     down, missing env var) — row sits at status='failed'.
+ *   - Customer didn't receive the email (typo on their end, address
+ *     bounced) — operator re-fires after fixing.
+ *   - Forced rebuild after a metafield correction on the product
+ *     (e.g. wrong weight was on the original render).
+ *
+ * Returns a structured result so the admin UI can surface success /
+ * failure without scraping logs.
+ *
+ * Idempotency: if the invoice_number was already allocated, it is
+ * re-used. The PDF object path is deterministic (orderId.pdf) so
+ * Supabase Storage overwrites cleanly. Resend may double-send if
+ * the operator hits replay multiple times — that's the intended
+ * "resend invoice" behaviour, not a bug.
+ */
+export async function replayInvoiceForOrder(orderId: string): Promise<{
+  ok: boolean;
+  error?: string;
+  invoiceNumber?: string | null;
+}> {
+  const supabase = getSupabase();
+  const seller = resolveSeller();
+  if (!seller) {
+    return { ok: false, error: 'Seller block not configured (INVOICE_SELLER_* env vars).' };
+  }
+
+  const { data: row, error: readErr } = await supabase
+    .from('invoices')
+    .select('id, webhook_payload, invoice_number, fiscal_year')
+    .eq('order_id', orderId)
+    .maybeSingle();
+
+  if (readErr) return { ok: false, error: `read failed: ${readErr.message}` };
+  if (!row) return { ok: false, error: 'No invoice row for that order.' };
+  if (!row.webhook_payload) {
+    return {
+      ok: false,
+      error:
+        'No webhook payload stored on this row. This row predates the replay column — re-fire the webhook from Shopify Admin → Settings → Notifications → Webhooks → Recent deliveries instead.',
+    };
+  }
+
+  const order = row.webhook_payload as unknown as ShopifyOrderWebhook;
+  const fy = (row.fiscal_year ||
+    (() => {
+      const paidAt = order.processed_at || order.created_at || new Date().toISOString();
+      return fiscalYearForDate(new Date(paidAt));
+    })()) as ReturnType<typeof fiscalYearForDate>;
+
+  // Reset row state. Keep invoice_number if it was already allocated
+  // — renderAndDeliver will re-use it so the FY sequence stays gapless.
+  await supabase
+    .from('invoices')
+    .update({ status: 'pending', error: null })
+    .eq('id', row.id);
+
+  await renderAndDeliver(row.id, order, seller, fy);
+
+  // Read final state to report back to the operator.
+  const { data: after } = await supabase
+    .from('invoices')
+    .select('status, invoice_number, error')
+    .eq('id', row.id)
+    .maybeSingle();
+  if (!after) return { ok: false, error: 'Row vanished after replay.' };
+  return {
+    ok: after.status === 'sent',
+    error: after.status === 'sent' ? undefined : (after.error ?? 'Unknown failure'),
+    invoiceNumber: after.invoice_number ?? null,
+  };
 }
 
 /**
