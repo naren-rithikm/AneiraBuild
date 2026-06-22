@@ -6,6 +6,7 @@ import { rateLimiter } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
+import { buildFromHeader } from '@/lib/email/from';
 
 const visitTypes = ['in-store', 'video-call', 'home-visit'] as const;
 
@@ -116,7 +117,7 @@ export async function submitBookingAction(input: unknown): Promise<BookingResult
           Authorization: `Bearer ${env.RESEND_API_KEY}`
         },
         body: JSON.stringify({
-          from: env.EMAIL_FROM ?? 'hello@aneira.co',
+          from: buildFromHeader() ?? 'hello@aneira.co',
           to: env.EMAIL_NOTIFY_TO,
           subject: `[Aneira booking] ${parsed.data.visitType} — ${parsed.data.name}`,
           text: `Visit: ${parsed.data.visitType}\nName: ${parsed.data.name}\nEmail: ${

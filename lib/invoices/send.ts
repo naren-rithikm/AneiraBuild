@@ -13,6 +13,7 @@
 import 'server-only';
 import { env } from '@/lib/env';
 import { logger } from '@/lib/logger';
+import { buildFromHeader } from '@/lib/email/from';
 import type { InvoicePayload } from './types';
 
 const inrFmt = new Intl.NumberFormat('en-IN', {
@@ -102,7 +103,8 @@ export async function sendInvoiceEmail(
   pdf: Buffer,
   downloadLink: string
 ): Promise<void> {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+  const from = buildFromHeader();
+  if (!env.RESEND_API_KEY || !from) {
     logger.info(
       { orderId: payload.orderId },
       'invoices: Resend not configured, skipping email'
@@ -117,7 +119,7 @@ export async function sendInvoiceEmail(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: env.EMAIL_FROM,
+      from,
       to: payload.buyer.email,
       subject: `Aneira Tax Invoice ${payload.invoiceNumber} for order ${payload.orderName}`,
       html: buildHtml(payload, downloadLink),

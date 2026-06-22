@@ -6,6 +6,7 @@ import { rateLimiter } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
+import { buildFromHeader } from '@/lib/email/from';
 
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -83,7 +84,7 @@ export async function submitContactAction(input: unknown): Promise<ContactResult
           Authorization: `Bearer ${env.RESEND_API_KEY}`
         },
         body: JSON.stringify({
-          from: env.EMAIL_FROM ?? 'hello@aneira.co',
+          from: buildFromHeader() ?? 'hello@aneira.co',
           to: env.EMAIL_NOTIFY_TO,
           subject: `[Aneira contact] ${parsed.data.subject}`,
           text: `From: ${parsed.data.name} <${parsed.data.email}>\nPhone: ${

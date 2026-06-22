@@ -72,6 +72,12 @@ export const env = createEnv({
     // Resend (enquiry form emails + Tax Invoice emails for paid orders)
     RESEND_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().email().optional(),
+    // Optional display name for the From header. When set, recipients
+    // see e.g. "Aneira <rahul@aneira.co>" instead of the bare mailbox
+    // — branded sender for a luxury invoice while still routing to
+    // the same physical inbox. Composition happens in
+    // `lib/email/from.ts`.
+    EMAIL_FROM_NAME: z.string().min(1).max(80).optional(),
     EMAIL_NOTIFY_TO: z.string().email().optional(),
 
     // ── GST Tax Invoice (CGST Rule 46) ──
@@ -174,6 +180,7 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_FROM_NAME: process.env.EMAIL_FROM_NAME,
     EMAIL_NOTIFY_TO: process.env.EMAIL_NOTIFY_TO,
     INVOICE_SELLER_GSTIN: process.env.INVOICE_SELLER_GSTIN,
     INVOICE_SELLER_LEGAL_NAME: process.env.INVOICE_SELLER_LEGAL_NAME,
