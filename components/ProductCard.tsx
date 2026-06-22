@@ -6,11 +6,16 @@ import { useWishlist } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
 
-// Responsive sizes for cards rendered inside a 3-col grid on desktop /
+// Responsive sizes for cards rendered inside a 4-col grid on desktop /
 // 2-col on tablet / 1-col on mobile. Used by next/image to pick the right
 // srcset entry.
+// Audit fix — was 33vw on desktop which over-fetched ~2.3× the actual
+// card width (cards render ~270px wide in the 4-col grid; 33vw on a
+// 1920px screen is ~633px). Cut to 25vw so the served image matches
+// what the user actually sees + saves a meaningful chunk of bandwidth
+// on the shop page.
 const CARD_SIZES =
-  '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw';
+  '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw';
 
 export default function ProductCard({
   product,

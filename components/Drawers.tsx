@@ -154,7 +154,12 @@ function DrawerBanner({
  * route skips the drawer body entirely — that was a big chunk of the
  * "1-3s click lag" before.
  */
-function useKeepMounted(open: boolean, tailMs = 420): boolean {
+/* Audit fix — was 420ms. The cart + wishlist drawer slide-out is
+   --d-slow ≈ 600-900ms; on a slow device the body unmounted
+   mid-animation and you'd see an empty cream panel slide off-screen.
+   Bumped to 900ms so the body persists through the slide-out tail.
+   First-paint hydration win (audit S8) is unaffected. */
+function useKeepMounted(open: boolean, tailMs = 900): boolean {
   const [keep, setKeep] = useState(open);
   useEffect(() => {
     if (open) {

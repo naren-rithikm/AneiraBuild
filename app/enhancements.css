@@ -55,15 +55,21 @@ html { scroll-behavior: smooth; }
 /* ====== SCROLL PROGRESS BAR ====== */
 /* Audit B6 — `top: 0` sat under the iPhone notch. env() pushes the
    bar below the safe-area inset on notch devices while falling back
-   to 0 on everything else. */
+   to 0 on everything else.
+   Audit fix — now animates via transform: scaleX (compositor-only,
+   60fps). transform-origin: left makes the bar grow from the left
+   edge as it did before. Width is full viewport so the scaled bar
+   covers the correct extent. */
 .scroll-progress {
   position: fixed;
   top: env(safe-area-inset-top, 0); left: 0;
+  width: 100%;
   height: 2px;
+  transform-origin: left center;
+  transform: scaleX(0);
   background: linear-gradient(90deg, var(--gold), var(--gold-soft));
   z-index: 9999;
-  width: 0;
-  transition: width 80ms linear, opacity 200ms ease;
+  transition: transform 80ms linear, opacity 200ms ease;
   pointer-events: none;
   opacity: .85;
   box-shadow: 0 0 8px rgba(201, 169, 97, .35);
