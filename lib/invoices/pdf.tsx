@@ -33,11 +33,32 @@ import {
   Page,
   Text,
   View,
+  Image,
   StyleSheet,
   renderToBuffer,
 } from '@react-pdf/renderer';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import type { InvoicePayload, InvoiceLine } from './types';
+
+// ── Logos ──────────────────────────────────────────────────────
+// Loaded once at module init from public/. The light variant
+// (cream-on-navy ink) goes behind the items table as a faded
+// watermark; the white variant lives in the navy header band.
+// Falls back to null when the files are missing so dev builds
+// without the extraction still render (with text wordmark).
+function loadLogo(file: string): Buffer | null {
+  const p = join(process.cwd(), 'public', file);
+  if (!existsSync(p)) return null;
+  try {
+    return readFileSync(p);
+  } catch {
+    return null;
+  }
+}
+const LOGO_WHITE = loadLogo('aneira-logo-white.png');
+const LOGO_DARK = loadLogo('aneira-logo.png');
 
 // ── Money helpers ──────────────────────────────────────────────────
 const inrFmt = new Intl.NumberFormat('en-IN', {
@@ -107,6 +128,13 @@ const styles = StyleSheet.create({
     color: COLOR.cream,
     letterSpacing: 0.5,
     lineHeight: 1,
+  },
+  // Real logo PNG dimensions: 400×183 (aspect-ratio ≈ 2.19). Render
+  // at 180pt wide so the header keeps the visual weight of the LTM
+  // bill without overpowering the GSTIN block on the left.
+  brandLogoImg: {
+    width: 180,
+    height: 82,
   },
   brandTagline: {
     color: COLOR.cream,
@@ -205,6 +233,20 @@ const styles = StyleSheet.create({
     color: COLOR.gold,
     opacity: 0.08,
     letterSpacing: 1,
+  },
+  // Image-based watermark — faded brand logo behind the items table.
+  // Centred via flex on its wrapper; width chosen so the wordmark
+  // dominates the cell without crowding the rows.
+  watermarkImgWrap: {
+    position: 'absolute',
+    top: 0, bottom: 0, left: 0, right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  watermarkImg: {
+    width: 380,
+    height: 174,
+    opacity: 0.07,
   },
   tableHeaderRow: {
     flexDirection: 'row',
@@ -410,11 +452,20 @@ const styles = StyleSheet.create({
   bottomSpacer: { height: 110 },
 });
 
-// ── Brand wordmark — text approximation of the script logo ─────
+// ── Brand wordmark — uses the real PNG logo when available, falls
+// back to a text approximation so dev builds without the extraction
+// still render.
 function BrandWordmark() {
   return (
     <View style={{ alignItems: 'center' }}>
-      <Text style={styles.brandWordmark}>Aneira</Text>
+      {LOGO_WHITE ? (
+        <Image
+          src={{ data: LOGO_WHITE, format: 'png' }}
+          style={styles.brandLogoImg}
+        />
+      ) : (
+        <Text style={styles.brandWordmark}>Aneira</Text>
+      )}
       <Text style={styles.brandTagline}>
         <Text style={styles.brandTaglineBy}>by</Text>
         {'  '}LALITHA THANGA MAALIGAI
@@ -592,7 +643,16 @@ export function InvoiceDocument({ payload }: { payload: InvoicePayload }): React
 
           {/* ── ITEMS TABLE ──────────────────────────────────── */}
           <View style={styles.tableWrap}>
-            <Text style={styles.watermark} fixed>Aneira</Text>
+            {LOGO_DARK ? (
+              <View style={styles.watermarkImgWrap} fixed>
+                <Image
+                  src={{ data: LOGO_DARK, format: 'png' }}
+                  style={styles.watermarkImg}
+                />
+              </View>
+            ) : (
+              <Text style={styles.watermark} fixed>Aneira</Text>
+            )}
             <View style={styles.tableHeaderRow}>
               <Text style={[styles.tableHeaderCell, styles.colSL]}>SL</Text>
               <Text style={[styles.tableHeaderCell, styles.colDesc]}>
