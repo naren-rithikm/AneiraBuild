@@ -18,7 +18,7 @@ import { buildBreadcrumbLd } from '@/lib/seo/jsonld';
 import { safeJsonLd } from '@/lib/cms/sanitize';
 import { env } from '@/lib/env';
 
-const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira.co').replace(
   /\/$/,
   ''
 );

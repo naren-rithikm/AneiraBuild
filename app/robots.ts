@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { env } from '@/lib/env';
 
-const BASE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+const BASE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira.co').replace(
   /\/$/,
   ''
 );

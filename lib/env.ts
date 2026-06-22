@@ -149,7 +149,7 @@ export const env = createEnv({
     // Public canonical site URL, no trailing slash. Drives sitemap +
     // robots.txt URLs. MUST be set on the prod domain at cutover, else
     // Google sees only vercel.app URLs and de-indexes the real site.
-    NEXT_PUBLIC_SITE_URL: z.string().url().default('https://aneira-build.vercel.app'),
+    NEXT_PUBLIC_SITE_URL: z.string().url().default('https://aneira.co'),
     // Optional public NAP (Name/Address/Phone) — emitted in Organization
     // and JewelryStore JSON-LD ONLY when set. Stub values in structured
     // data are worse than omitting it (Google cross-references against
