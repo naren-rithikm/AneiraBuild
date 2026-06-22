@@ -70,6 +70,9 @@ describe('buildInvoiceLine', () => {
     );
     expect(line.metalLabel).toBe('Gold 22K');
     expect(line.metalWeightGrams).toBe(9.918);
+    expect(line.grossWeightGrams).toBe(9.918); // stoneCarat=0 → gross = net
+    expect(line.purity).toBe('916');           // 22K → 916 hallmark
+    expect(line.valueAdditionGrams).toBe(0);   // metafield not set, default 0
     // Rate is 13890 ₹/g → 13_89_000 paise/g
     expect(line.metalRatePerGramPaise).toBe(13_89_000);
     expect(line.makingChargePaise).toBeGreaterThan(0);

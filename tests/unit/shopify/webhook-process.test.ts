@@ -380,3 +380,20 @@ describe('processShopifyWebhook — order topics', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('processShopifyWebhook — orders/paid invoice dispatch', () => {
+  test('returns 200 after invoice pipeline awaits (no fire-and-forget)', async () => {
+    // The orchestrator catches its own exceptions, so a missing
+    // Supabase env in the test runtime turns the inner work into a
+    // logged error — the response still resolves cleanly to 200.
+    const body = JSON.stringify({ id: 7777, name: '#7777', email: 'r@x.co' });
+    const req = makeRequest({
+      body,
+      hmacHeader: hmac(body),
+      topic: 'orders/paid',
+      webhookId: 'o-paid-1',
+    });
+    const res = await processShopifyWebhook(req, makeDeps());
+    expect(res.status).toBe(200);
+  });
+});

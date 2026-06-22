@@ -72,12 +72,30 @@ export type InvoiceLine = {
   sku: string;
   /** HSN code; defaulted from env (7113 jewellery). */
   hsn: string;
+  /**
+   * BIS hallmark purity stamp. Auto-derived from metal type:
+   *   24K → "999", 22K → "916", 18K → "750", 14K → "585", Silver → "925".
+   * Falls back to the metal label when no rule matches.
+   */
+  purity: string;
   /** Item quantity. Almost always 1 for fine jewellery. */
   quantity: number;
   /** Metal type, e.g. "Gold 22K", "Silver 925". Display string. */
   metalLabel: string;
+  /**
+   * Gross weight in grams (metal + stone). Operator may set this via the
+   * `aneira.gross_weight_grams` metafield; otherwise computed as
+   * net weight + stoneCarat × 0.2 (1 ct ≈ 0.2 g approximate fallback).
+   */
+  grossWeightGrams: number;
   /** Net metal weight in grams (after stone exclusion). */
   metalWeightGrams: number;
+  /**
+   * Value addition in grams (V.A on the LTM invoice). Operator may set
+   * via `aneira.value_addition_grams`; defaults to 0 for products that
+   * price entirely via ₹-denominated making charges.
+   */
+  valueAdditionGrams: number;
   /** Rate per gram in paise. From metal_rates metaobject on order day. */
   metalRatePerGramPaise: number;
   /** Stone gross weight in carats (0 when none). */
