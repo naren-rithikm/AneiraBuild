@@ -53,9 +53,12 @@ html { scroll-behavior: smooth; }
 }
 
 /* ====== SCROLL PROGRESS BAR ====== */
+/* Audit B6 — `top: 0` sat under the iPhone notch. env() pushes the
+   bar below the safe-area inset on notch devices while falling back
+   to 0 on everything else. */
 .scroll-progress {
   position: fixed;
-  top: 0; left: 0;
+  top: env(safe-area-inset-top, 0); left: 0;
   height: 2px;
   background: linear-gradient(90deg, var(--gold), var(--gold-soft));
   z-index: 9999;
@@ -184,12 +187,18 @@ html { scroll-behavior: smooth; }
 }
 
 /* ====== PRODUCT CARD LIFT ====== */
+/* Audit A7 — extended to .product-card-wrap so hover lift still
+   triggers after the structural split (wishlist button is now a
+   sibling of the Link). */
+.product-card-wrap,
 .product-card {
   transition: transform .45s var(--ease), box-shadow .45s var(--ease);
 }
+.product-card-wrap:hover,
 .product-card:hover {
   transform: translateY(-4px);
 }
+.product-card-wrap:hover .product-img-a,
 .product-card:hover .product-img-a {
   transform: scale(1.06);
 }

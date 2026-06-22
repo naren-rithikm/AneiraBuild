@@ -620,6 +620,13 @@
   border: 1px solid rgba(15,26,44,0.18);
   cursor: pointer;
 }
+/* Audit B3 — was `label:has(input:checked)` which Safari <15.4 +
+   Firefox <121 do not support. BookingForm now toggles a `.checked`
+   class on the label in component state; this works everywhere.
+   The :has() selector is kept as a progressive enhancement so the
+   visual state still applies if someone bypasses the React layer
+   (form reset, late hydration). */
+.booking-form .visit-type-row label.checked,
 .booking-form .visit-type-row label:has(input:checked) {
   border-color: var(--gold, #C9A961);
   background: rgba(201,169,97,0.08);

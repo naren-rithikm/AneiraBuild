@@ -31,6 +31,16 @@ export default function CookieConsent() {
     }
   }, []);
 
+  // Audit M3 — when the banner is visible, the bottom-right WhatsApp
+  // float can stack into the banner's vertical strip on short
+  // landscape viewports. A body class lets globals.css translate the
+  // float upward (out of collision) while the banner is open.
+  useEffect(() => {
+    if (!visible) return;
+    document.body.classList.add('cookie-consent-visible');
+    return () => document.body.classList.remove('cookie-consent-visible');
+  }, [visible]);
+
   // On show: snapshot the previously-focused element, then move focus
   // to the primary button so a keyboard user can decide in one keystroke.
   useEffect(() => {

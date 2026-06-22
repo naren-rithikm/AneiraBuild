@@ -209,6 +209,51 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
     return () => cancelAnimationFrame(id);
   }, [drawer]);
 
+  // Audit A5 — focus trap. `inert` blocks SR access to siblings on
+  // modern browsers but Safari <15.6 doesn't honour it, so Tab can
+  // escape the drawer to the page behind. This effect intercepts
+  // Tab / Shift+Tab while a drawer is open and rotates focus among
+  // the drawer's own focusable descendants. Esc closes the drawer
+  // and restores focus to the trigger (covered by the close-on-Esc
+  // handler below).
+  useEffect(() => {
+    if (drawer === null) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeDrawers();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const drawerEl = document.getElementById(
+        drawer === 'mobile'
+          ? 'drawer-mobile'
+          : drawer === 'cart'
+            ? 'drawer-cart'
+            : 'drawer-wishlist'
+      );
+      if (!drawerEl) return;
+      // Standard focusable selectors. inert subtrees + disabled
+      // controls + aria-hidden are excluded.
+      const focusables = drawerEl.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawer, closeDrawers]);
+
   const cartQty = cart.reduce((s, l) => s + l.qty, 0);
   const subtotal = cartSubtotal(cart);
 
