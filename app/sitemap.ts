@@ -8,7 +8,7 @@ import { env } from '@/lib/env';
 // by NEXT_PUBLIC_SITE_URL so the cutover from vercel.app → real domain
 // updates every sitemap entry in one config change — otherwise Google
 // keeps indexing the staging URLs and de-indexes prod.
-const BASE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+const BASE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira.co').replace(
   /\/$/,
   ''
 );

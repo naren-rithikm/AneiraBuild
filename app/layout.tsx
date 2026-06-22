@@ -31,7 +31,7 @@ import { env } from '@/lib/env';
 // then `env.NEXT_PUBLIC_SITE_URL` resolves to `undefined`. In production
 // the value comes from the Vercel env var; in dev / preview without the
 // var set, the vercel.app default works too.
-const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira.co').replace(
   /\/$/,
   ''
 );

@@ -1,7 +1,7 @@
 /**
  * Production smoke harness.
  *
- *   npm run smoke:prod                       # against https://aneira-build.vercel.app
+ *   npm run smoke:prod                       # against https://aneira.co
  *   SMOKE_BASE_URL=https://aneira.com npm run smoke:prod
  *
  * Hits every public + admin entry-point with real HTTP and asserts on
@@ -32,7 +32,7 @@
 
 import { createHmac } from 'node:crypto';
 
-const BASE_URL = (process.env.SMOKE_BASE_URL ?? 'https://aneira-build.vercel.app').replace(/\/$/, '');
+const BASE_URL = (process.env.SMOKE_BASE_URL ?? 'https://aneira.co').replace(/\/$/, '');
 
 interface Check {
   name: string;

@@ -12,7 +12,7 @@ import { buildBreadcrumbLd, buildProductLd } from '@/lib/seo/jsonld';
 import { env } from '@/lib/env';
 import { computeJewelleryPrice } from '@/lib/jewellery-price';
 
-const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira-build.vercel.app').replace(
+const SITE_URL = (env.NEXT_PUBLIC_SITE_URL ?? 'https://aneira.co').replace(
   /\/$/,
   ''
 );
