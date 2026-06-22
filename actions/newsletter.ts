@@ -6,6 +6,7 @@ import { logger } from '@/lib/logger';
 import { env } from '@/lib/env';
 import { getSupabase } from '@/lib/supabase';
 import { getClientIp } from '@/lib/client-ip';
+import { buildFromHeader } from '@/lib/email/from';
 import { headers } from 'next/headers';
 
 /**
@@ -105,7 +106,7 @@ export async function subscribeNewsletterAction(input: unknown): Promise<Newslet
 
   // Fire-and-forget welcome email via Resend. Don't block the
   // user-facing response on it — the subscriber row is already saved.
-  if (env.RESEND_API_KEY && env.EMAIL_FROM) {
+  if (env.RESEND_API_KEY && buildFromHeader()) {
     void sendWelcomeEmail(parsed.data.email).catch((err) => {
       logger.warn(
         { err: err instanceof Error ? err.message : String(err) },
@@ -118,7 +119,8 @@ export async function subscribeNewsletterAction(input: unknown): Promise<Newslet
 }
 
 async function sendWelcomeEmail(email: string): Promise<void> {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) return;
+  const from = buildFromHeader();
+  if (!env.RESEND_API_KEY || !from) return;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -126,7 +128,7 @@ async function sendWelcomeEmail(email: string): Promise<void> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: env.EMAIL_FROM,
+      from,
       to: email,
       subject: 'Welcome to Aneira — your 10% off code inside',
       text: [
