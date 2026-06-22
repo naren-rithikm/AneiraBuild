@@ -23,6 +23,7 @@ import type { FEProduct } from '@/lib/catalog-types';
 import { fiscalYearForDate, istIsoDate } from './fiscal-year';
 import { computeTax, taxTotalPaise } from './tax-split';
 import { amountInWords } from './words';
+import { purityFromMetalKey } from './purity';
 import type {
   InvoiceBuyer,
   InvoiceLine,
@@ -186,9 +187,12 @@ export function buildInvoiceLine(
       productTitle: lineTitle,
       sku,
       hsn,
+      purity: '',
       quantity: item.quantity || 1,
       metalLabel: '—',
+      grossWeightGrams: 0,
       metalWeightGrams: 0,
+      valueAdditionGrams: 0,
       metalRatePerGramPaise: 0,
       stoneCarat: 0,
       stoneAmountPaise: 0,
@@ -199,18 +203,31 @@ export function buildInvoiceLine(
   }
 
   // Use the metafield-driven breakup. Quantity multiplies the pre-tax
-  // subtotal (jewellery is almost always quantity 1, but model B
+  // subtotal (jewellery is almost always quantity 1, but the model
   // supports n×piece).
   const qty = item.quantity || 1;
   const taxablePerPiece = rupeesToPaise(breakup.subtotal);
+  // Gross weight fallback: net + stone-carat-as-grams (1 ct ≈ 0.2 g).
+  // Approximate, replaced by the `aneira.gross_weight_grams` metafield
+  // when the operator sets it (not yet read here — see
+  // lib/shopify/adapter.ts when that lands).
+  const grossWeightGrams = breakup.metalWeight + breakup.stoneWeight * 0.2;
   return {
     productHandle: product?.id ?? '',
     productTitle: lineTitle,
     sku,
     hsn,
+    purity: purityFromMetalKey(product?.pricing?.metalType),
     quantity: qty,
     metalLabel: breakup.metalLabel,
+    grossWeightGrams,
     metalWeightGrams: breakup.metalWeight,
+    // Value addition (V.A) in grams is operator-set via the
+    // `aneira.value_addition_grams` metafield. Defaulting to 0 until
+    // that column is wired into the adapter; the V.A column on the
+    // invoice then renders blank for these pieces, which matches the
+    // current LTM workflow for jewellery priced via flat MC.
+    valueAdditionGrams: 0,
     metalRatePerGramPaise: rupeesToPaise(breakup.metalRate),
     stoneCarat: breakup.stoneWeight,
     stoneAmountPaise: rupeesToPaise(breakup.stone) * qty,
