@@ -34,6 +34,8 @@ import {
   Text,
   View,
   Image,
+  Svg,
+  Path,
   StyleSheet,
   renderToBuffer,
 } from '@react-pdf/renderer';
@@ -59,6 +61,7 @@ function loadLogo(file: string): Buffer | null {
 }
 const LOGO_WHITE = loadLogo('aneira-logo-white.png');
 const LOGO_DARK = loadLogo('aneira-logo.png');
+const BIS_HALLMARK = loadLogo('bis-hallmark.png');
 
 // ── Money helpers ──────────────────────────────────────────────────
 const inrFmt = new Intl.NumberFormat('en-IN', {
@@ -148,6 +151,14 @@ const styles = StyleSheet.create({
   brandTaglineBy: {
     fontFamily: 'Helvetica-Oblique',
     letterSpacing: 0.2,
+  },
+  // BIS hallmark PNG dimensions: 500×353 (aspect ≈ 1.42). Rendered at
+  // 64×45 pt — enough to be recognisable + not crowd the GSTIN block.
+  // The image already has a white background-less triangle; placing
+  // it directly on the navy header band reads cleanly.
+  bisImg: {
+    width: 64,
+    height: 45,
   },
   bisBadge: {
     borderColor: COLOR.cream,
@@ -400,57 +411,128 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: COLOR.navy,
-    color: COLOR.cream,
-    paddingTop: 16,
+    paddingTop: 18,
     paddingBottom: 16,
-    paddingHorizontal: 28,
+    paddingHorizontal: 32,
   },
-  footerUrlWrap: {
+  // Thin gold rule along the top edge of the footer for separation.
+  footerGoldRule: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1.5,
+    backgroundColor: COLOR.gold,
+  },
+  // Center brand wordmark — small white logo as the visual anchor.
+  footerBrandWrap: {
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  footerUrlPill: {
-    backgroundColor: COLOR.navyDeep,
-    color: COLOR.cream,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
-    letterSpacing: 0.6,
-    borderRadius: 12,
+  footerBrandImg: {
+    width: 95,
+    height: 43,
   },
   footerInfoRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  footerCol: { width: '33.33%' },
-  footerColCenter: { alignItems: 'center' },
-  footerColRight: { alignItems: 'flex-end' },
+  footerCol: {
+    width: '33.33%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  footerColCenter: { justifyContent: 'center' },
+  footerColRight: { justifyContent: 'flex-end' },
+  footerIconBox: {
+    width: 14,
+    height: 14,
+    marginTop: 1,
+  },
   footerText: {
     color: COLOR.cream,
-    fontSize: 9,
-    lineHeight: 1.5,
+    fontSize: 8.5,
+    lineHeight: 1.55,
+    letterSpacing: 0.2,
   },
-  footerHandleSmall: {
+  footerHandleStrong: {
     color: COLOR.cream,
-    fontSize: 9,
+    fontSize: 10,
     fontFamily: 'Helvetica-Bold',
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  footerPhoneLabel: {
+    color: COLOR.goldSoft,
+    fontSize: 7.5,
+    letterSpacing: 1.2,
+    fontFamily: 'Helvetica-Bold',
+    marginBottom: 2,
   },
   footerPhone: {
     color: COLOR.cream,
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Helvetica-Bold',
     letterSpacing: 0.4,
-    marginTop: 2,
   },
-  footerPhoneLabel: {
+  footerLine: {
+    height: 1,
+    backgroundColor: COLOR.cream,
+    opacity: 0.2,
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  footerDisclaimer: {
+    textAlign: 'center',
     color: COLOR.cream,
-    fontSize: 9,
+    opacity: 0.7,
+    fontSize: 7,
+    letterSpacing: 1.4,
+    fontFamily: 'Helvetica-Bold',
   },
 
   // Leave bottom space for the absolute footer band.
-  bottomSpacer: { height: 110 },
+  bottomSpacer: { height: 140 },
 });
+
+// ── Small inline SVG icons for the footer ─────────────────────
+const ICON_VIEWBOX = '0 0 24 24';
+const CREAM = '#FAF7F2';
+const GOLD = '#C9A961';
+
+function PinIcon() {
+  return (
+    <Svg style={styles.footerIconBox} viewBox={ICON_VIEWBOX}>
+      <Path
+        d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"
+        fill={GOLD}
+      />
+    </Svg>
+  );
+}
+
+function InstagramIcon() {
+  return (
+    <Svg style={styles.footerIconBox} viewBox={ICON_VIEWBOX}>
+      <Path
+        d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm5 5.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2.25a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5zM18 5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"
+        fill={GOLD}
+      />
+    </Svg>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <Svg style={styles.footerIconBox} viewBox={ICON_VIEWBOX}>
+      <Path
+        d="M20 4A10 10 0 0 0 4.6 17l-1.6 5 5.1-1.5A10 10 0 1 0 20 4zm-4.1 14.2c-.6 0-2.4-.2-5-2.8-2.6-2.6-3-4.4-3-5 0-.7.4-1 .8-1.4l.7-.3c.2 0 .4 0 .5.2.2.3 1 2 1.1 2.1 0 .2 0 .3-.1.5 0 .1-.3.4-.4.6-.2.2-.3.3-.2.5.2.2.7 1.2 1.6 2 1.2 1 2.2 1.3 2.5 1.5.2 0 .3 0 .4-.2.2-.2.7-.8.9-1.1.1-.2.3-.2.5-.1.2 0 1.7.8 2 1 .3.1.4.2.5.4.1.4-.1 1.4-.7 1.9-.5.5-1.5 1-2.1 1z"
+        fill={GOLD}
+      />
+    </Svg>
+  );
+}
 
 // ── Brand wordmark — uses the real PNG logo when available, falls
 // back to a text approximation so dev builds without the extraction
@@ -475,6 +557,15 @@ function BrandWordmark() {
 }
 
 function BisBadge() {
+  if (BIS_HALLMARK) {
+    return (
+      <Image
+        src={{ data: BIS_HALLMARK, format: 'png' }}
+        style={styles.bisImg}
+      />
+    );
+  }
+  // Fallback: text badge if the PNG never landed in public/.
   return (
     <View style={styles.bisBadge}>
       <Text style={styles.bisTriangle}>{'△'}</Text>
@@ -861,28 +952,58 @@ export function InvoiceDocument({ payload }: { payload: InvoicePayload }): React
 
         {/* ── FOOTER BAND (fixed bottom) ────────────────────── */}
         <View style={styles.footerBand} fixed>
-          <View style={styles.footerUrlWrap}>
-            <Text style={styles.footerUrlPill}>www.aneira.co</Text>
-          </View>
+          {/* Gold rule along the top edge for separation. */}
+          <View style={styles.footerGoldRule} />
+
+          {/* Centred brand mark — small white logo as visual anchor. */}
+          {LOGO_WHITE && (
+            <View style={styles.footerBrandWrap}>
+              <Image
+                src={{ data: LOGO_WHITE, format: 'png' }}
+                style={styles.footerBrandImg}
+              />
+            </View>
+          )}
+
+          {/* Three-column info row: address / social / customer care. */}
           <View style={styles.footerInfoRow}>
+            {/* Left — pin icon + address. */}
             <View style={styles.footerCol}>
-              <Text style={styles.footerText}>
-                {seller.addressLine1}
-                {seller.addressLine2 ? `\n${seller.addressLine2}` : ''}
-                {`\n${seller.city} - ${seller.pin}`}
-              </Text>
+              <PinIcon />
+              <View>
+                <Text style={styles.footerText}>
+                  {seller.addressLine1}
+                  {seller.addressLine2 ? `\n${seller.addressLine2}` : ''}
+                  {`\n${seller.city} ${seller.pin}`}
+                </Text>
+                <Text style={styles.footerText}>www.aneira.co</Text>
+              </View>
             </View>
+
+            {/* Centre — Instagram handle. */}
             <View style={[styles.footerCol, styles.footerColCenter]}>
-              <Text style={styles.footerHandleSmall}>@aneirabyltm</Text>
-              <Text style={styles.footerText}>
-                Tax Invoice issued under CGST Rule 46
-              </Text>
+              <InstagramIcon />
+              <View>
+                <Text style={styles.footerHandleStrong}>@aneirabyltm</Text>
+                <Text style={styles.footerText}>Follow our atelier</Text>
+              </View>
             </View>
+
+            {/* Right — WhatsApp + customer-care number. */}
             <View style={[styles.footerCol, styles.footerColRight]}>
-              <Text style={styles.footerPhoneLabel}>Customer Care / WhatsApp</Text>
-              <Text style={styles.footerPhone}>9962322883</Text>
+              <WhatsAppIcon />
+              <View>
+                <Text style={styles.footerPhoneLabel}>CUSTOMER CARE</Text>
+                <Text style={styles.footerPhone}>9962322883</Text>
+              </View>
             </View>
           </View>
+
+          {/* Bottom disclaimer line. */}
+          <View style={styles.footerLine} />
+          <Text style={styles.footerDisclaimer}>
+            TAX INVOICE — ISSUED UNDER CGST RULE 46 · E. &amp; O. E.
+          </Text>
         </View>
       </Page>
     </Document>
