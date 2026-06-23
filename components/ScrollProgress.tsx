@@ -42,5 +42,15 @@ export default function ScrollProgress() {
     };
   }, []);
 
-  return <div className="scroll-progress" style={{ width: pct + '%' }} />;
+  // Audit fix — was animating `width` which forces a layout +
+  // paint per frame. transform: scaleX() runs purely on the
+  // compositor → 60 fps on every device. The CSS sets
+  // `transform-origin: left` so the bar grows from the
+  // left edge identically to the old behaviour.
+  return (
+    <div
+      className="scroll-progress"
+      style={{ transform: `scaleX(${pct / 100})` }}
+    />
+  );
 }

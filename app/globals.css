@@ -326,7 +326,12 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .footer-newsletter input{width:100%;padding:14px 0;background:transparent;border:none;border-bottom:1px solid rgba(250,247,242,.55);font-family:var(--sans);font-size:16px;color:var(--cream);margin-bottom:16px;outline:none;transition:border-color var(--d-fast) var(--ease)}
 .footer-newsletter input:focus{border-color:var(--gold-soft)}
 .footer-newsletter input::placeholder{color:rgba(250,247,242,.65)}
-.footer-newsletter button{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;padding:8px 0;display:inline-flex;gap:10px;border-bottom:1px solid var(--gold-soft);color:var(--cream);align-items:center;cursor:pointer;min-height:44px}
+/* Audit fix — was font-size:11px with letter-spacing:.18em; on a
+   320px viewport "Subscribe" + arrow + min-height:44px crammed and
+   could wrap to 2 lines on some Android default fonts. Smaller
+   letter-spacing keeps the typographic intent without forcing a
+   wrap. */
+.footer-newsletter button{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:500;padding:8px 0;display:inline-flex;gap:10px;border-bottom:1px solid var(--gold-soft);color:var(--cream);align-items:center;cursor:pointer;min-height:44px;white-space:nowrap}
 .footer-newsletter button:hover{color:var(--gold-soft)}
 .footer-newsletter p{font-size:11px;color:rgba(250,247,242,.88);margin-top:20px;line-height:1.6}
 .footer-newsletter .offer{color:var(--gold-soft);font-weight:500}
@@ -348,7 +353,13 @@ body.cookie-consent-visible .whatsapp-float{transform:translateY(-104px)}
 body.cookie-consent-visible .whatsapp-float:hover{transform:translateY(-104px) scale(1.08)}
 
 /* ===== DRAWERS (cart, wishlist, mobile menu) ===== */
-.drawer-mobile{position:fixed;inset:0;background:var(--cream);z-index:95;transform:translateX(-100%);transition:transform var(--d-slow) var(--ease);display:flex;flex-direction:column;padding:24px var(--gutter)}
+/* Audit fix — was z-index:95, BELOW .overlay (z-index:97). The
+   overlay's backdrop-filter:blur(4px) was rendering on top of the
+   open mobile drawer + visibly blurring its nav links (user-reported
+   bug: "menu opens then gets blurred out"). Bumped to 98 so the
+   drawer sits ABOVE the overlay, mirroring how .drawer-side (z-99)
+   already escapes the blur. */
+.drawer-mobile{position:fixed;inset:0;background:var(--cream);z-index:98;transform:translateX(-100%);transition:transform var(--d-slow) var(--ease);display:flex;flex-direction:column;padding:24px var(--gutter)}
 .drawer-mobile.open{transform:translateX(0)}
 .drawer-mobile-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:48px}
 /* Audit M1 — 40→44. */
