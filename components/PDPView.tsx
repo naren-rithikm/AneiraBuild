@@ -78,7 +78,7 @@ export default function PDPView({
   priceBreakup?: JewelleryBreakup | null;
 }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWished } = useStore();
+  const { addToCart, toggleWishlist, isWished, signedIn, goToLogin } = useStore();
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0]
   );
@@ -236,6 +236,11 @@ export default function PDPView({
   // cart). The item is parked in localStorage so /checkout?mode=buynow renders
   // it and survives a refresh.
   const buyNow = () => {
+    // Guests must sign in before checking out.
+    if (signedIn === false) {
+      goToLogin();
+      return;
+    }
     setBuyNow({
       id: product.id,
       name: product.name,

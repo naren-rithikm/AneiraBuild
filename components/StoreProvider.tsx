@@ -74,6 +74,10 @@ type StoreContextValue = {
   cartBump: number;
   /** Shopify-hosted checkout URL, populated once a real server cart exists. */
   checkoutUrl: string | null;
+  /** Customer sign-in state. null while loading. */
+  signedIn: boolean | null;
+  /** Redirect a guest to the customer login, returning to the current page. */
+  goToLogin: () => void;
   addToCart: (
     id: string,
     qty?: number,
@@ -249,6 +253,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Gate persistence until after the initial localStorage hydration, so the
   // empty initial state never overwrites a stored cart/wishlist on mount.
   const [hydrated, setHydrated] = useState(false);
+  // Customer sign-in state (from /api/me, same source as the nav). null while
+  // loading. Guests are sent to login before they can add to the cart.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   // Server cart is the source of truth when present; otherwise stub mode
   // falls back to the optimistic local cart that backs the localStorage.
@@ -268,6 +275,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       loadJSON<Record<string, WishlistItem>>(STORAGE_KEYS.wishlistItems, {})
     );
     setHydrated(true);
+  }, []);
+
+  // Resolve sign-in state once on mount (cookie-backed customer session).
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/me', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : { signedIn: false }))
+      .then((d) => {
+        if (!cancelled) setSignedIn(Boolean(d?.signedIn));
+      })
+      .catch(() => {
+        if (!cancelled) setSignedIn(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Send a guest to the Shopify customer login, returning to the current page
+  // afterwards (so they land back on the product they were viewing).
+  const goToLogin = useCallback(() => {
+    const returnTo = window.location.pathname + window.location.search;
+    window.location.href =
+      '/api/auth/login?returnTo=' + encodeURIComponent(returnTo);
   }, []);
 
   // Persist local cart. Gated on `hydrated` so the empty initial state can't
@@ -332,6 +363,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       variantIdOverride?: string,
       display?: ProductDisplay
     ) => {
+      // Require sign-in before adding to the cart: a guest is sent to the
+      // login page first, then returned to the product they were viewing.
+      if (signedIn === false) {
+        goToLogin();
+        return;
+      }
       // The catalog is Shopify-sourced, so `getProduct` (static seed) only
       // resolves the demo pieces. Prefer the display payload passed by the
       // caller (ProductCard / PDPView carry the real FEProduct); fall back to
@@ -408,7 +445,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       });
     },
-    [showToast]
+    [showToast, signedIn, goToLogin]
   );
 
   const changeCartQty = useCallback(
@@ -516,6 +553,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toastMessage,
       cartBump,
       checkoutUrl,
+      signedIn,
+      goToLogin,
       addToCart,
       changeCartQty,
       removeFromCart,
@@ -534,6 +573,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toastMessage,
       cartBump,
       checkoutUrl,
+      signedIn,
+      goToLogin,
       addToCart,
       changeCartQty,
       removeFromCart,
