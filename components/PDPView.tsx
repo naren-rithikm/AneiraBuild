@@ -254,7 +254,7 @@ export default function PDPView({
   const renderGoesWell = (extraClass: string) =>
     goesWellWith.length > 0 ? (
       <div className={'pdp-goeswell ' + extraClass}>
-        <h3 className="pdp-goeswell-title">Goes well with</h3>
+        <h3 className="pdp-goeswell-title">Pairs well with</h3>
         <div className="pdp-goeswell-list">
           {goesWellWith.map((g) => (
             <Link
