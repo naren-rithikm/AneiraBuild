@@ -32,6 +32,11 @@ export default function ProductCard({
   // cards on every cart change).
   const { isWished, toggleWishlist } = useWishlist();
   const fav = isWished(product.id);
+  // Discount: Shopify compare-at ("MRP") above the selling price → strike the
+  // original and show the savings. Only when strictly higher (guarded in the
+  // adapter too).
+  const onSale =
+    product.compareAtPrice != null && product.compareAtPrice > product.price;
   // Sold out when no variant is available. Single-variant stub products
   // default to available: true, so this only triggers on real OOS.
   const allOos = product.variants.length > 0 && product.variants.every((v) => !v.available);
@@ -77,14 +82,20 @@ export default function ProductCard({
               </svg>
             </span>
           )}
-          <Image
-            className="product-img-a"
-            src={product.images[0]}
-            alt={product.name}
-            fill
-            sizes={CARD_SIZES}
-            priority={priority}
-          />
+          {product.images[0] ? (
+            <Image
+              className="product-img-a"
+              src={product.images[0]}
+              alt={product.name}
+              fill
+              sizes={CARD_SIZES}
+              priority={priority}
+            />
+          ) : (
+            // Product with no image yet — render a quiet placeholder rather
+            // than an <Image> with an empty src (which warns + shows broken).
+            <div className="product-img-placeholder" aria-hidden="true" />
+          )}
           {product.images[1] && (
             <Image
               className="product-img-b"
@@ -98,13 +109,28 @@ export default function ProductCard({
         <div className="product-collection">{product.collection}</div>
         <div className="product-meta">
           <div className="product-name">{product.name}</div>
-          <div className="product-price">{inr(product.price)}</div>
+          {onSale ? (
+            <div className="product-price product-price--sale">
+              <span className="product-price-was">{inr(product.compareAtPrice!)}</span>
+              <span className="product-price-now">{inr(product.price)}</span>
+            </div>
+          ) : (
+            <div className="product-price">{inr(product.price)}</div>
+          )}
         </div>
       </Link>
       <button
         type="button"
         className={'product-wishlist' + (fav ? ' active' : '')}
-        onClick={() => toggleWishlist(product.id)}
+        onClick={() =>
+          toggleWishlist(product.id, {
+            name: product.name,
+            collection: product.collection,
+            image: product.images[0] ?? '',
+            price: product.price,
+            variantId: product.defaultVariantId,
+          })
+        }
         aria-label={fav ? 'Remove from wishlist' : 'Add to wishlist'}
         aria-pressed={fav}
       >

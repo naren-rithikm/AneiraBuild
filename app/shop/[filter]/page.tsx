@@ -8,6 +8,7 @@ import {
   deriveTypeFilters,
   deriveTagFilters,
   dedupeFilters,
+  mainCollectionChips,
   jewelleryTypeSlug,
   tagSlug,
 } from '@/lib/catalog-adapter';
@@ -57,14 +58,16 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
     loadAllProducts(ctx),
     loadCollections(ctx),
   ]);
-  // Same combined bar as /shop: collections, then tags, then jewellery types.
+  // Collections stay as top-level tabs; jewellery-type chips live inside the
+  // Filter panel. Tag chips are dropped from the UI, but the route handler
+  // below still resolves `tag-*` paths so existing links keep working.
   const typeFilters = deriveTypeFilters(products);
   const tagFilters = deriveTagFilters(products);
   const filters = dedupeFilters([
     { key: 'all', label: 'All' },
-    ...collections,
-    ...tagFilters,
+    ...mainCollectionChips(collections),
     ...typeFilters,
+    ...tagFilters,
   ]);
 
   let viewProducts;

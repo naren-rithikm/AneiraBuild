@@ -17,6 +17,9 @@ export type ShopifyVariant = {
   title: string;
   availableForSale: boolean;
   price: ShopifyMoney;
+  /** Original ("MRP") price when the variant is on sale — struck through on
+   * the storefront. Null/absent when not discounted. */
+  compareAtPrice?: ShopifyMoney | null;
   /** Optional — the list-path `ProductCardFragment` omits this. PDP path
    * uses `ProductFullFragment` which supplies per-option selections. */
   selectedOptions?: { name: string; value: string }[];
@@ -57,6 +60,11 @@ export type StorefrontProduct = {
   priceRange: {
     minVariantPrice: ShopifyMoney;
   };
+  /** Product-level compare-at ("MRP") range. Used to strike the original
+   * price on product cards (which don't carry per-variant data). */
+  compareAtPriceRange?: {
+    minVariantPrice: ShopifyMoney;
+  } | null;
   images: { nodes: ShopifyImage[] };
   collections: { nodes: ShopifyCollectionRef[] };
   /**
@@ -86,6 +94,10 @@ export type StorefrontProduct = {
       }>;
     };
   } | null;
+  /** "Goes well with" — resolved product_reference list metafield (aneira ns). */
+  goesWellWith?: { references: { nodes: StorefrontProduct[] } } | null;
+  /** Same, custom namespace fallback. */
+  goesWellWithCustom?: { references: { nodes: StorefrontProduct[] } } | null;
 };
 
 /**
@@ -290,13 +302,23 @@ function parseJewelleryType(
 }
 
 function mapVariants(variants: ShopifyVariant[]): FEVariant[] {
-  return variants.map((v) => ({
-    id: v.id,
-    title: v.title,
-    available: v.availableForSale,
-    price: v.price ? Number(v.price.amount) : undefined,
-    selectedOptions: v.selectedOptions ?? [],
-  }));
+  return variants.map((v) => {
+    const price = v.price ? Number(v.price.amount) : undefined;
+    const compareAt = v.compareAtPrice ? Number(v.compareAtPrice.amount) : undefined;
+    return {
+      id: v.id,
+      title: v.title,
+      available: v.availableForSale,
+      price,
+      // Only surface a compare-at when it's actually higher than the selling
+      // price — Shopify sometimes returns an equal value for non-sale items.
+      compareAtPrice:
+        compareAt != null && price != null && compareAt > price
+          ? compareAt
+          : undefined,
+      selectedOptions: v.selectedOptions ?? [],
+    };
+  });
 }
 
 export function toFEProduct(p: StorefrontProduct): FEProduct {
@@ -319,12 +341,30 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     )
     .map((o) => ({ name: o.name, values: o.values }));
   const tags = (p.tags ?? []).map((t) => t.toLowerCase());
+  const price = Number(p.priceRange.minVariantPrice.amount);
+  // Product-level compare-at: prefer the per-variant value (accurate for the
+  // default variant), fall back to the product compareAtPriceRange used on
+  // cards. Only kept when strictly above the selling price.
+  const variantCompareAt = variants[0]?.compareAtPrice;
+  const rangeCompareAt = p.compareAtPriceRange
+    ? Number(p.compareAtPriceRange.minVariantPrice.amount)
+    : undefined;
+  const compareAtRaw = variantCompareAt ?? rangeCompareAt;
+  const compareAtPrice =
+    compareAtRaw != null && compareAtRaw > price ? compareAtRaw : undefined;
+  // Product ID shown on the PDP: prefer the operator's own `product_id`
+  // metafield code (e.g. "A123"); fall back to the numeric Shopify product ID
+  // parsed from the GID (gid://shopify/Product/123 → 123).
+  const productCode = mfRaw(metafieldNodes, 'product_id', 'product_code');
+  const productId = productCode ?? /\/Product\/(\d+)/.exec(p.id)?.[1];
   return {
     id: p.handle,
+    productId,
     name: p.title,
     collection,
     collectionKey,
-    price: Number(p.priceRange.minVariantPrice.amount),
+    price,
+    compareAtPrice,
     images: p.images.nodes.map((i) => i.url),
     description: p.description,
     descriptionHtml: p.descriptionHtml,
@@ -340,5 +380,21 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     color: parseColor(p, metafieldNodes),
     jewelleryType: parseJewelleryType(p, metafieldNodes),
     tags,
+    goesWellWith: resolveGoesWellWith(p),
   };
+}
+
+/**
+ * Map the resolved "goes well with" product references to FEProducts. The
+ * reference nodes carry no nested `goesWellWith` field, so the recursive
+ * `toFEProduct` terminates immediately (no infinite loop). Prices are the raw
+ * Shopify min — the PDP re-computes jewellery totals with live rates.
+ */
+function resolveGoesWellWith(p: StorefrontProduct): FEProduct[] | undefined {
+  const nodes =
+    p.goesWellWith?.references?.nodes ??
+    p.goesWellWithCustom?.references?.nodes ??
+    [];
+  if (nodes.length === 0) return undefined;
+  return nodes.map(toFEProduct);
 }

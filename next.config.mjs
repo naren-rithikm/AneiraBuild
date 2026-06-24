@@ -1,5 +1,18 @@
 /** @type {import('next').NextConfig} */
 
+// Next.js dev (webpack HMR / React Refresh) evaluates modules via `eval`, which
+// requires `'unsafe-eval'` in the CSP. Production never uses eval, so we ONLY
+// relax it in development — otherwise the whole app fails to hydrate locally
+// (filter button, cart, wishlist all dead) while staying strict in prod.
+const IS_DEV = process.env.NODE_ENV !== 'production';
+const SCRIPT_SRC = [
+  "script-src 'self' 'unsafe-inline'",
+  IS_DEV ? "'unsafe-eval'" : '',
+  'https://sdk.cashfree.com',
+]
+  .filter(Boolean)
+  .join(' ');
+
 const ALLOWED_ORIGINS = (
   process.env.SERVER_ACTIONS_ALLOWED_ORIGINS ?? 'localhost:3000'
 )
@@ -44,9 +57,13 @@ const SECURITY_HEADERS = [
       "img-src 'self' https://cdn.shopify.com https://images.unsplash.com https://*.supabase.co data: blob:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
-      "script-src 'self' 'unsafe-inline'",
-      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co https://*.i.posthog.com",
-      "form-action 'self'",
+      // Cashfree JS SDK from sdk.cashfree.com; 'unsafe-eval' added in dev only.
+      SCRIPT_SRC,
+      "connect-src 'self' https://*.myshopify.com https://shopify.com https://*.upstash.io https://*.supabase.co https://*.i.posthog.com https://*.cashfree.com https://sandbox.cashfree.com",
+      // Cashfree may render its checkout / 3-D Secure step in an iframe.
+      "frame-src https://*.cashfree.com https://sandbox.cashfree.com",
+      // Redirect-mode payment posts the form to Cashfree's hosted page.
+      "form-action 'self' https://*.cashfree.com https://sandbox.cashfree.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "object-src 'none'"

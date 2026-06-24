@@ -38,16 +38,20 @@ function lineDisplay(line: CartLine): LineDisplay | null {
       available: line.availableForSale ?? true,
     };
   }
-  // Stub mode: look up in seed.
+  // Optimistic local line. Prefer the display fields carried from the catalog
+  // (Shopify products aren't in the static seed); fall back to the seed for
+  // legacy/demo handles.
   const p = getProduct(line.id);
-  if (!p) return null;
+  const name = line.productTitle ?? p?.name;
+  if (!name) return null;
+  const unitPrice = line.unitPrice ?? p?.price ?? 0;
   return {
-    name: p.name,
-    collection: p.collection,
-    imageUrl: p.images[0] ?? '',
-    unitPrice: p.price,
-    lineTotal: p.price * line.qty,
-    href: '/product/' + p.id,
+    name,
+    collection: line.collection ?? p?.collection ?? '',
+    imageUrl: line.image ?? p?.images[0] ?? '',
+    unitPrice,
+    lineTotal: line.lineTotal ?? unitPrice * line.qty,
+    href: '/product/' + line.id,
     available: true,
   };
 }
@@ -104,13 +108,6 @@ function FreeShippingProgress({ subtotal }: { subtotal: number }) {
   );
 }
 
-const goToCheckout = (checkoutUrl: string | null, fallbackToast: (m: string) => void) => {
-  if (checkoutUrl) {
-    window.location.href = checkoutUrl;
-    return;
-  }
-  fallbackToast('Checkout opens once a real Shopify cart is wired');
-};
 
 function DrawerBanner({
   banner,
@@ -177,13 +174,12 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
     drawer,
     cart,
     wishlist,
-    checkoutUrl,
+    wishlistItems,
     closeDrawers,
     changeCartQty,
     removeFromCart,
     addToCart,
-    toggleWishlist,
-    showToast
+    toggleWishlist
   } = useStore();
   const router = useRouter();
 
@@ -464,9 +460,11 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
             <button
               type="button"
               className="btn btn--primary btn--block cart-checkout"
-              onClick={() => goToCheckout(checkoutUrl, showToast)}
-              disabled={!checkoutUrl}
-              title={checkoutUrl ? 'Continue to Shopify-hosted checkout' : 'Checkout will be available once Shopify cart is live'}
+              onClick={() => {
+                closeDrawers();
+                router.push('/checkout');
+              }}
+              title="Review your order and pay securely"
             >
               Proceed to Checkout <span className="arrow">→</span>
             </button>
@@ -521,20 +519,34 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
             </div>
           ) : (
             [...wishlist].map((id) => {
-              const p = getProduct(id);
-              if (!p) return null;
+              // Prefer the persisted display payload (Shopify products aren't
+              // in the static seed); fall back to the seed for legacy saves.
+              const seed = getProduct(id);
+              const item = wishlistItems[id];
+              const name = item?.name ?? seed?.name;
+              if (!name) return null;
+              const image = item?.image ?? seed?.images[0] ?? '';
+              const collection = item?.collection ?? seed?.collection ?? '';
+              const price = item?.price ?? seed?.price ?? 0;
+              const display: import('./StoreProvider').ProductDisplay = {
+                name,
+                collection,
+                image,
+                price,
+                variantId: item?.variantId,
+              };
               return (
                 <div className="wishlist-line" key={id}>
-                  {p.images[0] && (
+                  {image && (
                     <Image
                       className="wishlist-line-img"
-                      src={p.images[0]}
+                      src={image}
                       alt=""
                       aria-hidden="true"
                       width={80}
                       height={100}
                       sizes="80px"
-                      onClick={() => goToProduct(p.id)}
+                      onClick={() => goToProduct(id)}
                     />
                   )}
                   <div className="wishlist-line-info">
@@ -547,32 +559,32 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
                         className="wishlist-line-name cart-line-name"
                         role="link"
                         tabIndex={0}
-                        onClick={() => goToProduct(p.id)}
+                        onClick={() => goToProduct(id)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            goToProduct(p.id);
+                            goToProduct(id);
                           }
                         }}
                       >
-                        {p.name}
+                        {name}
                       </div>
-                      <div className="cart-line-collection">{p.collection}</div>
+                      <div className="cart-line-collection">{collection}</div>
                     </div>
                   </div>
                   <div className="wishlist-line-actions">
-                    <div className="wishlist-line-price">{inr(p.price)}</div>
+                    <div className="wishlist-line-price">{inr(price)}</div>
                     <button
                       type="button"
                       className="wishlist-line-add"
                       onClick={() => {
-                        addToCart(p.id);
-                        toggleWishlist(p.id);
+                        addToCart(id, 1, undefined, display.variantId, display);
+                        toggleWishlist(id, display);
                       }}
                     >
                       Add to Cart
                     </button>
-                    <button type="button" className="remove-link" onClick={() => toggleWishlist(p.id)}>
+                    <button type="button" className="remove-link" onClick={() => toggleWishlist(id, display)}>
                       Remove
                     </button>
                   </div>

@@ -101,6 +101,11 @@ export const ProductCardFragment = /* GraphQL */ `
         ...MoneyParts
       }
     }
+    compareAtPriceRange {
+      minVariantPrice {
+        ...MoneyParts
+      }
+    }
     featuredImage {
       ...ImageParts
     }
@@ -145,6 +150,11 @@ export const ProductFullFragment = /* GraphQL */ `
         ...MoneyParts
       }
     }
+    compareAtPriceRange {
+      minVariantPrice {
+        ...MoneyParts
+      }
+    }
     images(first: 12) {
       nodes {
         ...ImageParts
@@ -181,12 +191,64 @@ export const ProductFullFragment = /* GraphQL */ `
         { namespace: "custom", key: "color" }
         { namespace: "custom", key: "colour" }
         { namespace: "aneira", key: "color" }
+        # Operator-assigned product code (e.g. "A123"), shown at the top of
+        # the PDP. Checked in both namespaces.
+        { namespace: "custom", key: "product_id" }
+        { namespace: "aneira", key: "product_id" }
       ]
     ) {
       namespace
       key
       value
       type
+    }
+    # "Goes well with" — an operator-curated product_reference list metafield.
+    # Checked in both namespaces; each referenced product is resolved to the
+    # card fields (+ pricing metafields) needed to render a mini card. Requires
+    # Storefront API access on the metafield.
+    goesWellWith: metafield(namespace: "aneira", key: "goes_well_with") {
+      references(first: 10) {
+        nodes {
+          ... on Product {
+            id
+            handle
+            title
+            description
+            priceRange { minVariantPrice { ...MoneyParts } }
+            compareAtPriceRange { minVariantPrice { ...MoneyParts } }
+            images(first: 2) { nodes { ...ImageParts } }
+            collections(first: 1) { nodes { handle title } }
+            metafields(identifiers: [${PRICING_METAFIELD_IDS}]) {
+              namespace
+              key
+              value
+              type
+            }
+          }
+        }
+      }
+    }
+    goesWellWithCustom: metafield(namespace: "custom", key: "goes_well_with") {
+      references(first: 10) {
+        nodes {
+          ... on Product {
+            id
+            handle
+            title
+            description
+            priceRange { minVariantPrice { ...MoneyParts } }
+            compareAtPriceRange { minVariantPrice { ...MoneyParts } }
+            images(first: 2) { nodes { ...ImageParts } }
+            collections(first: 1) { nodes { handle title } }
+            metafields(identifiers: [${PRICING_METAFIELD_IDS}]) {
+              namespace
+              key
+              value
+              type
+            }
+          }
+        }
+      }
     }
     # Shopify's standard taxonomy colour (Color) — a metaobject reference; we
     # resolve it to the colour's label + swatch hex for display.

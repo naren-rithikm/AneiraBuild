@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import HoverZoomStage from './HoverZoomStage';
 import SizeGuideModal from './SizeGuideModal';
+import TrustBadges from './TrustBadges';
 import { useStore } from './StoreProvider';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
@@ -23,6 +24,21 @@ const HEART = (
   </svg>
 );
 
+/**
+ * Normalise a metal label to "<karat>K <Metal>" reading order, e.g.
+ *   "Gold 18K" → "18K Gold"   "gold_22" → "22K Gold"   "Silver" → "Silver"
+ * Leaves operator-authored spec values (e.g. "18kt Gold", "Platinum 950")
+ * untouched — those are already in display form.
+ */
+function formatMetalLabel(raw: string): string {
+  const s = raw.trim();
+  let m = /^gold[\s_-]+(\d+)\s*k?$/i.exec(s); // "Gold 18K" | "gold_18"
+  if (m) return `${m[1]}K Gold`;
+  m = /^(\d+)\s*k(?:t)?\s+gold$/i.exec(s); // already "18K Gold" / "18kt Gold"
+  if (m) return s;
+  return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 const CHEVRON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <path
@@ -38,12 +54,15 @@ const CHEVRON = (
 export default function PDPView({
   product,
   related = [],
+  goesWellWith = [],
   descriptionHtml = '',
   pdpMidBanner = null,
   priceBreakup = null
 }: {
   product: FEProduct;
   related?: FEProduct[];
+  /** Operator-curated "goes well with" pieces — rendered under the gallery. */
+  goesWellWith?: FEProduct[];
   /** Sanitized Shopify description HTML. Server-sanitized in the page so this
    * client component can render it directly. Falls back to plain text. */
   descriptionHtml?: string;
@@ -95,6 +114,8 @@ export default function PDPView({
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [breakupOpen, setBreakupOpen] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(false);
   const [isAdding, startAddTransition] = useTransition();
   const [isBuying, startBuyTransition] = useTransition();
 
@@ -136,12 +157,65 @@ export default function PDPView({
   // total is the price we show; otherwise fall back to the Shopify price.
   const effectivePrice = priceBreakup ? priceBreakup.total : displayPrice;
 
+  // Discount — two sources, in priority order:
+  //  1. Live jewellery breakup with a gold/making discount → strike the full
+  //     pre-discount total (`mrpTotal`) against the discounted `total`.
+  //  2. Otherwise Shopify's compare-at ("MRP") for the selected variant
+  //     (falling back to the product-level value).
+  const compareAt = priceBreakup
+    ? priceBreakup.mrpTotal > priceBreakup.total
+      ? priceBreakup.mrpTotal
+      : undefined
+    : selectedVariant?.compareAtPrice ?? product.compareAtPrice;
+  const onSale = compareAt != null && compareAt > effectivePrice;
+
+  // Metal — e.g. "18K Gold". Prefer the operator's "Metal" spec, else the live
+  // breakup's material label, else the pricing metafield's metal type.
+  const metalLabel = (() => {
+    const spec = product.specs.find((s) => /^metal$/i.test(s.label.trim()));
+    if (spec?.value.trim()) return formatMetalLabel(spec.value);
+    if (priceBreakup) return formatMetalLabel(priceBreakup.metalLabel);
+    if (product.pricing?.metalType) return formatMetalLabel(product.pricing.metalType);
+    return null;
+  })();
+
+  // Weight — e.g. "4.2 g". Prefer a weight spec, else the breakup's metal
+  // weight + unit (g for metals, ct for diamonds).
+  const weightLabel = (() => {
+    const spec = product.specs.find((s) =>
+      /(gross\s*weight|net\s*weight|metal\s*weight|^weight$)/i.test(s.label.trim())
+    );
+    if (spec?.value.trim()) return spec.value.trim();
+    if (priceBreakup && priceBreakup.metalWeight > 0)
+      return `${priceBreakup.metalWeight} ${priceBreakup.unit}`;
+    return null;
+  })();
+
+  // The Metal/Weight rows surface these two specs, so drop them from the full
+  // spec list to avoid repetition.
+  const detailSpecs = product.specs.filter(
+    (s) =>
+      !/^metal$/i.test(s.label.trim()) &&
+      !/(gross\s*weight|net\s*weight|metal\s*weight|^weight$)/i.test(s.label.trim())
+  );
+
   const stepImg = (dir: number) =>
     setActiveImg((i) => (i + dir + imgCount) % imgCount);
 
+  // Display payload so the store renders this Shopify product without the
+  // static seed (which only knows the demo pieces). Mirrors the price/variant
+  // actually shown + selected on the PDP.
+  const display = {
+    name: product.name,
+    collection: product.collection,
+    image: product.images[0] ?? '',
+    price: effectivePrice,
+    variantId: selectedVariantId,
+  };
+
   const handleAddToCart = () => {
     startAddTransition(() => {
-      addToCart(product.id, qty, selectedSize, selectedVariantId);
+      addToCart(product.id, qty, selectedSize, selectedVariantId, display);
     });
   };
 
@@ -154,7 +228,7 @@ export default function PDPView({
   // the fallback dev toast appears even in prod. Fixed via ref.
   const buyNow = () => {
     startBuyTransition(async () => {
-      addToCart(product.id, qty, selectedSize, selectedVariantId);
+      addToCart(product.id, qty, selectedSize, selectedVariantId, display);
       // Give the StoreProvider's optimistic sync a tick to complete and
       // re-render with the fresh checkoutUrl. The 600 ms cap matches the
       // typical Shopify cart create + cartLinesAdd round-trip.
@@ -267,6 +341,40 @@ export default function PDPView({
                 ))}
               </div>
             )}
+            {goesWellWith.length > 0 && (
+              <div className="pdp-goeswell">
+                <h3 className="pdp-goeswell-title">Goes well with</h3>
+                <div className="pdp-goeswell-list">
+                  {goesWellWith.map((g) => (
+                    <Link
+                      key={g.id}
+                      href={'/product/' + g.id}
+                      className="pdp-goeswell-card"
+                    >
+                      <div className="pdp-goeswell-imgwrap">
+                        {g.images[0] ? (
+                          <Image
+                            className="pdp-goeswell-img"
+                            src={g.images[0]}
+                            alt={g.name}
+                            fill
+                            sizes="(max-width: 640px) 45vw, 200px"
+                          />
+                        ) : (
+                          <span className="pdp-goeswell-noimg" aria-hidden="true">
+                            Aneira
+                          </span>
+                        )}
+                      </div>
+                      <span className="pdp-goeswell-name">{g.name}</span>
+                      {g.price > 0 && (
+                        <span className="pdp-goeswell-price">{inr(g.price)}</span>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Info column ── */}
@@ -285,27 +393,19 @@ export default function PDPView({
                 : product.collection}
             </div>
             <h1 className="pdp-name">{product.name}</h1>
+            {product.productId && (
+              <div className="pdp-product-id">Product ID: {product.productId}</div>
+            )}
 
             <div className="pdp-pricebox">
               <div className="pdp-pricebox-top">
+                {onSale && (
+                  <span className="pdp-price-was">{inr(compareAt!)}</span>
+                )}
                 <span className="pdp-price">{inr(effectivePrice)}</span>
                 <span className="pdp-tax">Inclusive of all taxes</span>
               </div>
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
-              {priceBreakup && (
-                <div className="pdp-metal-summary">
-                  <span>{priceBreakup.metalLabel}</span>
-                  <span>
-                    {priceBreakup.metalWeight} {priceBreakup.unit}
-                  </span>
-                  {priceBreakup.stoneWeight > 0 && (
-                    <span>
-                      {priceBreakup.stoneLabel.replace(/ charge$/i, '')}{' '}
-                      {priceBreakup.stoneWeight} ct
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
 
             {product.color && (
@@ -319,6 +419,20 @@ export default function PDPView({
                   />
                 )}
                 <span className="pdp-color-name">{product.color.name}</span>
+              </div>
+            )}
+
+            {metalLabel && (
+              <div className="pdp-metal-row">
+                <span className="pdp-metal-eyebrow">Metal</span>
+                <span className="pdp-metal-chip">{metalLabel}</span>
+              </div>
+            )}
+
+            {weightLabel && (
+              <div className="pdp-metal-row">
+                <span className="pdp-metal-eyebrow">Weight</span>
+                <span className="pdp-metal-chip pdp-metal-chip--plain">{weightLabel}</span>
               </div>
             )}
 
@@ -339,17 +453,6 @@ export default function PDPView({
                   <p className="pdp-desc">{product.description}</p>
                 )}
               </section>
-            )}
-
-            {product.specs.length > 0 && (
-              <ul className="pdp-spec-list">
-                {product.specs.map((s) => (
-                  <li key={s.label}>
-                    <span className="pdp-spec-key">{s.label}:</span>
-                    <span className="pdp-spec-val">{s.value}</span>
-                  </li>
-                ))}
-              </ul>
             )}
 
             {/* Multi-option variant pickers (Shopify-backed products). One
@@ -414,66 +517,6 @@ export default function PDPView({
               </div>
             )}
 
-            {priceBreakup && (
-              <div className="pdp-breakup">
-                <div className="pdp-breakup-head">Price breakdown</div>
-                <ul className="pdp-breakup-rows">
-                    <li>
-                      <span>
-                        {priceBreakup.metalLabel} ({priceBreakup.metalWeight}{' '}
-                        {priceBreakup.unit} × {inr(priceBreakup.metalRate)}/
-                        {priceBreakup.unit})
-                      </span>
-                      <span>{inr(priceBreakup.metalValue)}</span>
-                    </li>
-                    {priceBreakup.goldDiscount > 0 && (
-                      <li className="pdp-breakup-discount">
-                        <span>Material discount</span>
-                        <span>−{inr(priceBreakup.goldDiscount)}</span>
-                      </li>
-                    )}
-                    {priceBreakup.makingGross > 0 && (
-                      <li>
-                        <span>Making charge</span>
-                        <span>{inr(priceBreakup.makingGross)}</span>
-                      </li>
-                    )}
-                    {priceBreakup.makingDiscount > 0 && (
-                      <li className="pdp-breakup-discount">
-                        <span>Making discount</span>
-                        <span>−{inr(priceBreakup.makingDiscount)}</span>
-                      </li>
-                    )}
-                    {priceBreakup.stone > 0 && (
-                      <li>
-                        <span>
-                          {priceBreakup.stoneLabel}
-                          {priceBreakup.stoneWeight > 0 &&
-                            ` (${priceBreakup.stoneWeight} ct)`}
-                        </span>
-                        <span>{inr(priceBreakup.stone)}</span>
-                      </li>
-                    )}
-                    <li className="pdp-breakup-sub">
-                      <span>Subtotal</span>
-                      <span>{inr(priceBreakup.subtotal)}</span>
-                    </li>
-                    <li>
-                      <span>GST ({Math.round(priceBreakup.gstRate * 100)}%)</span>
-                      <span>{inr(priceBreakup.gst)}</span>
-                    </li>
-                    <li className="pdp-breakup-total">
-                      <span>Total</span>
-                      <span>{inr(priceBreakup.total)}</span>
-                    </li>
-                  </ul>
-                <p className="pdp-breakup-note">
-                  Rates update daily with the market. Final price is confirmed at
-                  checkout.
-                </p>
-              </div>
-            )}
-
             {/* Quantity + buy controls */}
             <div className="pdp-buy-row">
               <div className="pdp-qty" aria-label="Quantity">
@@ -494,7 +537,7 @@ export default function PDPView({
               </div>
               <button
                 className={'pdp-wishlist-btn' + (fav ? ' active' : '')}
-                onClick={() => toggleWishlist(product.id)}
+                onClick={() => toggleWishlist(product.id, display)}
                 aria-label={fav ? 'Remove from wishlist' : 'Add to wishlist'}
               >
                 {HEART}
@@ -524,6 +567,117 @@ export default function PDPView({
                 {!soldOut && !isBuying && <span className="arrow">→</span>}
               </button>
             </div>
+
+            {/* ── Trust badges (the promises strip) ── */}
+            <TrustBadges className="pdp-trust" />
+
+            {/* ── Price breakdown (collapsible) ── */}
+            {priceBreakup && (
+              <div className="pdp-disclosure">
+                <button
+                  type="button"
+                  className="pdp-disclosure-trigger"
+                  aria-expanded={breakupOpen}
+                  onClick={() => setBreakupOpen((o) => !o)}
+                >
+                  <span>Price breakdown</span>
+                  <span
+                    className={'pdp-disclosure-chevron' + (breakupOpen ? ' open' : '')}
+                    aria-hidden="true"
+                  >
+                    {CHEVRON}
+                  </span>
+                </button>
+                {breakupOpen && (
+                  <div className="pdp-breakup pdp-breakup--open">
+                    <ul className="pdp-breakup-rows">
+                      <li>
+                        <span>
+                          {priceBreakup.metalLabel} ({priceBreakup.metalWeight}{' '}
+                          {priceBreakup.unit} × {inr(priceBreakup.metalRate)}/
+                          {priceBreakup.unit})
+                        </span>
+                        <span>{inr(priceBreakup.metalValue)}</span>
+                      </li>
+                      {priceBreakup.goldDiscount > 0 && (
+                        <li className="pdp-breakup-discount">
+                          <span>Material discount</span>
+                          <span>−{inr(priceBreakup.goldDiscount)}</span>
+                        </li>
+                      )}
+                      {priceBreakup.makingGross > 0 && (
+                        <li>
+                          <span>Making charge</span>
+                          <span>{inr(priceBreakup.makingGross)}</span>
+                        </li>
+                      )}
+                      {priceBreakup.makingDiscount > 0 && (
+                        <li className="pdp-breakup-discount">
+                          <span>Making discount</span>
+                          <span>−{inr(priceBreakup.makingDiscount)}</span>
+                        </li>
+                      )}
+                      {priceBreakup.stone > 0 && (
+                        <li>
+                          <span>
+                            {priceBreakup.stoneLabel}
+                            {priceBreakup.stoneWeight > 0 &&
+                              ` (${priceBreakup.stoneWeight} ct)`}
+                          </span>
+                          <span>{inr(priceBreakup.stone)}</span>
+                        </li>
+                      )}
+                      <li className="pdp-breakup-sub">
+                        <span>Subtotal</span>
+                        <span>{inr(priceBreakup.subtotal)}</span>
+                      </li>
+                      <li>
+                        <span>GST ({Math.round(priceBreakup.gstRate * 100)}%)</span>
+                        <span>{inr(priceBreakup.gst)}</span>
+                      </li>
+                      <li className="pdp-breakup-total">
+                        <span>Total</span>
+                        <span>{inr(priceBreakup.total)}</span>
+                      </li>
+                    </ul>
+                    <p className="pdp-breakup-note">
+                      Rates update daily with the market. Final price is confirmed
+                      at checkout.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Specifications (collapsible) ── */}
+            {detailSpecs.length > 0 && (
+              <div className="pdp-disclosure">
+                <button
+                  type="button"
+                  className="pdp-disclosure-trigger"
+                  aria-expanded={specsOpen}
+                  onClick={() => setSpecsOpen((o) => !o)}
+                >
+                  <span>Specifications</span>
+                  <span
+                    className={'pdp-disclosure-chevron' + (specsOpen ? ' open' : '')}
+                    aria-hidden="true"
+                  >
+                    {CHEVRON}
+                  </span>
+                </button>
+                {specsOpen && (
+                  <ul className="pdp-spec-list">
+                    {detailSpecs.map((s) => (
+                      <li key={s.label}>
+                        <span className="pdp-spec-key">{s.label}:</span>
+                        <span className="pdp-spec-val">{s.value}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {/* ── Jewellery care ── at the bottom of the product details ── */}
             <div className="pdp-care">

@@ -6,6 +6,7 @@ import {
   deriveTypeFilters,
   deriveTagFilters,
   dedupeFilters,
+  mainCollectionChips,
 } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import { buildBreadcrumbLd } from '@/lib/seo/jsonld';
@@ -35,13 +36,14 @@ export default async function ShopPage() {
     loadAllProducts(ctx),
     loadCollections(ctx),
   ]);
-  // The filter bar combines three sources, in order: Shopify collections,
-  // tags (signature/bestseller/trending…), then jewellery types (Rings…).
+  // Top tabs = "All" + the four primary collections only. Jewellery-type
+  // chips (ring, chain…) and Shopify tag chips (signature, custom tags…) are
+  // passed through to live inside the Filter panel.
   const filters = dedupeFilters([
     { key: 'all', label: 'All' },
-    ...collections,
-    ...deriveTagFilters(products),
+    ...mainCollectionChips(collections),
     ...deriveTypeFilters(products),
+    ...deriveTagFilters(products),
   ]);
   const breadcrumbLd = buildBreadcrumbLd(
     [

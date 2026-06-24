@@ -17,21 +17,23 @@ export type ShopFilter = { key: string; label: string };
  * the SSR show all products unfiltered, then read the URL on mount and
  * apply filters in-browser. Mutations push to history without a navigation.
  *
- * Audit S10: dropped `sort` field — Sort UI was removed in df9be6d.
- *
- * Audit S5: tag/type chips on `/shop` (filter === 'all') now toggle
- * URL params + in-page state instead of forcing a full RSC navigation.
- * On `/shop/<collection>` they remain Links (full nav) because the
- * underlying product list is collection-scoped server-side.
+ * Layout:
+ *   - The 4 Shopify collections (+ "All") stay as always-visible top tabs
+ *     (navigation links — they scope the product set server-side).
+ *   - A single "Filter" button expands a panel with the refinements that
+ *     apply in-page over the loaded set: Product type, Price, Colour and
+ *     Availability.
  */
 type FilterState = {
   minPrice: number;
   maxPrice: number;
   inStock: boolean;
-  /** Tag slugs picked via the in-page chip row. Multi-select. */
-  tagSlugs: string[];
-  /** Jewellery-type slugs picked via the in-page chip row. Multi-select. */
+  /** Jewellery-type slugs (ring, chain…) picked in the filter panel. */
   typeSlugs: string[];
+  /** Shopify tag slugs (signature, custom tags…) picked in the filter panel. */
+  tagSlugs: string[];
+  /** Colour slugs picked in the filter panel. */
+  colourSlugs: string[];
 };
 
 function csv(s: string | null): string[] {
@@ -44,49 +46,44 @@ function csv(s: string | null): string[] {
 
 function readFiltersFromUrl(): FilterState {
   if (typeof window === 'undefined') {
-    return { minPrice: 0, maxPrice: 0, inStock: false, tagSlugs: [], typeSlugs: [] };
+    return {
+      minPrice: 0,
+      maxPrice: 0,
+      inStock: false,
+      typeSlugs: [],
+      tagSlugs: [],
+      colourSlugs: [],
+    };
   }
   const p = new URLSearchParams(window.location.search);
   return {
     minPrice: Number(p.get('minPrice')) || 0,
     maxPrice: Number(p.get('maxPrice')) || 0,
     inStock: p.get('inStock') === '1',
-    tagSlugs: csv(p.get('tags')),
     typeSlugs: csv(p.get('types')),
+    tagSlugs: csv(p.get('tags')),
+    colourSlugs: csv(p.get('colours')),
   };
-}
-
-function chipKind(key: string): 'tag' | 'type' | 'collection' {
-  if (key.startsWith('tag-')) return 'tag';
-  if (key.startsWith('type-')) return 'type';
-  return 'collection';
-}
-
-function chipSlug(key: string, kind: 'tag' | 'type'): string {
-  return key.slice(kind === 'tag' ? 'tag-'.length : 'type-'.length);
 }
 
 export default function ShopView({
   filter,
   products,
   filters,
-  title
+  title,
 }: {
   filter: string;
   products: FEProduct[];
-  /** Collection chips, sourced live from Shopify. Always led by "All". */
+  /** Combined chip list from the server: "All" + Shopify collections +
+   *  `type-*` jewellery types. Split by key-prefix below. */
   filters: ShopFilter[];
   /** Heading for the current view (collection title, or "All Pieces"). */
   title: string;
 }) {
   const router = useRouter();
   const [state, setFilters] = useState<FilterState>(() => readFiltersFromUrl());
-  const { minPrice, maxPrice, inStock, tagSlugs, typeSlugs } = state;
-
-  // Audit S5 — chip in-page behaviour only applies when we're on the
-  // unfiltered shop. On /shop/<collection> the product list is
-  // server-scoped, so a tag/type chip click still needs full nav.
-  const isUnfilteredShop = filter === 'all';
+  const [panelOpen, setPanelOpen] = useState(false);
+  const { minPrice, maxPrice, inStock, typeSlugs, tagSlugs, colourSlugs } = state;
 
   // Re-sync from URL on mount (covers back/forward nav).
   useEffect(() => {
@@ -109,7 +106,7 @@ export default function ShopView({
   };
 
   const toggleInList = (
-    paramKey: 'tags' | 'types',
+    paramKey: 'types' | 'tags' | 'colours',
     current: string[],
     slug: string
   ) => {
@@ -119,32 +116,53 @@ export default function ShopView({
     updateParams({ [paramKey]: next.length ? next.join(',') : null });
   };
 
-  // Apply price + stock first via the existing pure filter; then layer
-  // the in-page tag / type filters on top. Tag/type only apply on
-  // /shop — on /shop/<collection> the URL params are ignored to avoid
-  // double-filtering against an already-scoped product list.
+  // Collection tabs = everything that isn't a type-/tag- chip (includes "All").
+  const collectionTabs = useMemo(
+    () => filters.filter((f) => !f.key.startsWith('type-') && !f.key.startsWith('tag-')),
+    [filters]
+  );
+  // Jewellery-type + Shopify-tag chips live inside the Filter panel now.
+  const typeChips = useMemo(
+    () => filters.filter((f) => f.key.startsWith('type-')),
+    [filters]
+  );
+  const tagChips = useMemo(
+    () => filters.filter((f) => f.key.startsWith('tag-')),
+    [filters]
+  );
+
+  // Distinct colours present in the current product set.
+  const colours = useMemo(() => {
+    const bySlug = new Map<string, { name: string; hex?: string; slug: string }>();
+    for (const p of products) {
+      const name = p.color?.name?.trim();
+      if (!name) continue;
+      const slug = tagSlug(name);
+      if (!slug || bySlug.has(slug)) continue;
+      bySlug.set(slug, { name, hex: p.color?.hex, slug });
+    }
+    return [...bySlug.values()];
+  }, [products]);
+
+  // Price + stock via the shared pure filter, then type + colour facets.
   const filtered = useMemo(() => {
-    const base = filterProducts(products, {
-      minPrice,
-      maxPrice,
-      inStockOnly: inStock,
-    });
-    if (!isUnfilteredShop) return base;
-    let out = base;
+    let out = filterProducts(products, { minPrice, maxPrice, inStockOnly: inStock });
+    if (typeSlugs.length) {
+      out = out.filter(
+        (p) => p.jewelleryType && typeSlugs.includes(jewelleryTypeSlug(p.jewelleryType))
+      );
+    }
     if (tagSlugs.length) {
       out = out.filter((p) =>
         (p.tags ?? []).some((t) => tagSlugs.includes(tagSlug(t)))
       );
     }
-    if (typeSlugs.length) {
-      out = out.filter((p) =>
-        p.jewelleryType && typeSlugs.includes(jewelleryTypeSlug(p.jewelleryType))
-      );
+    if (colourSlugs.length) {
+      out = out.filter((p) => p.color && colourSlugs.includes(tagSlug(p.color.name)));
     }
     return out;
-  }, [products, minPrice, maxPrice, inStock, tagSlugs, typeSlugs, isUnfilteredShop]);
+  }, [products, minPrice, maxPrice, inStock, typeSlugs, tagSlugs, colourSlugs]);
 
-  // Quick-pick price band detection — used to highlight the active button.
   const priceBand =
     minPrice === 0 && maxPrice === 25000
       ? 'under-25'
@@ -156,82 +174,31 @@ export default function ShopView({
             ? 'all'
             : 'custom';
 
-  // Audit S9 — group chips by kind so the row has visual hierarchy on
-  // mobile (Collections / Tags / Types), and each row scrolls
-  // horizontally with snap on small viewports instead of wrapping into
-  // 3-4 ragged lines.
-  const groups = useMemo(() => {
-    const collection: ShopFilter[] = [];
-    const tag: ShopFilter[] = [];
-    const type: ShopFilter[] = [];
-    for (const f of filters) {
-      const kind = chipKind(f.key);
-      if (kind === 'tag') tag.push(f);
-      else if (kind === 'type') type.push(f);
-      else collection.push(f);
-    }
-    return { collection, tag, type };
-  }, [filters]);
+  const priceActive = !(minPrice === 0 && maxPrice === 0);
+  const activeCount =
+    (priceActive ? 1 : 0) +
+    (inStock ? 1 : 0) +
+    typeSlugs.length +
+    tagSlugs.length +
+    colourSlugs.length;
 
-  // Active-state predicate per chip.
-  const isChipActive = (f: ShopFilter): boolean => {
-    const kind = chipKind(f.key);
-    if (kind === 'collection') return filter === f.key;
-    if (!isUnfilteredShop) return false;
-    if (kind === 'tag') return tagSlugs.includes(chipSlug(f.key, 'tag'));
-    return typeSlugs.includes(chipSlug(f.key, 'type'));
-  };
-
-  const renderChip = (f: ShopFilter) => {
-    const kind = chipKind(f.key);
-    const active = isChipActive(f);
-    const className = 'filter-chip' + (active ? ' active' : '');
-
-    // Collection chips always navigate. So do tag/type chips when the
-    // user is on a scoped shop page — the product set is server-side.
-    if (kind === 'collection' || !isUnfilteredShop) {
-      return (
-        <Link
-          key={f.key}
-          href={f.key === 'all' ? '/shop' : '/shop/' + f.key}
-          className={className}
-        >
-          {f.label}
-        </Link>
-      );
-    }
-
-    // In-page filter on /shop.
-    return (
-      <button
-        key={f.key}
-        type="button"
-        className={className}
-        aria-pressed={active}
-        onClick={() => {
-          if (kind === 'tag') toggleInList('tags', tagSlugs, chipSlug(f.key, 'tag'));
-          else toggleInList('types', typeSlugs, chipSlug(f.key, 'type'));
-        }}
-      >
-        {f.label}
-      </button>
-    );
-  };
+  const clearAll = () =>
+    updateParams({
+      minPrice: null,
+      maxPrice: null,
+      inStock: null,
+      types: null,
+      tags: null,
+      colours: null,
+    });
 
   return (
     <div id="view-shop" className="view">
       <button
         className="back-link"
         onClick={() => {
-          // Audit F1 — was a hard reload to '/'. Use the browser
-          // history when we have it (PDP → Shop → Back returns to PDP),
-          // fall back to '/' on a cold load. Soft nav preserves
-          // scroll + state and avoids a full document reparse.
-          if (typeof window !== 'undefined' && window.history.length > 1) {
-            router.back();
-          } else {
-            router.push('/');
-          }
+          if (typeof window !== 'undefined' && window.history.length > 1) router.back();
+          else router.push('/');
         }}
         aria-label="Back"
       >
@@ -254,104 +221,174 @@ export default function ShopView({
         </div>
       </section>
 
-      <div className="shop-toolbar">
-        {groups.collection.length > 0 && (
-          <div className="filter-group" aria-label="Collections">
-            <div className="filter-group-label">Collections</div>
-            <div className="filter-chips">
-              {groups.collection.map(renderChip)}
-            </div>
+      {/* Always-visible collection tabs. */}
+      {collectionTabs.length > 0 && (
+        <div className="shop-toolbar">
+          <div className="filter-chips">
+            {collectionTabs.map((c) => (
+              <Link
+                key={c.key}
+                href={c.key === 'all' ? '/shop' : '/shop/' + c.key}
+                className={'filter-chip' + (filter === c.key ? ' active' : '')}
+              >
+                {c.label}
+              </Link>
+            ))}
           </div>
-        )}
-        {groups.type.length > 0 && (
-          <div className="filter-group" aria-label="Jewellery types">
-            <div className="filter-group-label">Types</div>
-            <div className="filter-chips">
-              {groups.type.map(renderChip)}
-            </div>
-          </div>
-        )}
-        {groups.tag.length > 0 && (
-          <div className="filter-group" aria-label="Tags">
-            <div className="filter-group-label">Tags</div>
-            <div className="filter-chips">
-              {groups.tag.map(renderChip)}
-            </div>
-          </div>
+        </div>
+      )}
+
+      <div className="shop-filterbar">
+        <button
+          type="button"
+          className={'shop-filter-toggle' + (panelOpen ? ' open' : '')}
+          aria-expanded={panelOpen}
+          aria-controls="shop-filter-panel"
+          onClick={() => setPanelOpen((o) => !o)}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2 4h12M4 8h8M6 12h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          <span>Filter</span>
+          {activeCount > 0 && <span className="shop-filter-count">{activeCount}</span>}
+        </button>
+        {activeCount > 0 && (
+          <button type="button" className="shop-filter-clear" onClick={clearAll}>
+            Clear all
+          </button>
         )}
       </div>
 
-      <div className="shop-wrap shop-layout">
-        <aside className="shop-sidebar reveal" aria-label="Filters">
-          <h2 className="shop-sidebar-title">Refine</h2>
+      {panelOpen && (
+        <div className="shop-filter-panel" id="shop-filter-panel">
+          {typeChips.length > 0 && (
+            <div className="shop-filter-group">
+              <h3>Product type</h3>
+              <div className="shop-filter-chips">
+                {typeChips.map((t) => {
+                  const slug = t.key.slice('type-'.length);
+                  const active = typeSlugs.includes(slug);
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      className={'filter-chip' + (active ? ' active' : '')}
+                      aria-pressed={active}
+                      onClick={() => toggleInList('types', typeSlugs, slug)}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {tagChips.length > 0 && (
+            <div className="shop-filter-group">
+              <h3>Tags</h3>
+              <div className="shop-filter-chips">
+                {tagChips.map((t) => {
+                  const slug = t.key.slice('tag-'.length);
+                  const active = tagSlugs.includes(slug);
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      className={'filter-chip' + (active ? ' active' : '')}
+                      aria-pressed={active}
+                      onClick={() => toggleInList('tags', tagSlugs, slug)}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="shop-filter-group">
             <h3>Price</h3>
             <div className="shop-filter-buttons">
               <button
                 type="button"
-                className={
-                  'shop-filter-btn' + (priceBand === 'under-25' ? ' active' : '')
-                }
+                className={'shop-filter-btn' + (priceBand === 'under-25' ? ' active' : '')}
                 aria-pressed={priceBand === 'under-25'}
-                onClick={() =>
-                  updateParams({ minPrice: null, maxPrice: '25000' })
-                }
+                onClick={() => updateParams({ minPrice: null, maxPrice: '25000' })}
               >
                 Under ₹25,000
               </button>
               <button
                 type="button"
-                className={
-                  'shop-filter-btn' + (priceBand === '25-50' ? ' active' : '')
-                }
+                className={'shop-filter-btn' + (priceBand === '25-50' ? ' active' : '')}
                 aria-pressed={priceBand === '25-50'}
-                onClick={() =>
-                  updateParams({ minPrice: '25000', maxPrice: '50000' })
-                }
+                onClick={() => updateParams({ minPrice: '25000', maxPrice: '50000' })}
               >
                 ₹25,000 – ₹50,000
               </button>
               <button
                 type="button"
-                className={
-                  'shop-filter-btn' + (priceBand === 'over-50' ? ' active' : '')
-                }
+                className={'shop-filter-btn' + (priceBand === 'over-50' ? ' active' : '')}
                 aria-pressed={priceBand === 'over-50'}
-                onClick={() =>
-                  updateParams({ minPrice: '50000', maxPrice: null })
-                }
+                onClick={() => updateParams({ minPrice: '50000', maxPrice: null })}
               >
                 Over ₹50,000
               </button>
               <button
                 type="button"
-                className={
-                  'shop-filter-btn' + (priceBand === 'all' ? ' active' : '')
-                }
+                className={'shop-filter-btn' + (priceBand === 'all' ? ' active' : '')}
                 aria-pressed={priceBand === 'all'}
-                onClick={() =>
-                  updateParams({ minPrice: null, maxPrice: null })
-                }
+                onClick={() => updateParams({ minPrice: null, maxPrice: null })}
               >
                 All prices
               </button>
             </div>
           </div>
+
+          {colours.length > 0 && (
+            <div className="shop-filter-group">
+              <h3>Colour</h3>
+              <div className="shop-filter-colours">
+                {colours.map((c) => {
+                  const active = colourSlugs.includes(c.slug);
+                  return (
+                    <button
+                      key={c.slug}
+                      type="button"
+                      className={'shop-colour-chip' + (active ? ' active' : '')}
+                      aria-pressed={active}
+                      onClick={() => toggleInList('colours', colourSlugs, c.slug)}
+                    >
+                      {c.hex && (
+                        <span
+                          className="shop-colour-dot"
+                          style={{ background: c.hex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="shop-filter-group">
             <h3>Availability</h3>
             <label className="shop-filter-check">
               <input
                 type="checkbox"
                 checked={inStock}
-                onChange={(e) =>
-                  updateParams({ inStock: e.target.checked ? '1' : null })
-                }
+                onChange={(e) => updateParams({ inStock: e.target.checked ? '1' : null })}
               />
               <span>In stock only</span>
             </label>
           </div>
-        </aside>
+        </div>
+      )}
 
+      <div className="shop-wrap">
         <div className="shop-main">
           <div className="shop-grid">
             {filtered.length === 0 ? (

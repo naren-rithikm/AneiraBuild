@@ -23,6 +23,8 @@
  */
 
 import 'server-only';
+/* eslint-disable jsx-a11y/alt-text -- `Image` here is @react-pdf/renderer's
+   PDF primitive, not an HTML <img>; it has no `alt` prop. */
 // Explicit React import — Vitest's transform doesn't inject the
 // automatic JSX runtime, so direct test imports of this module would
 // throw "React is not defined". Next.js doesn't need this but the

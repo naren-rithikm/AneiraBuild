@@ -31,7 +31,7 @@ const SUPABASE_HISTORY = 'cms_history';
 const SINGLETON_ID = 'singleton';
 const MAX_RETRIES = 3;
 
-function useSupabase(): boolean {
+function supabaseEnabled(): boolean {
   return Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
@@ -199,7 +199,7 @@ async function writeCmsFs(data: CmsData): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function readCms(): Promise<CmsData> {
-  if (useSupabase()) {
+  if (supabaseEnabled()) {
     const { data } = await readCmsSupabase();
     return data;
   }
@@ -218,7 +218,7 @@ export async function updateCms(
   mutate: (data: CmsData) => CmsData | Promise<CmsData>,
   actor?: string
 ): Promise<CmsData> {
-  if (useSupabase()) {
+  if (supabaseEnabled()) {
     try {
       for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
         const { data: current, version } = await readCmsSupabase();
@@ -290,7 +290,7 @@ export async function saveUploadBytes(
   const stamp = `${Date.now().toString(36)}-${rand}`;
   const filename = `${safePrefix}-${stamp}.${ext}`;
 
-  if (useSupabase()) {
+  if (supabaseEnabled()) {
     const supabase = getSupabase();
     const mime =
       ext === 'jpg'

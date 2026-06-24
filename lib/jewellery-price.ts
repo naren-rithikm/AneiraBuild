@@ -140,6 +140,13 @@ export type JewelleryBreakup = {
   gst: number;
   /** subtotal + GST. */
   total: number;
+  /** Full (pre-discount) total, GST-inclusive — the "MRP" struck through when
+   * a gold and/or making discount applies. Equals `total` when there's no
+   * discount. `total < mrpTotal` ⇒ the piece is on offer. */
+  mrpTotal: number;
+  /** GST-inclusive amount saved by the discounts (`mrpTotal − total`). 0 when
+   * nothing is discounted. */
+  totalSavings: number;
 };
 
 export function computeJewelleryPrice(
@@ -185,6 +192,12 @@ export function computeJewelleryPrice(
   const gst = subtotal * GST_RATE;
   const total = subtotal + gst;
 
+  // Full ("MRP") total before any gold/making discount, GST-inclusive. The
+  // struck-through price on the storefront when the piece is discounted.
+  const mrpSubtotal = metalValue + makingGross + stone;
+  const mrpTotal = mrpSubtotal * (1 + GST_RATE);
+  const totalSavings = mrpTotal - total;
+
   const round = (n: number) => Math.round(n);
   return {
     metalLabel: metalLabelFor(key),
@@ -206,5 +219,7 @@ export function computeJewelleryPrice(
     gstRate: GST_RATE,
     gst: round(gst),
     total: round(total),
+    mrpTotal: round(mrpTotal),
+    totalSavings: round(totalSavings),
   };
 }

@@ -18,6 +18,9 @@ export type FEVariant = {
   available: boolean;
   /** Price in rupees. Falls back to product.price when variants share price. */
   price?: number;
+  /** Original ("MRP") price when on sale, in rupees. Struck through on the
+   * PDP. Only set when strictly greater than `price`. */
+  compareAtPrice?: number;
   /** Per-option selected values that uniquely identify this variant.
    * For single-option products this has one entry. Optional so static-seed
    * variants (which don't carry option metadata) keep type-checking. */
@@ -25,11 +28,17 @@ export type FEVariant = {
 };
 
 export type FEProduct = {
+  /** Product handle — the storefront identifier (used in /product/<id>). */
   id: string;
+  /** Numeric Shopify product ID (from the product GID). Shown on the PDP. */
+  productId?: string;
   name: string;
   collection: string;
   collectionKey: 'everyday-gold' | 'bridal-gold' | 'lab-diamond' | 'silver';
   price: number;
+  /** Original ("MRP") price when on sale, in rupees. Drives the struck-through
+   * price + discount badge on cards and the PDP. Only set when above `price`. */
+  compareAtPrice?: number;
   images: string[];
   description: string;
   /** Rich HTML description from Shopify (sanitized before render). Optional —
@@ -69,4 +78,7 @@ export type FEProduct = {
   /** Lowercased Shopify tags (signature, bestseller, trending …). Drives the
    * tag filter chips on /shop. */
   tags?: string[];
+  /** Operator-curated "goes well with" pieces, from the product_reference
+   * metafield. Rendered as mini cards under the gallery on the PDP. */
+  goesWellWith?: FEProduct[];
 };

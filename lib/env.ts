@@ -118,6 +118,17 @@ export const env = createEnv({
     SHIPROCKET_PASSWORD: z.string().min(1).optional(),
     SHIPROCKET_TOKEN_TTL_MS: z.coerce.number().int().positive().default(86_400_000), // 24h
 
+    // Cashfree Payment Gateway. Optional — when unset, /checkout runs in
+    // "stub" mode (renders the order summary + form, but the Pay button
+    // returns a friendly "payment not configured" notice instead of opening
+    // Cashfree). Set all three to go live.
+    //   - CASHFREE_APP_ID / CASHFREE_SECRET_KEY: from Cashfree dashboard →
+    //     Developers → API Keys (use the matching Sandbox/Production pair).
+    //   - CASHFREE_MODE: 'sandbox' for test, 'production' when live.
+    CASHFREE_APP_ID: z.string().min(1).optional(),
+    CASHFREE_SECRET_KEY: z.string().min(1).optional(),
+    CASHFREE_MODE: z.enum(['sandbox', 'production']).default('sandbox'),
+
     // Custom admin CMS auth.
     //   - ADMIN_PASSWORD_HASH: bcrypt hash of the admin password. Generate
     //     via `npm run admin:hash <yourPassword>`.
@@ -196,6 +207,9 @@ export const env = createEnv({
     SHIPROCKET_EMAIL: process.env.SHIPROCKET_EMAIL,
     SHIPROCKET_PASSWORD: process.env.SHIPROCKET_PASSWORD,
     SHIPROCKET_TOKEN_TTL_MS: process.env.SHIPROCKET_TOKEN_TTL_MS,
+    CASHFREE_APP_ID: process.env.CASHFREE_APP_ID,
+    CASHFREE_SECRET_KEY: process.env.CASHFREE_SECRET_KEY,
+    CASHFREE_MODE: process.env.CASHFREE_MODE,
     ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH,
     ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
     ADMIN_USERNAME: process.env.ADMIN_USERNAME,

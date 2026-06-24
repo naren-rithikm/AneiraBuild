@@ -23,12 +23,32 @@ import {
 } from '@/lib/cart/classify-error';
 import { track } from '@/lib/analytics/track';
 
+/**
+ * Lightweight display payload carried from the catalog-backed components
+ * (ProductCard / PDPView) into the store. The catalog is Shopify-sourced, so
+ * the store can NOT resolve a handle via the static seed `getProduct` — that
+ * only knows the 13 demo pieces. Passing the display fields at the call site
+ * lets the optimistic cart line and the wishlist render real Shopify products
+ * with no seed dependency. */
+export type ProductDisplay = {
+  name: string;
+  collection: string;
+  image: string;
+  price: number;
+  /** Default variant GID. Lets the wishlist "Add to Cart" create a real
+   *  Shopify cart line instead of falling back to a stub variant. */
+  variantId?: string;
+};
+
 export type CartLine = {
   /** Product handle. Stays as the primary identifier for backward compat
    *  with code that does `getProduct(line.id)` (Drawers, AddToCartButton). */
   id: string;
   qty: number;
   size?: string;
+  /** Collection label carried from the catalog for optimistic local lines
+   *  (Shopify products aren't in the seed). Server-cart lines ignore this. */
+  collection?: string;
   /** Shopify extensions, populated when the server cart is active. S2.2
    *  Drawers refactor will start consuming these. */
   lineId?: string;
@@ -48,6 +68,7 @@ export type ToastState = { msg: string; tone: ToastTone };
 type StoreContextValue = {
   cart: CartLine[];
   wishlist: Set<string>;
+  wishlistItems: Record<string, WishlistItem>;
   drawer: DrawerName;
   toastMessage: ToastState | null;
   cartBump: number;
@@ -57,11 +78,14 @@ type StoreContextValue = {
     id: string,
     qty?: number,
     size?: string,
-    variantIdOverride?: string
+    variantIdOverride?: string,
+    display?: ProductDisplay
   ) => void;
   changeCartQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
-  toggleWishlist: (id: string) => void;
+  /** Empty the cart (local + server view). Used after a completed payment. */
+  clearCart: () => void;
+  toggleWishlist: (id: string, display?: ProductDisplay) => void;
   openDrawer: (name: Exclude<DrawerName, null>) => void;
   closeDrawers: () => void;
   showToast: (msg: string, tone?: ToastTone) => void;
@@ -79,9 +103,15 @@ const StoreContext = createContext<StoreContextValue | null>(null);
  * backward compat — but `useWishlist` is now the preferred hook for
  * pure wishlist consumers.
  */
+/** Persisted display payload for a wishlisted piece. Stored alongside the id
+ *  set so the wishlist drawer can render Shopify products (not in the seed). */
+export type WishlistItem = ProductDisplay & { id: string };
+
 type WishlistContextValue = {
   wishlist: Set<string>;
-  toggleWishlist: (id: string) => void;
+  /** id → display payload for rendering the wishlist drawer without the seed. */
+  wishlistItems: Record<string, WishlistItem>;
+  toggleWishlist: (id: string, display?: ProductDisplay) => void;
   isWished: (id: string) => boolean;
 };
 
@@ -89,7 +119,11 @@ const WishlistContext = createContext<WishlistContextValue | null>(null);
 
 const lineKey = (l: CartLine) => (l.size ? l.id + ':' + l.size : l.id);
 
-const STORAGE_KEYS = { cart: 'aneira.cart', wishlist: 'aneira.wishlist' };
+const STORAGE_KEYS = {
+  cart: 'aneira.cart',
+  wishlist: 'aneira.wishlist',
+  wishlistItems: 'aneira.wishlist.items',
+};
 
 const loadJSON = <T,>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback;
@@ -216,6 +250,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [localCart, setLocalCart] = useState<CartLine[]>([]);
   const [serverCart, setServerCart] = useState<CartSnapshot | null>(null);
   const [wishlist, setWishlist] = useState<Set<string>>(() => new Set());
+  const [wishlistItems, setWishlistItems] = useState<Record<string, WishlistItem>>(
+    {}
+  );
   const [drawer, setDrawer] = useState<DrawerName>(null);
   const [toastMessage, setToastMessage] = useState<ToastState | null>(null);
   const [cartBump, setCartBump] = useState(0);
@@ -235,6 +272,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     setLocalCart(loadJSON<CartLine[]>(STORAGE_KEYS.cart, []));
     setWishlist(new Set(loadJSON<string[]>(STORAGE_KEYS.wishlist, [])));
+    setWishlistItems(
+      loadJSON<Record<string, WishlistItem>>(STORAGE_KEYS.wishlistItems, {})
+    );
     void fetchServerCart().then((c) => {
       if (!cancelled) setServerCart(c);
     });
@@ -258,6 +298,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       );
     } catch {}
   }, [wishlist]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.wishlistItems,
+        JSON.stringify(wishlistItems)
+      );
+    } catch {}
+  }, [wishlistItems]);
 
   const showToast = useCallback((msg: string, tone: ToastTone = 'success') => {
     setToastMessage({ msg, tone });
@@ -285,18 +334,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    (id: string, qty = 1, size?: string, variantIdOverride?: string) => {
+    (
+      id: string,
+      qty = 1,
+      size?: string,
+      variantIdOverride?: string,
+      display?: ProductDisplay
+    ) => {
+      // The catalog is Shopify-sourced, so `getProduct` (static seed) only
+      // resolves the demo pieces. Prefer the display payload passed by the
+      // caller (ProductCard / PDPView carry the real FEProduct); fall back to
+      // the seed for stub mode. Do NOT bail when both miss — a real Shopify
+      // handle has no seed entry, and bailing here silently broke add-to-cart
+      // for the entire live catalog.
       const p = getProduct(id);
-      if (!p) return;
+      const name = display?.name ?? p?.name ?? 'Your piece';
+      const price = display?.price ?? p?.price ?? 0;
       // Optimistic local update — covers stub mode and the moment before
-      // the server cart round-trips.
+      // the server cart round-trips. Carry display fields so the line renders
+      // immediately even for Shopify products absent from the seed.
       setLocalCart((prev) => {
         const key = size ? id + ':' + size : id;
         const found = prev.find((l) => lineKey(l) === key);
         if (found) {
           return prev.map((l) => (l === found ? { ...l, qty: l.qty + qty } : l));
         }
-        return [...prev, { id, qty, size }];
+        return [
+          ...prev,
+          {
+            id,
+            qty,
+            size,
+            collection: display?.collection ?? p?.collection,
+            productTitle: display?.name ?? p?.name,
+            image: display?.image ?? p?.images[0],
+            unitPrice: price,
+          },
+        ];
       });
       setCartBump((n) => n + 1);
       setDrawer('cart');
@@ -312,7 +386,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         productId: id,
         variantId,
         qty,
-        price: p.price,
+        price,
         size,
       });
       void syncAddToCart(variantId, qty).then((result) => {
@@ -323,7 +397,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           // had no idea — audit F8. The toast keeps it quiet — luxury
           // voice, not "ONLY 5 LEFT IN STOCK". One-of-one pieces means
           // the hold actually matters.
-          showToast(p.name + ' — held for you for 12 minutes', 'success');
+          showToast(name + ' — held for you for 12 minutes', 'success');
         } else if (result.reason === 'out_of_stock') {
           // Race lost: surface the toast and revert the optimistic local
           // mutation. Best-effort — undo exactly the quantity we added so
@@ -342,7 +416,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           // Stub mode / generic error — keep the optimistic local cart
           // visible and fire the original success toast so we don't
           // regress the default-env happy path.
-          showToast(p.name + ' added', 'success');
+          showToast(name + ' added', 'success');
         }
       });
     },
@@ -393,26 +467,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleWishlist = useCallback(
-    (id: string) => {
+    (id: string, display?: ProductDisplay) => {
+      const adding = !wishlist.has(id);
       setWishlist((prev) => {
         const next = new Set(prev);
-        if (next.has(id)) {
-          next.delete(id);
-          showToast('Removed from wishlist');
-        } else {
-          next.add(id);
-          const p = getProduct(id);
-          if (p) showToast(p.name + ' saved');
-        }
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
         return next;
       });
+      // Maintain the display map so the wishlist drawer can render Shopify
+      // products (which the static seed `getProduct` doesn't know).
+      setWishlistItems((prev) => {
+        if (adding) {
+          const p = getProduct(id);
+          const item: WishlistItem = {
+            id,
+            name: display?.name ?? p?.name ?? 'Saved piece',
+            collection: display?.collection ?? p?.collection ?? '',
+            image: display?.image ?? p?.images[0] ?? '',
+            price: display?.price ?? p?.price ?? 0,
+            variantId: display?.variantId,
+          };
+          return { ...prev, [id]: item };
+        }
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      showToast(
+        adding
+          ? `${display?.name ?? getProduct(id)?.name ?? 'Piece'} saved`
+          : 'Removed from wishlist'
+      );
 
       // Best-effort Supabase wishlist sync (no-op when stub variant or
       // unauthenticated customer).
       void syncToggleWishlist(resolveVariantId(id));
     },
-    [showToast]
+    [showToast, wishlist]
   );
+
+  const clearCart = useCallback(() => {
+    setLocalCart([]);
+    setServerCart(null);
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.cart);
+    } catch {}
+  }, []);
 
   const openDrawer = useCallback((name: Exclude<DrawerName, null>) => setDrawer(name), []);
   const closeDrawers = useCallback(() => setDrawer(null), []);
@@ -422,6 +523,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       cart,
       wishlist,
+      wishlistItems,
       drawer,
       toastMessage,
       cartBump,
@@ -429,6 +531,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       changeCartQty,
       removeFromCart,
+      clearCart,
       toggleWishlist,
       openDrawer,
       closeDrawers,
@@ -438,6 +541,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [
       cart,
       wishlist,
+      wishlistItems,
       drawer,
       toastMessage,
       cartBump,
@@ -445,6 +549,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       changeCartQty,
       removeFromCart,
+      clearCart,
       toggleWishlist,
       openDrawer,
       closeDrawers,
@@ -458,8 +563,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // mutations. Subscribers via `useWishlist()` skip the grid-wide
   // thrash that the full `useStore()` would cause.
   const wishlistValue = useMemo<WishlistContextValue>(
-    () => ({ wishlist, toggleWishlist, isWished }),
-    [wishlist, toggleWishlist, isWished]
+    () => ({ wishlist, wishlistItems, toggleWishlist, isWished }),
+    [wishlist, wishlistItems, toggleWishlist, isWished]
   );
 
   return (
@@ -491,6 +596,9 @@ export function useStore() {
 export function cartSubtotal(cart: CartLine[]): number {
   return cart.reduce((sum, l) => {
     if (l.lineTotal != null) return sum + l.lineTotal;
+    // Optimistic local lines carry unitPrice from the catalog display payload;
+    // fall back to the static seed only for legacy/demo handles.
+    if (l.unitPrice != null) return sum + l.unitPrice * l.qty;
     const p = getProduct(l.id);
     return p ? sum + p.price * l.qty : sum;
   }, 0);

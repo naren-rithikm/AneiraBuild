@@ -97,12 +97,13 @@ export default function CookieConsent() {
     >
       <div className="cookie-consent-inner">
         <div className="cookie-consent-copy">
-          We use minimal cookies for cart + account. With your consent, we also use{' '}
-          <strong>PostHog</strong> to understand how customers use the site (no third-party advertising). Read our <a href="/cookies">cookie policy</a>.
+          We use cookies to keep your cart working and to understand how the
+          site is used. You can accept or reject them. Read our{' '}
+          <a href="/cookies">cookie policy</a>.
         </div>
         <div className="cookie-consent-actions">
           <button type="button" className="btn btn--secondary" onClick={deny}>
-            Essential only
+            Reject
           </button>
           <button
             ref={primaryBtnRef}
@@ -110,7 +111,7 @@ export default function CookieConsent() {
             className="btn btn--primary"
             onClick={grant}
           >
-            Accept analytics
+            Accept
           </button>
         </div>
       </div>

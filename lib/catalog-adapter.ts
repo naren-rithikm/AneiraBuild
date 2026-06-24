@@ -69,6 +69,34 @@ function shopifyHandleFor(collectionKey: string): string {
 /** Shopify collection handles that should never surface as a storefront filter. */
 const HIDDEN_COLLECTION_HANDLES = new Set(['frontpage']);
 
+/**
+ * The four primary collections, in brand display order. These are the only
+ * collections shown as top-level category tabs on /shop — any OTHER Shopify
+ * collection (smart collections like "bestseller"/"trending", seasonal
+ * edits, …) is intentionally excluded so the category bar stays the four
+ * canonical lines. Maps internal keys → real handles via the adapter SoT.
+ */
+const MAIN_COLLECTION_KEYS: FEProduct['collectionKey'][] = [
+  'everyday-gold',
+  'bridal-gold',
+  'lab-diamond',
+  'silver',
+];
+
+/**
+ * Pick + order the four primary collection chips out of the full Shopify
+ * collection list. Returns only the ones that actually exist in the store,
+ * in canonical order, preserving each collection's real Shopify title.
+ */
+export function mainCollectionChips(
+  all: { key: string; label: string }[]
+): { key: string; label: string }[] {
+  return MAIN_COLLECTION_KEYS.map((k) => {
+    const handle = KEY_TO_SHOPIFY_HANDLE[k];
+    return all.find((c) => c.key === handle);
+  }).filter((c): c is { key: string; label: string } => Boolean(c));
+}
+
 // ── Jewellery-type collections (ring, chain, necklace…) ───────────────────
 // Derived live from each product's `jewelleryType` (Shopify Product type /
 // metafield). No Shopify collection needed — adding a product with a new type
@@ -212,7 +240,16 @@ async function withComputedPrices(
   if (!rates) return products;
   return products.map((p) => {
     const breakup = computeJewelleryPrice(p.pricing, rates);
-    return breakup ? { ...p, price: breakup.total } : p;
+    if (!breakup) return p;
+    // Show the live computed total on the card. When a gold/making discount
+    // applies, expose the full pre-discount total as compareAtPrice so the
+    // card strikes it through (same UI as a Shopify compare-at price).
+    return {
+      ...p,
+      price: breakup.total,
+      compareAtPrice:
+        breakup.mrpTotal > breakup.total ? breakup.mrpTotal : p.compareAtPrice,
+    };
   });
 }
 

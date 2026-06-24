@@ -79,6 +79,19 @@ export default async function ProductPage({ params }: { params: Params }) {
   // Null when the product has no pricing metafields → PDP shows Shopify price.
   const priceBreakup = computeJewelleryPrice(product.pricing, rates);
 
+  // Apply live jewellery pricing to the "goes well with" mini cards so they
+  // show the same computed total (and any discount) as their own PDP, rather
+  // than a raw ₹0 Shopify price for metafield-priced pieces.
+  const goesWellWith = (product.goesWellWith ?? []).map((g) => {
+    const b = computeJewelleryPrice(g.pricing, rates);
+    if (!b) return g;
+    return {
+      ...g,
+      price: b.total,
+      compareAtPrice: b.mrpTotal > b.total ? b.mrpTotal : g.compareAtPrice,
+    };
+  });
+
   // Build JSON-LD via the shared SEO module — absolute URLs, multi-variant
   // AggregateOffer, price>0 guard, real availability. Returns null when
   // unsafe to emit (price=0 / no images); we just skip the script tag in
@@ -108,6 +121,7 @@ export default async function ProductPage({ params }: { params: Params }) {
       <PDPView
         product={product}
         related={related}
+        goesWellWith={goesWellWith}
         descriptionHtml={cleanProductHtml(product.descriptionHtml)}
         pdpMidBanner={<BannerSlot slot="pdp-mid" />}
         priceBreakup={priceBreakup}
