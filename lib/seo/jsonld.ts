@@ -196,7 +196,7 @@ export function buildOrganizationLd(input: OrganizationLdInput): Record<string, 
       addressCountry: 'IN',
     },
     sameAs: [
-      'https://instagram.com/aneira.bytm',
+      'https://instagram.com/aneirabyltm',
       'https://pinterest.com/aneira',
     ],
   };

@@ -54,7 +54,7 @@ const SECURITY_HEADERS = [
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
-      "img-src 'self' https://cdn.shopify.com https://images.unsplash.com https://*.supabase.co data: blob:",
+      "img-src 'self' https://cdn.shopify.com https://images.unsplash.com https://*.supabase.co https://*.cdninstagram.com https://*.fbcdn.net data: blob:",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       // Cashfree JS SDK from sdk.cashfree.com; 'unsafe-eval' added in dev only.

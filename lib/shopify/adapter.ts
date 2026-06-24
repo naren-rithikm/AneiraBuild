@@ -139,6 +139,68 @@ function resolveSizes(variants: ShopifyVariant[]): string[] | undefined {
   return variants.map((v) => v.title);
 }
 
+/**
+ * Sizes in inches from a list-of-decimal metafield (or a comma/newline list).
+ * Each value drives a PDP size-dropdown option shown as inches + mm.
+ */
+function parseSizeInchesList(
+  metafields: Array<ShopifyMetafield | null>
+): number[] | undefined {
+  const node = metafields.find(
+    (m): m is ShopifyMetafield =>
+      m != null &&
+      Boolean(m.value) &&
+      ['size_in_inches', 'size_inches', 'length_in_inches'].includes(m.key)
+  );
+  if (!node) return undefined;
+  const raw = node.value.trim();
+  let arr: unknown[] = [];
+  if (raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) arr = parsed;
+    } catch {
+      /* fall through */
+    }
+  }
+  if (arr.length === 0) arr = raw.split(/[,\n]/);
+  const nums = arr
+    .map((x) => Number(String(x).trim()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  return nums.length > 0 ? nums : undefined;
+}
+
+/**
+ * Selectable sizes from a `sizes` metafield, for products that don't carry
+ * per-size Shopify variants. Accepts a list metafield (JSON array) OR a
+ * comma/newline-separated single-line value like "17,19". Returns undefined
+ * when unset, so the size dropdown only appears when sizes are provided.
+ */
+function parseSizesMetafield(
+  metafields: Array<ShopifyMetafield | null>
+): string[] | undefined {
+  const node = metafields.find(
+    (m): m is ShopifyMetafield =>
+      m != null &&
+      Boolean(m.value) &&
+      ['sizes', 'size_options', 'available_sizes'].includes(m.key)
+  );
+  if (!node) return undefined;
+  const raw = node.value.trim();
+  let arr: string[] = [];
+  if (raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) arr = parsed.map((x) => String(x));
+    } catch {
+      /* fall through to split */
+    }
+  }
+  if (arr.length === 0) arr = raw.split(/[,\n]/);
+  arr = arr.map((s) => s.trim()).filter(Boolean);
+  return arr.length > 0 ? arr : undefined;
+}
+
 function parseSpecsMetafield(
   metafields: Array<ShopifyMetafield | null>,
   handle: string
@@ -357,15 +419,8 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
   // parsed from the GID (gid://shopify/Product/123 → 123).
   const productCode = mfRaw(metafieldNodes, 'product_id', 'product_code');
   const productId = productCode ?? /\/Product\/(\d+)/.exec(p.id)?.[1];
-  // Size in inches (Decimal metafield) — shown on the PDP as inches + mm.
-  const sizeInchesRaw = mfNum(
-    metafieldNodes,
-    'size_in_inches',
-    'size_inches',
-    'length_in_inches'
-  );
-  const sizeInches =
-    sizeInchesRaw != null && sizeInchesRaw > 0 ? sizeInchesRaw : undefined;
+  // Sizes in inches (list-of-decimal metafield) → PDP size dropdown.
+  const sizeInches = parseSizeInchesList(metafieldNodes);
   return {
     id: p.handle,
     productId,
@@ -378,7 +433,9 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     description: p.description,
     descriptionHtml: p.descriptionHtml,
     specs: parseSpecsMetafield(metafieldNodes, p.handle),
-    sizes: resolveSizes(variantNodes),
+    // Variant titles when multi-variant, else a `sizes` metafield (so single-
+    // variant ornaments can still offer a size dropdown).
+    sizes: resolveSizes(variantNodes) ?? parseSizesMetafield(metafieldNodes),
     variants,
     defaultVariantId,
     options,

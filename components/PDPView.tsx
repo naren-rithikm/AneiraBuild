@@ -8,6 +8,7 @@ import ProductCard from './ProductCard';
 import HoverZoomStage from './HoverZoomStage';
 import SizeGuideModal from './SizeGuideModal';
 import TrustBadges from './TrustBadges';
+import PincodeCheck from './PincodeCheck';
 import { useStore } from './StoreProvider';
 import { recordView } from '@/lib/recently-viewed';
 import { setBuyNow } from '@/lib/buy-now';
@@ -80,7 +81,8 @@ export default function PDPView({
   const router = useRouter();
   const { addToCart, toggleWishlist, isWished, signedIn, goToLogin } = useStore();
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
-    product.sizes?.[0]
+    product.sizes?.[0] ??
+      (product.sizeInches?.[0] != null ? String(product.sizeInches[0]) : undefined)
   );
   // Per-option selections (e.g. { Size: '7', Metal: 'Yellow Gold', Karat: '18' }).
   // Initialized from the default variant's selectedOptions so the first
@@ -203,11 +205,42 @@ export default function PDPView({
     return null;
   })();
 
-  // Size in inches → shown with the mm conversion (1 in = 25.4 mm). Hidden
-  // when the metafield is unset. For rings, chains, anklets, etc.
-  const sizeLabel = product.sizeInches
-    ? `${product.sizeInches}" (${Math.round(product.sizeInches * 25.4)} mm)`
-    : null;
+  // Size dropdown options. Priority: a Shopify variant "Size" option, else the
+  // `size_in_inches` list (each shown as inches + mm, 1 in = 25.4 mm), else a
+  // plain `sizes`/variant-title list. null when the product has no sizes.
+  const sizeVariantOption = (product.options ?? []).find((o) =>
+    /size|length/i.test(o.name)
+  );
+  const sizeSelect: {
+    variantName?: string;
+    options: { value: string; label: string }[];
+  } | null = sizeVariantOption
+    ? {
+        variantName: sizeVariantOption.name,
+        options: sizeVariantOption.values.map((v) => ({ value: v, label: v })),
+      }
+    : product.sizeInches && product.sizeInches.length > 0
+      ? {
+          options: product.sizeInches.map((n) => ({
+            value: String(n),
+            label: `${n}" (${Math.round(n * 25.4)} mm)`,
+          })),
+        }
+      : product.sizes && product.sizes.length > 0
+        ? { options: product.sizes.map((s) => ({ value: s, label: s })) }
+        : null;
+  const sizeValue = sizeSelect
+    ? sizeSelect.variantName
+      ? optionSelections[sizeSelect.variantName] ?? sizeSelect.options[0]?.value
+      : selectedSize ?? sizeSelect.options[0]?.value
+    : undefined;
+  const onSizeChange = (value: string) => {
+    if (sizeSelect?.variantName) {
+      setOptionSelections((s) => ({ ...s, [sizeSelect.variantName as string]: value }));
+    } else {
+      setSelectedSize(value);
+    }
+  };
 
   // The Metal/Weight rows surface these two specs, so drop them from the full
   // spec list to avoid repetition.
@@ -428,7 +461,7 @@ export default function PDPView({
             </div>
 
             {/* Colour / Metal / Weight / Size as a 2×2 grid (in that order). */}
-            {(product.color || metalLabel || weightLabel || sizeLabel) && (
+            {(product.color || metalLabel || weightLabel || sizeSelect) && (
               <div className="pdp-attrs">
                 {product.color && (
                   <div className="pdp-color-row pdp-attr">
@@ -460,14 +493,41 @@ export default function PDPView({
                   </div>
                 )}
 
-                {sizeLabel && (
+                {sizeSelect && (
                   <div className="pdp-metal-row pdp-attr">
-                    <span className="pdp-metal-eyebrow">Size</span>
-                    <span className="pdp-metal-chip pdp-metal-chip--plain">{sizeLabel}</span>
+                    <span className="pdp-metal-eyebrow">
+                      Size
+                      <button
+                        type="button"
+                        className="pdp-size-guide-link"
+                        onClick={() => setSizeGuideOpen(true)}
+                      >
+                        Size guide
+                      </button>
+                    </span>
+                    <select
+                      className="pdp-size-select"
+                      aria-label="Size"
+                      value={sizeValue}
+                      onChange={(e) => onSizeChange(e.target.value)}
+                    >
+                      {sizeSelect.options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 )}
               </div>
             )}
+
+            {/* Delivery estimate by pincode (Shiprocket-backed; shows an
+                estimate until the live serviceability API is enabled). */}
+            <div className="pdp-pincode">
+              <span className="pdp-pincode-eyebrow">Check delivery</span>
+              <PincodeCheck orderValueInr={effectivePrice} />
+            </div>
 
             {(descriptionHtml || product.description) && (
               <section className="pdp-section">
@@ -488,67 +548,35 @@ export default function PDPView({
               </section>
             )}
 
-            {/* Multi-option variant pickers (Shopify-backed products). One
-                group per product option (Size, Metal, Karat, …). */}
+            {/* Non-size variant pickers (Metal, Karat, …) as pills. The Size
+                selector lives in the attributes grid above. */}
             {hasOptions &&
-              (product.options ?? []).map((opt) => (
-                <div key={opt.name} className="pdp-option-group">
-                  <div className="pdp-option-label">{opt.name}</div>
-                  <div className="pdp-option-values">
-                    {opt.values.map((val) => {
-                      const pressed = optionSelections[opt.name] === val;
-                      return (
-                        <button
-                          key={val}
-                          type="button"
-                          className={'pdp-option-pill' + (pressed ? ' active' : '')}
-                          aria-pressed={pressed}
-                          aria-label={`${opt.name}: ${val}`}
-                          onClick={() =>
-                            setOptionSelections((s) => ({ ...s, [opt.name]: val }))
-                          }
-                        >
-                          {val}
-                        </button>
-                      );
-                    })}
+              (product.options ?? [])
+                .filter((opt) => !/size|length/i.test(opt.name))
+                .map((opt) => (
+                  <div key={opt.name} className="pdp-option-group">
+                    <div className="pdp-option-label">{opt.name}</div>
+                    <div className="pdp-option-values">
+                      {opt.values.map((val) => {
+                        const pressed = optionSelections[opt.name] === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            className={'pdp-option-pill' + (pressed ? ' active' : '')}
+                            aria-pressed={pressed}
+                            aria-label={`${opt.name}: ${val}`}
+                            onClick={() =>
+                              setOptionSelections((s) => ({ ...s, [opt.name]: val }))
+                            }
+                          >
+                            {val}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-
-            {/* Legacy size picker — only when no product-level options were
-                supplied (static seed / stub mode). */}
-            {!hasOptions && product.sizes && (
-              <div className="pdp-size">
-                <div className="pdp-size-label">
-                  <span>Size</span>
-                  <button
-                    type="button"
-                    className="remove-link"
-                    onClick={() => setSizeGuideOpen(true)}
-                  >
-                    Size guide
-                  </button>
-                </div>
-                <div className="pdp-size-options" role="group" aria-label="Size">
-                  {product.sizes.map((s) => {
-                    const pressed = selectedSize === s;
-                    return (
-                      <button
-                        key={s}
-                        type="button"
-                        className={'pdp-size-opt' + (pressed ? ' active' : '')}
-                        aria-pressed={pressed}
-                        aria-label={`Size ${s}`}
-                        onClick={() => setSelectedSize(s)}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+                ))}
 
             {/* Quantity + buy controls */}
             <div className="pdp-buy-row">

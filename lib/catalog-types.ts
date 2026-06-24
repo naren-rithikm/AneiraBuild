@@ -78,9 +78,9 @@ export type FEProduct = {
   /** Lowercased Shopify tags (signature, bestseller, trending …). Drives the
    * tag filter chips on /shop. */
   tags?: string[];
-  /** Size in inches (Decimal metafield). Shown on the PDP as inches + mm;
-   * omitted when unset. */
-  sizeInches?: number;
+  /** Sizes in inches (list-of-decimal metafield). Rendered as a PDP size
+   * dropdown, each shown as inches + mm. Omitted when unset. */
+  sizeInches?: number[];
   /** Operator-curated "goes well with" pieces, from the product_reference
    * metafield. Rendered as mini cards under the gallery on the PDP. */
   goesWellWith?: FEProduct[];

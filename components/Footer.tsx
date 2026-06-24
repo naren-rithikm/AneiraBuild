@@ -140,7 +140,7 @@ export default function Footer() {
             <Link href="/cookies">Cookies</Link>
           </div>
           <div className="footer-social">
-            <a target="_blank" rel="noreferrer" href="https://instagram.com/aneira.bytm" aria-label="Instagram">
+            <a target="_blank" rel="noreferrer" href="https://instagram.com/aneirabyltm" aria-label="Instagram">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="currentColor" strokeWidth="1.2" />
                 <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.2" />

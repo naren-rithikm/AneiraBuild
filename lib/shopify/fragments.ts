@@ -201,6 +201,12 @@ export const ProductFullFragment = /* GraphQL */ `
         { namespace: "aneira", key: "size_in_inches" }
         { namespace: "custom", key: "size_inches" }
         { namespace: "custom", key: "length_in_inches" }
+        # Selectable sizes for the PDP dropdown (e.g. ring sizes). Accepts a
+        # list metafield OR a comma-separated single-line value like "17,19".
+        { namespace: "custom", key: "sizes" }
+        { namespace: "aneira", key: "sizes" }
+        { namespace: "custom", key: "size_options" }
+        { namespace: "custom", key: "available_sizes" }
       ]
     ) {
       namespace

@@ -33,7 +33,33 @@ export default function RecentlyViewed({ signature }: { signature: FEProduct[] }
   const [recent, setRecent] = useState<RecentItem[]>([]);
 
   useEffect(() => {
-    setRecent(getRecentlyViewed());
+    const items = getRecentlyViewed();
+    setRecent(items);
+    if (items.length === 0) return;
+    // Refresh each price to the current computed value — stored prices can be
+    // stale (e.g. an old ₹1 placeholder saved on an earlier visit).
+    let cancelled = false;
+    fetch('/api/recent-prices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handles: items.map((i) => i.id) }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.prices) return;
+        setRecent((prev) =>
+          prev.map((it) => {
+            const fresh = data.prices[it.id];
+            return fresh
+              ? { ...it, price: fresh.price, compareAtPrice: fresh.compareAtPrice }
+              : it;
+          })
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const showRecent = recent.length > 0;

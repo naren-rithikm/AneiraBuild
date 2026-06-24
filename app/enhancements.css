@@ -715,6 +715,101 @@ html { scroll-behavior: smooth; }
   border-color: var(--line-strong);
 }
 
+/* ── Reviews carousel — one compact horizontal row, scrolled one at a time ── */
+.testimonial-carousel { position: relative; margin-top: 8px; }
+.testimonial-track {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 6px 2px 14px;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.testimonial-track::-webkit-scrollbar { display: none; }
+.testimonial-track .testimonial {
+  flex: 0 0 clamp(280px, 78%, 380px);
+  scroll-snap-align: center;
+  margin: 0;
+}
+.tc-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--cream);
+  border: 1px solid var(--line-strong);
+  color: var(--navy);
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(27, 44, 58, 0.1);
+  transition: border-color var(--d-fast) var(--ease), transform var(--d-fast) var(--ease);
+}
+.tc-arrow:hover { border-color: var(--navy); }
+.tc-arrow--prev { left: -10px; }
+.tc-arrow--next { right: -10px; }
+@media (max-width: 768px) {
+  .testimonial-track .testimonial { flex-basis: 86%; }
+  .tc-arrow { display: none; } /* swipe to scroll on touch */
+}
+
+/* Size chosen from a dropdown (rings/ornaments). */
+.pdp-size-select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 130px;
+  padding: 11px 38px 11px 15px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background-color: var(--cream);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5l3-3' stroke='%231b2c3a' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  transition: border-color var(--d-fast) var(--ease);
+}
+.pdp-size-select:focus { outline: none; border-color: var(--navy); }
+.pdp-size-select:hover { border-color: var(--navy); }
+.pdp-size-guide-link {
+  margin-left: 10px;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  text-transform: none;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.pdp-size-guide-link:hover { color: var(--navy); }
+
+/* Pincode delivery check on the PDP. */
+.pdp-pincode { margin: 4px 0 26px; }
+.pdp-pincode-eyebrow {
+  display: block;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
 /* Colour / Metal / Weight / Size as a tidy 2×2 grid (label stacked over value). */
 .pdp-attrs {
   display: grid;

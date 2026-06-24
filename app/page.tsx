@@ -1,7 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import RecentlyViewed from '@/components/RecentlyViewed';
+import InstagramSection from '@/components/InstagramSection';
+import TestimonialsCarousel from '@/components/TestimonialsCarousel';
 import HeroParallax from '@/components/HeroParallax';
+import { getInstagramFeed } from '@/lib/instagram/feed';
 import { loadSignatureProducts } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
 import {
@@ -38,14 +41,15 @@ const TRUST_ICONS = [
 ];
 
 export default async function HomePage() {
-  const [signature, hero, journals, testimonials, collections, trust] =
+  const [signature, hero, journals, testimonials, collections, trust, igFeed] =
     await Promise.all([
       loadSignatureProducts(getStaticCatalogCtx()),
       getHero(),
       getJournals(),
       getTestimonials(),
       getCollections(),
-      getTrust()
+      getTrust(),
+      getInstagramFeed(6)
     ]);
 
   return (
@@ -311,100 +315,11 @@ export default async function HomePage() {
             </h2>
           </div>
 
-          <div className="testimonial-grid">
-            {testimonials.map((t, i) => (
-              <article key={t.id} className="testimonial reveal" data-delay={i + 1}>
-                <div className="testimonial-stars" aria-label="5 stars">
-                  <StarRow />
-                </div>
-                <p className="testimonial-quote">{t.quote}</p>
-                <div className="testimonial-meta">
-                  <div
-                    className="testimonial-avatar"
-                    style={{ backgroundImage: `url('${t.avatar}')` }}
-                  />
-                  <div>
-                    <div className="testimonial-name">{t.name}</div>
-                    <div className="testimonial-context">{t.context}</div>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          <TestimonialsCarousel testimonials={testimonials} />
         </div>
       </section>
 
-      <section className="instagram">
-        <div className="container">
-          <div
-            className="section-head reveal"
-            style={{
-              justifyContent: 'center',
-              textAlign: 'center',
-              flexDirection: 'column',
-              alignItems: 'center'
-            }}
-          >
-            <span className="label">Follow Along</span>
-            <h2 className="h-display" style={{ textAlign: 'center' }}>
-              <em>@aneira.bytm</em>
-            </h2>
-            <a
-              className="link"
-              href="https://instagram.com/aneira.bytm"
-              target="_blank"
-              rel="noreferrer"
-              style={{ marginTop: 14 }}
-            >
-              Open Instagram <span>→</span>
-            </a>
-          </div>
-
-          <div className="ig-grid">
-            {[
-              'https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=700&q=80&auto=format&fit=crop',
-              'https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=700&q=80&auto=format&fit=crop',
-              'https://images.unsplash.com/photo-1535632787350-4e68ef0ac584?w=700&q=80&auto=format&fit=crop',
-              'https://images.unsplash.com/photo-1573408301185-9146fe634ad0?w=700&q=80&auto=format&fit=crop',
-              'https://images.unsplash.com/photo-1602173574767-37ac01994b2a?w=700&q=80&auto=format&fit=crop',
-              'https://images.unsplash.com/photo-1599643477877-530eb83abc8e?w=700&q=80&auto=format&fit=crop'
-            ].map((url, i) => (
-              <a
-                key={i}
-                className="ig-tile reveal"
-                data-delay={Math.floor(i / 2) + 1}
-                href="https://instagram.com/aneira.bytm"
-                target="_blank"
-                rel="noreferrer"
-                style={{ backgroundImage: `url('${url}')` }}
-              >
-                <div className="ig-tile-overlay">
-                  {i % 2 === 0 ? (
-                    <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-                      <rect
-                        x="2"
-                        y="2"
-                        width="18"
-                        height="18"
-                        rx="4"
-                        stroke="white"
-                        strokeWidth="1.4"
-                      />
-                      <circle cx="11" cy="11" r="4.2" stroke="white" strokeWidth="1.4" />
-                      <circle cx="16.5" cy="5.5" r="1" fill="white" />
-                    </svg>
-                  ) : (
-                    <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-                      <polygon points="9,7 16,11 9,15" fill="white" />
-                      <circle cx="11" cy="11" r="9" stroke="white" strokeWidth="1.4" />
-                    </svg>
-                  )}
-                </div>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
+      <InstagramSection posts={igFeed} />
     </div>
   );
 }

@@ -129,6 +129,10 @@ export const env = createEnv({
     CASHFREE_SECRET_KEY: z.string().min(1).optional(),
     CASHFREE_MODE: z.enum(['sandbox', 'production']).default('sandbox'),
 
+    // Instagram Graph API long-lived token for the homepage "Follow Along"
+    // feed. Optional — without it the section shows the static grid.
+    INSTAGRAM_ACCESS_TOKEN: z.string().min(1).optional(),
+
     // Custom admin CMS auth.
     //   - ADMIN_PASSWORD_HASH: bcrypt hash of the admin password. Generate
     //     via `npm run admin:hash <yourPassword>`.
@@ -210,6 +214,7 @@ export const env = createEnv({
     CASHFREE_APP_ID: process.env.CASHFREE_APP_ID,
     CASHFREE_SECRET_KEY: process.env.CASHFREE_SECRET_KEY,
     CASHFREE_MODE: process.env.CASHFREE_MODE,
+    INSTAGRAM_ACCESS_TOKEN: process.env.INSTAGRAM_ACCESS_TOKEN,
     ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH,
     ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
     ADMIN_USERNAME: process.env.ADMIN_USERNAME,
