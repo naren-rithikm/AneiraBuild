@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import ShopView from '@/components/ShopView';
 import BannerSlot from '@/components/banners/BannerSlot';
+import LabGrownFeature from '@/components/LabGrownFeature';
 import {
   loadAllProducts,
   loadProductsByCollection,
@@ -114,6 +115,10 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
     SITE_URL
   );
 
+  // The Lab-Grown collection leads with the "Same fire. Same forever."
+  // editorial; the products (with tabs + filter) follow below.
+  const isLabGrown = toHandle(params.filter) === KEY_TO_SHOPIFY_HANDLE['lab-diamond'];
+
   return (
     <>
       <script
@@ -126,6 +131,7 @@ export default async function ShopFilterPage({ params }: { params: Params }) {
         products={viewProducts}
         filters={filters}
         title={title}
+        intro={isLabGrown ? <LabGrownFeature hideCta /> : null}
       />
     </>
   );

@@ -71,6 +71,7 @@ export default function ShopView({
   products,
   filters,
   title,
+  intro = null,
 }: {
   filter: string;
   products: FEProduct[];
@@ -79,6 +80,9 @@ export default function ShopView({
   filters: ShopFilter[];
   /** Heading for the current view (collection title, or "All Pieces"). */
   title: string;
+  /** Optional editorial block rendered between the collection hero and the
+   *  tabs/filter (e.g. the Lab-Grown "Same fire. Same forever." feature). */
+  intro?: React.ReactNode;
 }) {
   const router = useRouter();
   const [state, setFilters] = useState<FilterState>(() => readFiltersFromUrl());
@@ -220,6 +224,9 @@ export default function ShopView({
           {filtered.length} {filtered.length === 1 ? 'piece' : 'pieces'}
         </div>
       </section>
+
+      {/* Optional editorial intro (e.g. Lab-Grown feature), below the hero. */}
+      {intro}
 
       {/* Always-visible collection tabs. */}
       {collectionTabs.length > 0 && (
