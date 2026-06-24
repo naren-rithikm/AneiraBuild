@@ -1,7 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import RecentlyViewed from '@/components/RecentlyViewed';
-import LabGrownFeature from '@/components/LabGrownFeature';
 import HeroParallax from '@/components/HeroParallax';
 import { loadSignatureProducts } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
@@ -198,8 +197,6 @@ export default async function HomePage() {
         </blockquote>
         <span className="pullquote-attr">From the workshop, Aneira</span>
       </section>
-
-      <LabGrownFeature />
 
       <section className="journal">
         <div className="container">
