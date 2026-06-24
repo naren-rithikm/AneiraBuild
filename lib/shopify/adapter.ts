@@ -357,6 +357,15 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
   // parsed from the GID (gid://shopify/Product/123 → 123).
   const productCode = mfRaw(metafieldNodes, 'product_id', 'product_code');
   const productId = productCode ?? /\/Product\/(\d+)/.exec(p.id)?.[1];
+  // Size in inches (Decimal metafield) — shown on the PDP as inches + mm.
+  const sizeInchesRaw = mfNum(
+    metafieldNodes,
+    'size_in_inches',
+    'size_inches',
+    'length_in_inches'
+  );
+  const sizeInches =
+    sizeInchesRaw != null && sizeInchesRaw > 0 ? sizeInchesRaw : undefined;
   return {
     id: p.handle,
     productId,
@@ -380,6 +389,7 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     color: parseColor(p, metafieldNodes),
     jewelleryType: parseJewelleryType(p, metafieldNodes),
     tags,
+    sizeInches,
     goesWellWith: resolveGoesWellWith(p),
   };
 }

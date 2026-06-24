@@ -195,6 +195,12 @@ export const ProductFullFragment = /* GraphQL */ `
         # the PDP. Checked in both namespaces.
         { namespace: "custom", key: "product_id" }
         { namespace: "aneira", key: "product_id" }
+        # Size in inches (Decimal) — shown on the PDP as inches + mm. Empty =
+        # row hidden. Checked in both namespaces + a couple of key variants.
+        { namespace: "custom", key: "size_in_inches" }
+        { namespace: "aneira", key: "size_in_inches" }
+        { namespace: "custom", key: "size_inches" }
+        { namespace: "custom", key: "length_in_inches" }
       ]
     ) {
       namespace

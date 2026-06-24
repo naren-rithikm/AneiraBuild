@@ -204,6 +204,12 @@ export default function PDPView({
     return null;
   })();
 
+  // Size in inches → shown with the mm conversion (1 in = 25.4 mm). Hidden
+  // when the metafield is unset. For rings, chains, anklets, etc.
+  const sizeLabel = product.sizeInches
+    ? `${product.sizeInches}" (${Math.round(product.sizeInches * 25.4)} mm)`
+    : null;
+
   // The Metal/Weight rows surface these two specs, so drop them from the full
   // spec list to avoid repetition.
   const detailSpecs = product.specs.filter(
@@ -447,6 +453,13 @@ export default function PDPView({
               <div className="pdp-metal-row">
                 <span className="pdp-metal-eyebrow">Weight</span>
                 <span className="pdp-metal-chip pdp-metal-chip--plain">{weightLabel}</span>
+              </div>
+            )}
+
+            {sizeLabel && (
+              <div className="pdp-metal-row">
+                <span className="pdp-metal-eyebrow">Size</span>
+                <span className="pdp-metal-chip pdp-metal-chip--plain">{sizeLabel}</span>
               </div>
             )}
 
