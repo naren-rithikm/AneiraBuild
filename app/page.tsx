@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import ProductCard from '@/components/ProductCard';
+import RecentlyViewed from '@/components/RecentlyViewed';
 import HeroParallax from '@/components/HeroParallax';
 import { loadSignatureProducts } from '@/lib/catalog-adapter';
 import { getStaticCatalogCtx } from '@/lib/request-context';
@@ -186,29 +186,7 @@ export default async function HomePage() {
 
       <section className="signature">
         <div className="container">
-          <div className="section-head reveal">
-            <div>
-              <span className="label">Signature Pieces</span>
-              <h2 className="h-display">
-                Chosen by hand,
-                <br />
-                made to <em>outlast</em>.
-              </h2>
-            </div>
-            <Link className="link" href="/shop">
-              View All Pieces <span>→</span>
-            </Link>
-          </div>
-          <div className="products-grid" id="home-signature-grid">
-            {signature.map((p, i) => (
-              <ProductCard key={p.id} product={p} delay={(i % 3) + 1} priority={i < 3} />
-            ))}
-          </div>
-          <div className="signature-cta reveal">
-            <Link className="btn btn--secondary" href="/shop">
-              View All Pieces <span className="arrow">→</span>
-            </Link>
-          </div>
+          <RecentlyViewed signature={signature} />
         </div>
       </section>
 

@@ -9,6 +9,7 @@ import HoverZoomStage from './HoverZoomStage';
 import SizeGuideModal from './SizeGuideModal';
 import TrustBadges from './TrustBadges';
 import { useStore } from './StoreProvider';
+import { recordView } from '@/lib/recently-viewed';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
 import type { JewelleryBreakup } from '@/lib/jewellery-price';
@@ -125,7 +126,27 @@ export default function PDPView({
   // but logically-identical product.
   useEffect(() => {
     track('view_product', { handle: product.id, name: product.name });
-  }, [product.id, product.name]);
+    // Record this view for the homepage "Recently Viewed" grid.
+    recordView({
+      id: product.id,
+      name: product.name,
+      collection: product.collection,
+      collectionKey: product.collectionKey,
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      images: product.images.slice(0, 2),
+      defaultVariantId: product.defaultVariantId,
+    });
+  }, [
+    product.id,
+    product.name,
+    product.collection,
+    product.collectionKey,
+    product.price,
+    product.compareAtPrice,
+    product.images,
+    product.defaultVariantId,
+  ]);
 
   const fav = isWished(product.id);
   const imgCount = product.images.length;
