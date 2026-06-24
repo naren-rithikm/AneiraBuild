@@ -715,6 +715,26 @@ html { scroll-behavior: smooth; }
   border-color: var(--line-strong);
 }
 
+/* Colour / Metal / Weight / Size as a tidy 2×2 grid (label stacked over value). */
+.pdp-attrs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 24px;
+  margin: 8px 0 28px;
+}
+.pdp-attrs .pdp-attr {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+}
+.pdp-attr-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
 /* ── PDP product ID (reference code under the title) ── */
 .pdp-product-id {
   font-family: var(--sans);

@@ -112,34 +112,6 @@ export default function PDPView({
   const [specsOpen, setSpecsOpen] = useState(false);
   const [isAdding, startAddTransition] = useTransition();
 
-  // Stage K — PostHog view_product event. Fires once per mount. No-op without
-  // consent + PostHog config. The dep on product.id (not the whole object)
-  // avoids retriggering when the parent re-renders with a structurally-new
-  // but logically-identical product.
-  useEffect(() => {
-    track('view_product', { handle: product.id, name: product.name });
-    // Record this view for the homepage "Recently Viewed" grid.
-    recordView({
-      id: product.id,
-      name: product.name,
-      collection: product.collection,
-      collectionKey: product.collectionKey,
-      price: product.price,
-      compareAtPrice: product.compareAtPrice,
-      images: product.images.slice(0, 2),
-      defaultVariantId: product.defaultVariantId,
-    });
-  }, [
-    product.id,
-    product.name,
-    product.collection,
-    product.collectionKey,
-    product.price,
-    product.compareAtPrice,
-    product.images,
-    product.defaultVariantId,
-  ]);
-
   const fav = isWished(product.id);
   const imgCount = product.images.length;
   const busy = isAdding;
@@ -181,6 +153,33 @@ export default function PDPView({
       : undefined
     : selectedVariant?.compareAtPrice ?? product.compareAtPrice;
   const onSale = compareAt != null && compareAt > effectivePrice;
+
+  // Stage K — PostHog view event + record this view for the homepage "Recently
+  // Viewed" grid. Stores the DISPLAYED price (computed gold-rate total), not
+  // the raw Shopify variant price — which is ₹0 for metafield-priced pieces.
+  useEffect(() => {
+    track('view_product', { handle: product.id, name: product.name });
+    recordView({
+      id: product.id,
+      name: product.name,
+      collection: product.collection,
+      collectionKey: product.collectionKey,
+      price: effectivePrice,
+      compareAtPrice: onSale ? compareAt : undefined,
+      images: product.images.slice(0, 2),
+      defaultVariantId: product.defaultVariantId,
+    });
+  }, [
+    product.id,
+    product.name,
+    product.collection,
+    product.collectionKey,
+    product.images,
+    product.defaultVariantId,
+    effectivePrice,
+    compareAt,
+    onSale,
+  ]);
 
   // Metal — e.g. "18K Gold". Prefer the operator's "Metal" spec, else the live
   // breakup's material label, else the pricing metafield's metal type.
@@ -428,38 +427,45 @@ export default function PDPView({
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
             </div>
 
-            {product.color && (
-              <div className="pdp-color-row">
-                <span className="pdp-color-eyebrow">Colour</span>
-                {product.color.hex && (
-                  <span
-                    className="pdp-color-dot"
-                    style={{ background: product.color.hex }}
-                    aria-hidden="true"
-                  />
+            {/* Colour / Metal / Weight / Size as a 2×2 grid (in that order). */}
+            {(product.color || metalLabel || weightLabel || sizeLabel) && (
+              <div className="pdp-attrs">
+                {product.color && (
+                  <div className="pdp-color-row pdp-attr">
+                    <span className="pdp-color-eyebrow">Colour</span>
+                    <span className="pdp-attr-val">
+                      {product.color.hex && (
+                        <span
+                          className="pdp-color-dot"
+                          style={{ background: product.color.hex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="pdp-color-name">{product.color.name}</span>
+                    </span>
+                  </div>
                 )}
-                <span className="pdp-color-name">{product.color.name}</span>
-              </div>
-            )}
 
-            {metalLabel && (
-              <div className="pdp-metal-row">
-                <span className="pdp-metal-eyebrow">Metal</span>
-                <span className="pdp-metal-chip">{metalLabel}</span>
-              </div>
-            )}
+                {metalLabel && (
+                  <div className="pdp-metal-row pdp-attr">
+                    <span className="pdp-metal-eyebrow">Metal</span>
+                    <span className="pdp-metal-chip">{metalLabel}</span>
+                  </div>
+                )}
 
-            {weightLabel && (
-              <div className="pdp-metal-row">
-                <span className="pdp-metal-eyebrow">Weight</span>
-                <span className="pdp-metal-chip pdp-metal-chip--plain">{weightLabel}</span>
-              </div>
-            )}
+                {weightLabel && (
+                  <div className="pdp-metal-row pdp-attr">
+                    <span className="pdp-metal-eyebrow">Weight</span>
+                    <span className="pdp-metal-chip pdp-metal-chip--plain">{weightLabel}</span>
+                  </div>
+                )}
 
-            {sizeLabel && (
-              <div className="pdp-metal-row">
-                <span className="pdp-metal-eyebrow">Size</span>
-                <span className="pdp-metal-chip pdp-metal-chip--plain">{sizeLabel}</span>
+                {sizeLabel && (
+                  <div className="pdp-metal-row pdp-attr">
+                    <span className="pdp-metal-eyebrow">Size</span>
+                    <span className="pdp-metal-chip pdp-metal-chip--plain">{sizeLabel}</span>
+                  </div>
+                )}
               </div>
             )}
 
