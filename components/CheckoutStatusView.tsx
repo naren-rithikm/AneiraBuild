@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from './StoreProvider';
+import { clearBuyNow } from '@/lib/buy-now';
 
 type Phase = 'checking' | 'paid' | 'failed' | 'unknown';
 
@@ -32,7 +33,19 @@ export default function CheckoutStatusView() {
           setPhase('paid');
           if (!cleared.current) {
             cleared.current = true;
-            clearCart();
+            // Clear only what was checked out: the buy-now buffer for a
+            // buy-now payment, otherwise the cart.
+            let mode = 'cart';
+            try {
+              const pending = JSON.parse(
+                window.localStorage.getItem('aneira.checkout.pending') || '{}'
+              );
+              mode = pending.mode === 'buynow' ? 'buynow' : 'cart';
+            } catch {
+              /* default to cart */
+            }
+            if (mode === 'buynow') clearBuyNow();
+            else clearCart();
             try {
               window.localStorage.removeItem('aneira.checkout.pending');
             } catch {}

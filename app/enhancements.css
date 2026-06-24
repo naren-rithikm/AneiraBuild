@@ -807,6 +807,15 @@ html { scroll-behavior: smooth; }
   text-transform: capitalize;
 }
 .pdp-goeswell-price { font-size: 14px; font-weight: 600; color: var(--navy); }
+/* Desktop: "Goes well with" shows under the gallery (.--desktop). Mobile (≤980px,
+   where the PDP grid stacks): it shows inline after the price breakdown
+   (.--mobile) instead, so the order reads price → details → description →
+   breakdown → goes-well → assurance → care. */
+.pdp-goeswell--mobile { display: none; }
+@media (max-width: 980px) {
+  .pdp-goeswell--desktop { display: none; }
+  .pdp-goeswell--mobile { display: block; }
+}
 
 /* ── Reusable trust-badges strip ──
    2×2 grid — reads cleanly inside the narrow PDP info column. The gradient

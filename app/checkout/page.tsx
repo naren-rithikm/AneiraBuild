@@ -8,6 +8,15 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function CheckoutPage() {
-  return <CheckoutView paymentConfigured={isCashfreeConfigured()} />;
+export default function CheckoutPage({
+  searchParams,
+}: {
+  searchParams?: { mode?: string };
+}) {
+  return (
+    <CheckoutView
+      paymentConfigured={isCashfreeConfigured()}
+      buyNow={searchParams?.mode === 'buynow'}
+    />
+  );
 }

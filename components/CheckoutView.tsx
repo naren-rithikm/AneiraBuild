@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   cartSubtotal,
   inr,
@@ -11,6 +11,7 @@ import {
   type CartLine,
 } from './StoreProvider';
 import { getProduct } from '@/lib/products';
+import { getBuyNow, type BuyNowItem } from '@/lib/buy-now';
 
 // Cashfree JS SDK (v3) is loaded from their CDN on demand. Minimal typing.
 type CashfreeInstance = {
@@ -54,10 +55,24 @@ function resolveLine(line: CartLine): LineRow {
 
 export default function CheckoutView({
   paymentConfigured,
+  buyNow = false,
 }: {
   paymentConfigured: boolean;
+  /** Single-item "Buy It Now" checkout (item read from localStorage) vs the
+   *  full cart. */
+  buyNow?: boolean;
 }) {
   const { cart, showToast } = useStore();
+  // Buy-now item is read from localStorage on mount. `loaded` gates the empty
+  // state so we don't flash "nothing to check out" before reading storage.
+  const [buyNowItem, setBuyNowItem] = useState<BuyNowItem | null>(null);
+  const [loaded, setLoaded] = useState(!buyNow);
+  useEffect(() => {
+    if (buyNow) {
+      setBuyNowItem(getBuyNow());
+      setLoaded(true);
+    }
+  }, [buyNow]);
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -71,8 +86,31 @@ export default function CheckoutView({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const rows = useMemo(() => cart.map(resolveLine), [cart]);
-  const subtotal = useMemo(() => cartSubtotal(cart), [cart]);
+  const rows = useMemo<LineRow[]>(() => {
+    if (buyNow) {
+      return buyNowItem
+        ? [
+            {
+              key: buyNowItem.id,
+              name: buyNowItem.name,
+              image: buyNowItem.image,
+              qty: buyNowItem.qty,
+              lineTotal: buyNowItem.price * buyNowItem.qty,
+            },
+          ]
+        : [];
+    }
+    return cart.map(resolveLine);
+  }, [buyNow, buyNowItem, cart]);
+  const subtotal = useMemo(
+    () =>
+      buyNow
+        ? buyNowItem
+          ? buyNowItem.price * buyNowItem.qty
+          : 0
+        : cartSubtotal(cart),
+    [buyNow, buyNowItem, cart]
+  );
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -95,8 +133,8 @@ export default function CheckoutView({
       setError(v);
       return;
     }
-    if (cart.length === 0) {
-      setError('Your cart is empty.');
+    if (rows.length === 0) {
+      setError('There is nothing to check out.');
       return;
     }
     setBusy(true);
@@ -126,7 +164,12 @@ export default function CheckoutView({
       try {
         window.localStorage.setItem(
           'aneira.checkout.pending',
-          JSON.stringify({ orderId: data.orderId, form, subtotal })
+          JSON.stringify({
+            orderId: data.orderId,
+            form,
+            subtotal,
+            mode: buyNow ? 'buynow' : 'cart',
+          })
         );
       } catch {}
       const Cashfree = await loadCashfreeSdk();
@@ -140,15 +183,26 @@ export default function CheckoutView({
     }
   };
 
-  if (cart.length === 0) {
+  // While reading the buy-now item from storage, render nothing (avoids a
+  // flash of the empty state on a fresh /checkout?mode=buynow load).
+  if (!loaded) return null;
+
+  if (rows.length === 0) {
     return (
       <div className="container checkout-wrap">
         <header className="reveal">
           <span className="label">Checkout</span>
-          <h1 className="h-display">Your cart is <em>empty</em>.</h1>
+          <h1 className="h-display">
+            {buyNow ? (
+              <>Nothing to <em>buy</em> here.</>
+            ) : (
+              <>Your cart is <em>empty</em>.</>
+            )}
+          </h1>
         </header>
         <p className="account-empty">
-          Add a piece first. <Link href="/shop">Browse the collection →</Link>
+          {buyNow ? 'This buy-now session has expired. ' : 'Add a piece first. '}
+          <Link href="/shop">Browse the collection →</Link>
         </p>
       </div>
     );

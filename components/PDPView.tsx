@@ -3,13 +3,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import HoverZoomStage from './HoverZoomStage';
 import SizeGuideModal from './SizeGuideModal';
 import TrustBadges from './TrustBadges';
 import { useStore } from './StoreProvider';
 import { recordView } from '@/lib/recently-viewed';
+import { setBuyNow } from '@/lib/buy-now';
 import { inr } from '@/lib/products';
 import type { FEProduct } from '@/lib/catalog-types';
 import type { JewelleryBreakup } from '@/lib/jewellery-price';
@@ -77,15 +78,7 @@ export default function PDPView({
   priceBreakup?: JewelleryBreakup | null;
 }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWished, checkoutUrl, showToast } = useStore();
-  // Ref mirror so the buyNow async loop reads the LIVE value, not the
-  // closure-captured value from when the click fired. Without this the
-  // loop spins on a stale `null`, falls through to the dev-toast even
-  // when Shopify has produced a real checkoutUrl. See audit B2.
-  const checkoutUrlRef = useRef(checkoutUrl);
-  useEffect(() => {
-    checkoutUrlRef.current = checkoutUrl;
-  }, [checkoutUrl]);
+  const { addToCart, toggleWishlist, isWished } = useStore();
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0]
   );
@@ -118,7 +111,6 @@ export default function PDPView({
   const [breakupOpen, setBreakupOpen] = useState(false);
   const [specsOpen, setSpecsOpen] = useState(false);
   const [isAdding, startAddTransition] = useTransition();
-  const [isBuying, startBuyTransition] = useTransition();
 
   // Stage K — PostHog view_product event. Fires once per mount. No-op without
   // consent + PostHog config. The dep on product.id (not the whole object)
@@ -150,7 +142,7 @@ export default function PDPView({
 
   const fav = isWished(product.id);
   const imgCount = product.images.length;
-  const busy = isAdding || isBuying;
+  const busy = isAdding;
 
   // Resolve the matching variant whenever option selections change. Falls
   // back to the default variant when no exact match exists (e.g. stub
@@ -240,33 +232,60 @@ export default function PDPView({
     });
   };
 
-  // Buy Now waits for the Shopify cart sync to populate `checkoutUrl`
-  // before redirecting. The loop reads `checkoutUrlRef.current` (NOT the
-  // destructured `checkoutUrl`) so the live value updated by the
-  // useEffect above reaches the running async function. Reading
-  // `checkoutUrl` directly here captures the render-time value at click
-  // and never sees the update — the loop spins, the 600ms times out,
-  // the fallback dev toast appears even in prod. Fixed via ref.
+  // Buy It Now → a dedicated checkout for THIS piece only (kept out of the
+  // cart). The item is parked in localStorage so /checkout?mode=buynow renders
+  // it and survives a refresh.
   const buyNow = () => {
-    startBuyTransition(async () => {
-      addToCart(product.id, qty, selectedSize, selectedVariantId, display);
-      // Give the StoreProvider's optimistic sync a tick to complete and
-      // re-render with the fresh checkoutUrl. The 600 ms cap matches the
-      // typical Shopify cart create + cartLinesAdd round-trip.
-      const start = Date.now();
-      while (!checkoutUrlRef.current && Date.now() - start < 600) {
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      const url = checkoutUrlRef.current;
-      if (url) {
-        window.location.href = url;
-        return;
-      }
-      showToast(
-        'Cart updated. Checkout will open once your Shopify store is live.'
-      );
+    setBuyNow({
+      id: product.id,
+      name: product.name,
+      image: product.images[0] ?? '',
+      price: effectivePrice,
+      qty,
+      size: selectedSize,
+      variantId: selectedVariantId,
     });
+    router.push('/checkout?mode=buynow');
   };
+
+  // "Goes well with" block — rendered in two places with a visibility class:
+  // under the gallery on desktop, and inline (after the price breakdown) on
+  // mobile, per the requested responsive ordering.
+  const renderGoesWell = (extraClass: string) =>
+    goesWellWith.length > 0 ? (
+      <div className={'pdp-goeswell ' + extraClass}>
+        <h3 className="pdp-goeswell-title">Goes well with</h3>
+        <div className="pdp-goeswell-list">
+          {goesWellWith.map((g) => (
+            <Link
+              key={g.id}
+              href={'/product/' + g.id}
+              className="pdp-goeswell-card"
+            >
+              <div className="pdp-goeswell-imgwrap">
+                {g.images[0] ? (
+                  <Image
+                    className="pdp-goeswell-img"
+                    src={g.images[0]}
+                    alt={g.name}
+                    fill
+                    sizes="(max-width: 640px) 45vw, 200px"
+                  />
+                ) : (
+                  <span className="pdp-goeswell-noimg" aria-hidden="true">
+                    Aneira
+                  </span>
+                )}
+              </div>
+              <span className="pdp-goeswell-name">{g.name}</span>
+              {g.price > 0 && (
+                <span className="pdp-goeswell-price">{inr(g.price)}</span>
+              )}
+            </Link>
+          ))}
+        </div>
+      </div>
+    ) : null;
 
   return (
     <div id="view-pdp" className="view">
@@ -362,40 +381,9 @@ export default function PDPView({
                 ))}
               </div>
             )}
-            {goesWellWith.length > 0 && (
-              <div className="pdp-goeswell">
-                <h3 className="pdp-goeswell-title">Goes well with</h3>
-                <div className="pdp-goeswell-list">
-                  {goesWellWith.map((g) => (
-                    <Link
-                      key={g.id}
-                      href={'/product/' + g.id}
-                      className="pdp-goeswell-card"
-                    >
-                      <div className="pdp-goeswell-imgwrap">
-                        {g.images[0] ? (
-                          <Image
-                            className="pdp-goeswell-img"
-                            src={g.images[0]}
-                            alt={g.name}
-                            fill
-                            sizes="(max-width: 640px) 45vw, 200px"
-                          />
-                        ) : (
-                          <span className="pdp-goeswell-noimg" aria-hidden="true">
-                            Aneira
-                          </span>
-                        )}
-                      </div>
-                      <span className="pdp-goeswell-name">{g.name}</span>
-                      {g.price > 0 && (
-                        <span className="pdp-goeswell-price">{inr(g.price)}</span>
-                      )}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Desktop: under the gallery image. Hidden on mobile (shown
+                inline after the price breakdown instead). */}
+            {renderGoesWell('pdp-goeswell--desktop')}
           </div>
 
           {/* ── Info column ── */}
@@ -582,17 +570,13 @@ export default function PDPView({
                 className="btn btn--secondary"
                 onClick={buyNow}
                 disabled={busy || soldOut}
-                aria-busy={isBuying}
               >
-                {soldOut ? 'Sold out' : isBuying ? 'Preparing…' : 'Buy It Now'}{' '}
-                {!soldOut && !isBuying && <span className="arrow">→</span>}
+                {soldOut ? 'Sold out' : 'Buy It Now'}{' '}
+                {!soldOut && <span className="arrow">→</span>}
               </button>
             </div>
 
-            {/* ── Trust badges (the promises strip) ── */}
-            <TrustBadges className="pdp-trust" />
-
-            {/* ── Price breakdown (collapsible) ── */}
+            {/* ── Price breakdown (collapsible) — above the assurance strip ── */}
             {priceBreakup && (
               <div className="pdp-disclosure">
                 <button
@@ -699,6 +683,13 @@ export default function PDPView({
                 )}
               </div>
             )}
+
+            {/* Mobile only: "Goes well with" after the breakdown (on desktop
+                it lives under the gallery image instead). */}
+            {renderGoesWell('pdp-goeswell--mobile')}
+
+            {/* ── Trust badges / assurance — below the breakdown ── */}
+            <TrustBadges className="pdp-trust" />
 
             {/* ── Jewellery care ── at the bottom of the product details ── */}
             <div className="pdp-care">

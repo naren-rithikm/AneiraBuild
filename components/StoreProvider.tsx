@@ -212,16 +212,6 @@ async function syncRemoveFromCart(lineId: string): Promise<CartSnapshot | null> 
   }
 }
 
-async function fetchServerCart(): Promise<CartSnapshot | null> {
-  try {
-    const { getCartAction } = await import('@/actions/shopify-cart');
-    const result = await getCartAction();
-    return result?.data?.cart ?? null;
-  } catch {
-    return null;
-  }
-}
-
 async function syncToggleWishlist(variantId: string): Promise<void> {
   if (isStubVariantId(variantId)) return;
   try {
@@ -256,6 +246,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = useState<DrawerName>(null);
   const [toastMessage, setToastMessage] = useState<ToastState | null>(null);
   const [cartBump, setCartBump] = useState(0);
+  // Gate persistence until after the initial localStorage hydration, so the
+  // empty initial state never overwrites a stored cart/wishlist on mount.
+  const [hydrated, setHydrated] = useState(false);
 
   // Server cart is the source of truth when present; otherwise stub mode
   // falls back to the optimistic local cart that backs the localStorage.
@@ -269,44 +262,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // (avoids SSR mismatch). Stub env → fetchServerCart returns null silently
   // and the localStorage cart drives the UI.
   useEffect(() => {
-    let cancelled = false;
     setLocalCart(loadJSON<CartLine[]>(STORAGE_KEYS.cart, []));
     setWishlist(new Set(loadJSON<string[]>(STORAGE_KEYS.wishlist, [])));
     setWishlistItems(
       loadJSON<Record<string, WishlistItem>>(STORAGE_KEYS.wishlistItems, {})
     );
-    void fetchServerCart().then((c) => {
-      if (!cancelled) setServerCart(c);
-    });
-    return () => {
-      cancelled = true;
-    };
+    setHydrated(true);
   }, []);
 
-  // Persist local cart only — server cart rehydrates from Shopify on next mount.
+  // Persist local cart. Gated on `hydrated` so the empty initial state can't
+  // clobber the stored cart before hydration runs.
   useEffect(() => {
+    if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(localCart));
     } catch {}
-  }, [localCart]);
+  }, [localCart, hydrated]);
 
   useEffect(() => {
+    if (!hydrated) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.wishlist,
         JSON.stringify([...wishlist])
       );
     } catch {}
-  }, [wishlist]);
+  }, [wishlist, hydrated]);
 
   useEffect(() => {
+    if (!hydrated) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.wishlistItems,
         JSON.stringify(wishlistItems)
       );
     } catch {}
-  }, [wishlistItems]);
+  }, [wishlistItems, hydrated]);
 
   const showToast = useCallback((msg: string, tone: ToastTone = 'success') => {
     setToastMessage({ msg, tone });
@@ -389,16 +380,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         price,
         size,
       });
+      // The cart is local-only (computed prices + Cashfree payment), so we do
+      // NOT adopt the Shopify server cart for display — that would show the
+      // raw variant price (often ₹0 for gold-rate-priced pieces). We still
+      // call the sync purely for the live out-of-stock check on one-of-a-kind
+      // pieces, reverting the optimistic add if the piece was just claimed.
       void syncAddToCart(variantId, qty).then((result) => {
-        if (result.ok) {
-          setServerCart(result.data);
-          // Reservation hold cue. Server holds the variant for 12 minutes
-          // (lib/inventory/reservations.ts HOLD_DURATION_MS). The customer
-          // had no idea — audit F8. The toast keeps it quiet — luxury
-          // voice, not "ONLY 5 LEFT IN STOCK". One-of-one pieces means
-          // the hold actually matters.
-          showToast(name + ' — held for you for 12 minutes', 'success');
-        } else if (result.reason === 'out_of_stock') {
+        if (!result.ok && result.reason === 'out_of_stock') {
           // Race lost: surface the toast and revert the optimistic local
           // mutation. Best-effort — undo exactly the quantity we added so
           // any pre-existing line survives.
