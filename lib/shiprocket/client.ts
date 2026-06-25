@@ -99,3 +99,47 @@ export async function shiprocketGet<T>(
   }
   return (await resp.json()) as T;
 }
+
+/**
+ * Authenticated POST with the same 401-retry behaviour as
+ * `shiprocketGet`. Used for every write endpoint: order creation,
+ * AWB assignment, label/manifest generation, pickup scheduling.
+ *
+ * On non-2xx we throw with the response body included so the
+ * orchestrator's catch can persist a human-readable error on the
+ * shipments row. Body kept under 300 chars — Shiprocket error
+ * payloads are usually a few lines + we don't want logs flooded with
+ * full HTML error pages.
+ */
+export async function shiprocketPost<T>(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const tryOnce = async (token: string): Promise<Response> => {
+    return fetch(`${BASE_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+  };
+
+  let token = await getToken();
+  let resp = await tryOnce(token);
+  if (resp.status === 401) {
+    logger.info({ path }, 'shiprocket POST: 401, invalidating token + retry');
+    cached = null;
+    token = await getToken();
+    resp = await tryOnce(token);
+  }
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => '');
+    throw new Error(
+      `Shiprocket POST ${path} ${resp.status}: ${text.slice(0, 300)}`,
+    );
+  }
+  return (await resp.json()) as T;
+}

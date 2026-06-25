@@ -703,6 +703,12 @@ body.cookie-consent-visible .whatsapp-float:hover{transform:translateY(-104px) s
 .account-order-items li { display: flex; gap: 12px; padding: 8px 0; align-items: center; }
 .account-order-items img { object-fit: cover; border-radius: 2px; }
 .account-order-variant { font-size: 12px; color: rgba(15,26,44,0.6); }
+/* Shipment row — inline tracking status + AWB + carrier link. */
+.account-order-shipment { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid rgba(15,26,44,0.08); font-size: 12px; }
+.account-order-shipment-status { font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
+.account-order-shipment-awb { color: var(--muted, #6B6B6B); font-family: monospace; font-size: 11px; }
+.account-order-shipment-track { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 500; color: var(--navy); text-decoration: none; border-bottom: 1px solid var(--gold-soft); padding-bottom: 2px; margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; }
+.account-order-shipment-track:hover { color: var(--gold-soft); }
 .account-order-actions { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(15,26,44,0.08); }
 .account-order-invoice-link { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 500; color: var(--navy); text-decoration: none; border-bottom: 1px solid var(--gold-soft); padding-bottom: 2px; min-height: 44px; display: inline-flex; align-items: center; }
 .account-order-invoice-link:hover { color: var(--gold-soft); }

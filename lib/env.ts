@@ -117,6 +117,25 @@ export const env = createEnv({
     SHIPROCKET_EMAIL: z.string().email().optional(),
     SHIPROCKET_PASSWORD: z.string().min(1).optional(),
     SHIPROCKET_TOKEN_TTL_MS: z.coerce.number().int().positive().default(86_400_000), // 24h
+    // Pickup location name — must match exactly a pickup address
+    // registered in Shiprocket Dashboard → Settings → Pickup Addresses.
+    // The order creation API rejects unknown names with 422.
+    SHIPROCKET_PICKUP_LOCATION: z.string().min(1).default('Primary'),
+    // Optional Channel ID (Shiprocket "Channels" panel). Empty string =
+    // Shiprocket defaults to "Custom" channel which is fine for our flow.
+    SHIPROCKET_CHANNEL_ID: z.string().optional(),
+    // Default jewellery dimensions + weight when per-product metafields
+    // are not set. Most rings/earrings/pendants fit 6×6×4 cm + 50g; the
+    // operator can override per-piece via product metafields later.
+    SHIPROCKET_DEFAULT_LENGTH_CM: z.coerce.number().positive().default(6),
+    SHIPROCKET_DEFAULT_BREADTH_CM: z.coerce.number().positive().default(6),
+    SHIPROCKET_DEFAULT_HEIGHT_CM: z.coerce.number().positive().default(4),
+    SHIPROCKET_DEFAULT_WEIGHT_KG: z.coerce.number().positive().default(0.05),
+    // Shared secret presented by Shiprocket on inbound status webhooks
+    // via the `x-api-key` header. Configured in Shiprocket Dashboard →
+    // Webhooks. Required for prod; in dev the inbound endpoint
+    // accepts requests without a header so operators can curl-test.
+    SHIPROCKET_WEBHOOK_TOKEN: z.string().min(8).optional(),
 
     // Cashfree Payment Gateway. Optional — when unset, /checkout runs in
     // "stub" mode (renders the order summary + form, but the Pay button
@@ -211,6 +230,13 @@ export const env = createEnv({
     SHIPROCKET_EMAIL: process.env.SHIPROCKET_EMAIL,
     SHIPROCKET_PASSWORD: process.env.SHIPROCKET_PASSWORD,
     SHIPROCKET_TOKEN_TTL_MS: process.env.SHIPROCKET_TOKEN_TTL_MS,
+    SHIPROCKET_PICKUP_LOCATION: process.env.SHIPROCKET_PICKUP_LOCATION,
+    SHIPROCKET_CHANNEL_ID: process.env.SHIPROCKET_CHANNEL_ID,
+    SHIPROCKET_DEFAULT_LENGTH_CM: process.env.SHIPROCKET_DEFAULT_LENGTH_CM,
+    SHIPROCKET_DEFAULT_BREADTH_CM: process.env.SHIPROCKET_DEFAULT_BREADTH_CM,
+    SHIPROCKET_DEFAULT_HEIGHT_CM: process.env.SHIPROCKET_DEFAULT_HEIGHT_CM,
+    SHIPROCKET_DEFAULT_WEIGHT_KG: process.env.SHIPROCKET_DEFAULT_WEIGHT_KG,
+    SHIPROCKET_WEBHOOK_TOKEN: process.env.SHIPROCKET_WEBHOOK_TOKEN,
     CASHFREE_APP_ID: process.env.CASHFREE_APP_ID,
     CASHFREE_SECRET_KEY: process.env.CASHFREE_SECRET_KEY,
     CASHFREE_MODE: process.env.CASHFREE_MODE,
