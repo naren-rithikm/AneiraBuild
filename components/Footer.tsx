@@ -30,7 +30,6 @@ export default function Footer() {
               <li><Link href="/#story">Our Story</Link></li>
               <li><Link href="/#atelier-section">Atelier Visits</Link></li>
               <li><Link href="/#trust-section">Reviews &amp; Trust</Link></li>
-              <li><a href="mailto:hello@aneira.co?subject=Custom%20Design%20Enquiry">Custom Design</a></li>
             </ul>
           </div>
           <div className="footer-col">
