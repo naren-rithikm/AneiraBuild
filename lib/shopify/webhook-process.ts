@@ -230,6 +230,26 @@ async function dispatch(
           'webhook: invoice generation crashed'
         );
       }
+      // Shiprocket fulfillment — runs AFTER invoice generation so it
+      // can read the persisted webhook_payload off the invoices row.
+      // No-ops cleanly when Shiprocket creds aren't configured.
+      try {
+        const { createShipmentForOrder } = await import(
+          '@/lib/shiprocket/orchestrate'
+        );
+        await createShipmentForOrder(
+          String(payload.id),
+          typeof payload.name === 'string' ? payload.name : `#${payload.id}`,
+        );
+      } catch (err) {
+        logger.error(
+          {
+            err: err instanceof Error ? err.message : String(err),
+            orderId: payload.id,
+          },
+          'webhook: shipment creation crashed',
+        );
+      }
       return;
     }
 
