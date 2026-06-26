@@ -74,8 +74,10 @@ export async function submitContactAction(input: unknown): Promise<ContactResult
     }
   }
 
-  // Resend transactional email (optional — only fires if RESEND_API_KEY set).
-  if (env.RESEND_API_KEY && env.EMAIL_NOTIFY_TO) {
+  // Resend transactional email (only fires if RESEND_API_KEY set). Contact
+  // submissions are delivered to hello@aneira.co — override with EMAIL_NOTIFY_TO.
+  const notifyTo = env.EMAIL_NOTIFY_TO || 'hello@aneira.co';
+  if (env.RESEND_API_KEY) {
     try {
       await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -85,7 +87,7 @@ export async function submitContactAction(input: unknown): Promise<ContactResult
         },
         body: JSON.stringify({
           from: buildFromHeader() ?? 'hello@aneira.co',
-          to: env.EMAIL_NOTIFY_TO,
+          to: notifyTo,
           subject: `[Aneira contact] ${parsed.data.subject}`,
           text: `From: ${parsed.data.name} <${parsed.data.email}>\nPhone: ${
             parsed.data.phone ?? '—'
