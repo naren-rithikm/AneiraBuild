@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { subscribeNewsletterAction } from '@/actions/newsletter';
+import { submitFeedbackAction } from '@/actions/feedback';
 
 export default function Footer() {
-  const [subscribed, setSubscribed] = useState(false);
+  const [sent, setSent] = useState(false);
   const [submitting, startSubmit] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
 
   return (
@@ -53,55 +54,63 @@ export default function Footer() {
             </ul>
           </div>
           <div className="footer-col footer-newsletter">
-            <h5>Stay in Touch</h5>
-            {subscribed ? (
-              /* Audit A2 — wrap the post-submit confirmation in a polite
-                 live region so SR users hear the success after the form
-                 unmounts. */
+            <h5>Your Feedback</h5>
+            {sent ? (
               <div role="status" aria-live="polite">
-                <h5 style={{ color: 'var(--gold-soft)' }}>You&apos;re in.</h5>
+                <h5 style={{ color: 'var(--gold-soft)' }}>Thank you.</h5>
                 <p style={{ marginTop: 16, color: 'rgba(250,247,242,.85)', fontSize: 14, lineHeight: 1.6 }}>
-                  Your 10% off code{' '}
-                  <strong style={{ color: 'var(--cream)', letterSpacing: '.18em' }}>ANEIRA10</strong>{' '}
-                  is on its way. Look for our first quiet letter on Sunday.
+                  We&apos;ve received your feedback and read every word.
                 </p>
               </div>
             ) : (
               <>
+                <p style={{ marginBottom: 14 }}>
+                  Write your feedback — tell us what you love, or what we can do better.
+                </p>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     setError(null);
                     startSubmit(async () => {
-                      const r = await subscribeNewsletterAction({
-                        email,
-                        website,
-                        source: 'footer',
-                      });
+                      const r = await submitFeedbackAction({ message, email, website });
                       if (r.ok) {
-                        setSubscribed(true);
+                        setSent(true);
+                        setMessage('');
+                        setEmail('');
                       } else {
                         setError(r.error);
                       }
                     });
                   }}
                 >
-                  <label htmlFor="footer-email" className="sr-only">
-                    Email address
+                  <label htmlFor="footer-feedback" className="sr-only">
+                    Your feedback
+                  </label>
+                  <textarea
+                    id="footer-feedback"
+                    className="footer-feedback-input"
+                    placeholder="Write your feedback…"
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    rows={4}
+                    required
+                    minLength={5}
+                    maxLength={4000}
+                    disabled={submitting}
+                  />
+                  <label htmlFor="footer-feedback-email" className="sr-only">
+                    Email (optional)
                   </label>
                   <input
-                    id="footer-email"
+                    id="footer-feedback-email"
                     type="email"
-                    placeholder="Your email"
+                    placeholder="Email (optional, so we can reply)"
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    required
                     disabled={submitting}
                   />
-                  {/* Honeypot — hidden from real users via CSS in
-                      globals.css (display:none + autocomplete:off).
-                      Bots fill it; we silently no-op server-side. */}
+                  {/* Honeypot — hidden; bots fill it, we no-op server-side. */}
                   <input
                     type="text"
                     name="website"
@@ -113,7 +122,7 @@ export default function Footer() {
                     aria-hidden="true"
                   />
                   <button type="submit" disabled={submitting}>
-                    {submitting ? 'Subscribing…' : <>Subscribe <span aria-hidden="true">→</span></>}
+                    {submitting ? 'Sending…' : <>Send <span aria-hidden="true">→</span></>}
                   </button>
                 </form>
                 {error && (
@@ -124,10 +133,6 @@ export default function Footer() {
                     {error}
                   </p>
                 )}
-                <p>
-                  <span className="offer">Enjoy 10% off your first piece</span> when you subscribe.
-                  First access to new collections, atelier events, and the slow stories behind the craft.
-                </p>
               </>
             )}
           </div>

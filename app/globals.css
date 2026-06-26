@@ -326,6 +326,9 @@ footer{background:var(--navy);color:var(--cream);padding:96px var(--gutter) 32px
 .footer-newsletter input{width:100%;padding:14px 0;background:transparent;border:none;border-bottom:1px solid rgba(250,247,242,.55);font-family:var(--sans);font-size:16px;color:var(--cream);margin-bottom:16px;outline:none;transition:border-color var(--d-fast) var(--ease)}
 .footer-newsletter input:focus{border-color:var(--gold-soft)}
 .footer-newsletter input::placeholder{color:rgba(250,247,242,.65)}
+.footer-feedback-input{width:100%;padding:12px 14px;background:rgba(250,247,242,.06);border:1px solid rgba(250,247,242,.32);border-radius:3px;font-family:var(--sans);font-size:15px;color:var(--cream);margin-bottom:14px;outline:none;resize:vertical;min-height:96px;line-height:1.5;transition:border-color var(--d-fast) var(--ease)}
+.footer-feedback-input:focus{border-color:var(--gold-soft)}
+.footer-feedback-input::placeholder{color:rgba(250,247,242,.6)}
 /* Audit fix — was font-size:11px with letter-spacing:.18em; on a
    320px viewport "Subscribe" + arrow + min-height:44px crammed and
    could wrap to 2 lines on some Android default fonts. Smaller
