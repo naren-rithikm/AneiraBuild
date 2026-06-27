@@ -86,7 +86,12 @@ const nextConfig = {
       { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'https', hostname: 'cdn.shopify.com' },
       // Supabase Storage public URLs — CMS image uploads.
-      { protocol: 'https', hostname: '*.supabase.co' }
+      { protocol: 'https', hostname: '*.supabase.co' },
+      // Instagram Graph API media. Tiles in InstagramSection
+      // proxy through next/image so visitor IP / referer aren't
+      // sent to Meta directly + we get AVIF/WebP transcoding.
+      { protocol: 'https', hostname: '*.cdninstagram.com' },
+      { protocol: 'https', hostname: '*.fbcdn.net' }
     ],
     // Prefer AVIF (~30% smaller than WebP at equal visual quality), fall
     // back to WebP for browsers that don't support it. JPEG/PNG remain

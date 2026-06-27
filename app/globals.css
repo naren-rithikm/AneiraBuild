@@ -491,8 +491,12 @@ body.cookie-consent-visible .whatsapp-float:hover{transform:translateY(-104px) s
 /* ===== INSTAGRAM ===== */
 .instagram{background:var(--cream);border-bottom:1px solid var(--line)}
 .ig-grid{display:grid;grid-template-columns:repeat(6, 1fr);gap:8px;margin-top:48px}
-.ig-tile{position:relative;aspect-ratio:1/1;background-size:cover;background-position:center;cursor:pointer;overflow:hidden}
-.ig-tile-overlay{position:absolute;inset:0;background:rgba(27,44,58,0);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--d-med) var(--ease), background var(--d-med) var(--ease)}
+.ig-tile{position:relative;aspect-ratio:1/1;cursor:pointer;overflow:hidden}
+/* Audit fix — was background-image:url() with raw fbcdn URL (leaks IP
+   to Meta + no AVIF/WebP). Tile now uses <Image fill>; this rule
+   makes that fill the tile + sit behind the overlay. */
+.ig-tile-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ig-tile-overlay{position:absolute;inset:0;background:rgba(27,44,58,0);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--d-med) var(--ease), background var(--d-med) var(--ease);z-index:1}
 .ig-tile:hover .ig-tile-overlay{opacity:1;background:rgba(27,44,58,.45)}
 
 /* ===== 10% OFF MODAL ===== */

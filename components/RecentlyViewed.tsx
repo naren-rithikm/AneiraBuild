@@ -47,13 +47,24 @@ export default function RecentlyViewed({ signature }: { signature: FEProduct[] }
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data?.prices) return;
+        // Audit fix — drop items whose handles are NOT in data.prices.
+        // The /api/recent-prices route returns the entry only when
+        // the Shopify product still exists, so absence = deleted/
+        // unpublished. Without this filter the component kept
+        // rendering the stale snapshot from localStorage, which
+        // routed the customer to a broken /product/<handle> page
+        // (404). Only filter when the fetch succeeded — on a
+        // network blip data.prices is undefined and we keep
+        // whatever the user already saw.
         setRecent((prev) =>
-          prev.map((it) => {
-            const fresh = data.prices[it.id];
-            return fresh
-              ? { ...it, price: fresh.price, compareAtPrice: fresh.compareAtPrice }
-              : it;
-          })
+          prev
+            .filter((it) => Object.prototype.hasOwnProperty.call(data.prices, it.id))
+            .map((it) => {
+              const fresh = data.prices[it.id];
+              return fresh
+                ? { ...it, price: fresh.price, compareAtPrice: fresh.compareAtPrice }
+                : it;
+            })
         );
       })
       .catch(() => {});

@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, type IgPost } from '@/lib/instagram/feed';
 
 // Static fallback tiles shown when no Instagram token is configured.
@@ -55,6 +56,14 @@ export default function InstagramSection({ posts }: { posts: IgPost[] | null }) 
           </a>
         </div>
 
+        {/* Audit fix — was rendering each tile via inline
+            `style={{ backgroundImage: url(...) }}` against the raw
+            fbcdn.net URL, which leaked visitor IP + referer to
+            Meta on every page view + skipped Next.js's AVIF/WebP
+            transcoding. Switched to <Image fill> which proxies
+            the bytes through our domain (next/image), gives
+            AVIF/WebP + responsive sizes, and stops the Meta
+            cookie-set side-effect. */}
         <div className="ig-grid">
           {tiles.map((t, i) => (
             <a
@@ -64,9 +73,15 @@ export default function InstagramSection({ posts }: { posts: IgPost[] | null }) 
               href={t.href}
               target="_blank"
               rel="noreferrer"
-              style={{ backgroundImage: `url('${t.image}')` }}
               aria-label="View on Instagram"
             >
+              <Image
+                src={t.image}
+                alt=""
+                fill
+                sizes="(max-width: 640px) 33vw, (max-width: 1024px) 22vw, 220px"
+                className="ig-tile-img"
+              />
               <div className="ig-tile-overlay">{IG_ICON}</div>
             </a>
           ))}

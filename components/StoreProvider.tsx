@@ -127,6 +127,12 @@ const STORAGE_KEYS = {
   cart: 'aneira.cart',
   wishlist: 'aneira.wishlist',
   wishlistItems: 'aneira.wishlist.items',
+  // Audit fix — last-known sign-in state. Persisted across page loads
+  // so we can detect a true → false transition (= sign-out) at mount
+  // and wipe per-customer localStorage. Without this the previous
+  // customer's wishlist + cart leaked to whoever signed in next on
+  // the same browser. Stored as '1' (signed in) or '0' (signed out).
+  lastSignedIn: 'aneira.lastSignedIn',
 };
 
 const loadJSON = <T,>(key: string, fallback: T): T => {
@@ -278,12 +284,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Resolve sign-in state once on mount (cookie-backed customer session).
+  // Audit fix — also detect a true → false transition vs the
+  // previously persisted state (= sign-out happened during the page
+  // we just navigated away from) and wipe per-customer localStorage.
+  // Without this the next customer to sign in on the same browser
+  // inherited the previous customer's wishlist + cart.
   useEffect(() => {
     let cancelled = false;
     fetch('/api/me', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : { signedIn: false }))
       .then((d) => {
-        if (!cancelled) setSignedIn(Boolean(d?.signedIn));
+        if (cancelled) return;
+        const isSignedIn = Boolean(d?.signedIn);
+        setSignedIn(isSignedIn);
+        try {
+          const last = window.localStorage.getItem(STORAGE_KEYS.lastSignedIn);
+          if (last === '1' && !isSignedIn) {
+            // Signed-out transition. Drop per-customer caches; keep
+            // signature pieces / collections / other browse state.
+            window.localStorage.removeItem(STORAGE_KEYS.cart);
+            window.localStorage.removeItem(STORAGE_KEYS.wishlist);
+            window.localStorage.removeItem(STORAGE_KEYS.wishlistItems);
+            setLocalCart([]);
+            setWishlist(new Set());
+            setWishlistItems({});
+          }
+          window.localStorage.setItem(
+            STORAGE_KEYS.lastSignedIn,
+            isSignedIn ? '1' : '0',
+          );
+        } catch {
+          /* localStorage unavailable — best-effort */
+        }
       })
       .catch(() => {
         if (!cancelled) setSignedIn(false);
