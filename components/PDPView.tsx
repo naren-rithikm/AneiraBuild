@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import ProductCard from './ProductCard';
 import HoverZoomStage from './HoverZoomStage';
 import SizeGuideModal from './SizeGuideModal';
@@ -79,7 +79,8 @@ export default function PDPView({
   priceBreakup?: JewelleryBreakup | null;
 }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWished, signedIn, goToLogin } = useStore();
+  const { addToCart, toggleWishlist, isWished, signedIn, goToLogin, checkoutUrl, showToast } =
+    useStore();
   const [selectedSize, setSelectedSize] = useState<string | undefined>(
     product.sizes?.[0] ??
       (product.sizeInches?.[0] != null ? String(product.sizeInches[0]) : undefined)
@@ -113,10 +114,11 @@ export default function PDPView({
   const [breakupOpen, setBreakupOpen] = useState(false);
   const [specsOpen, setSpecsOpen] = useState(false);
   const [isAdding, startAddTransition] = useTransition();
+  const [isBuying, startBuyTransition] = useTransition();
 
   const fav = isWished(product.id);
   const imgCount = product.images.length;
-  const busy = isAdding;
+  const busy = isAdding || isBuying;
 
   // Resolve the matching variant whenever option selections change. Falls
   // back to the default variant when no exact match exists (e.g. stub
@@ -270,15 +272,35 @@ export default function PDPView({
     });
   };
 
-  // Buy It Now → a dedicated checkout for THIS piece only (kept out of the
-  // cart). The item is parked in localStorage so /checkout?mode=buynow renders
-  // it and survives a refresh.
+  // Ref-mirror of the live checkoutUrl so the async buyNow polling
+  // loop reads the freshest value (closure capture would freeze it
+  // to the click-time value of null).
+  const checkoutUrlRef = useRef(checkoutUrl);
+  useEffect(() => {
+    checkoutUrlRef.current = checkoutUrl;
+  }, [checkoutUrl]);
+
+  // Buy It Now — adds the selected variant to the Shopify cart, then
+  // redirects to the cart's Shopify-hosted checkout URL.
+  //
+  // Audit fix — was `router.push('/checkout?mode=buynow')` which
+  // routed the customer to our custom Cashfree checkout. That path
+  // takes payment but NEVER creates a Shopify order (no bridge); the
+  // customer paid real money and we had no record (no invoice, no
+  // shipment, no /account/orders entry). Until that bridge is built
+  // (see docs/CASHFREE-CHECKOUT-GAP.md), Buy Now uses Shopify's
+  // hosted checkout — same path as the cart drawer. `orders/paid`
+  // fires from Shopify, our invoice + Shiprocket orchestrators
+  // pick it up automatically.
   const buyNow = () => {
     // Guests must sign in before checking out.
     if (signedIn === false) {
       goToLogin();
       return;
     }
+    // Park the display payload for the legacy /checkout?mode=buynow
+    // entry that some bookmarked links may still hit. Harmless if
+    // never read.
     setBuyNow({
       id: product.id,
       name: product.name,
@@ -288,7 +310,29 @@ export default function PDPView({
       size: selectedSize,
       variantId: selectedVariantId,
     });
-    router.push('/checkout?mode=buynow');
+
+    startBuyTransition(async () => {
+      addToCart(product.id, qty, selectedSize, selectedVariantId, display);
+
+      // Poll briefly for the Shopify cart sync to populate
+      // checkoutUrl. 600 ms covers a typical cartCreate +
+      // cartLinesAdd round-trip on Indian mobile.
+      const start = Date.now();
+      while (!checkoutUrlRef.current && Date.now() - start < 1500) {
+        await new Promise((r) => setTimeout(r, 60));
+      }
+
+      const url = checkoutUrlRef.current;
+      if (url) {
+        window.location.href = url;
+        return;
+      }
+      // Stub env (no Shopify creds) or sync failure → soft toast.
+      showToast(
+        'Checkout is not available yet. Please try again in a moment.',
+        'error',
+      );
+    });
   };
 
   // "Goes well with" block — rendered in two places with a visibility class:

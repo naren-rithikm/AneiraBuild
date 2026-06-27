@@ -179,7 +179,9 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
     changeCartQty,
     removeFromCart,
     addToCart,
-    toggleWishlist
+    toggleWishlist,
+    checkoutUrl,
+    showToast,
   } = useStore();
   const router = useRouter();
 
@@ -457,14 +459,44 @@ export default function Drawers({ cartUpsell }: { cartUpsell?: CartUpsellPayload
               <span>Total</span>
               <span className="amount">{inr(subtotal)}</span>
             </div>
+            {/*
+              Audit fix — was `router.push('/checkout')` which routed
+              the customer to our Cashfree-backed custom checkout. That
+              path is BROKEN end-to-end: Cashfree takes payment but
+              NOTHING in the codebase converts the Cashfree PAID state
+              into a Shopify order. No `orders/paid` webhook fires,
+              the invoice pipeline never runs, the Shiprocket pipeline
+              never runs, /account/orders shows nothing, the customer
+              has paid real money and we have zero record.
+
+              Until that bridge is built (see
+              docs/CASHFREE-CHECKOUT-GAP.md), all cart checkouts use
+              Shopify's hosted checkout via the cart's checkoutUrl.
+              That path is the canonical headless flow: Shopify
+              creates the order, fires orders/paid, our invoice +
+              Shiprocket orchestrators take over.
+
+              When Shopify cart isn't ready (null checkoutUrl, e.g.
+              stub env in dev), button shows a soft "Checkout
+              unavailable" toast rather than starting a flow that
+              loses money.
+            */}
             <button
               type="button"
               className="btn btn--primary btn--block cart-checkout"
               onClick={() => {
                 closeDrawers();
-                router.push('/checkout');
+                if (checkoutUrl) {
+                  window.location.href = checkoutUrl;
+                } else {
+                  showToast(
+                    'Checkout is not available yet. Please try again in a moment.',
+                    'error',
+                  );
+                }
               }}
-              title="Review your order and pay securely"
+              title="Review your order and pay securely on Shopify's hosted checkout"
+              disabled={!checkoutUrl}
             >
               Proceed to Checkout <span className="arrow">→</span>
             </button>
