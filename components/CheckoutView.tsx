@@ -143,9 +143,12 @@ export default function CheckoutView({
       const res = await fetch('/api/checkout/cashfree', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        // Audit fix — drop client-supplied `amount` + `email` from the
+        // body. Server now reads the total from the Shopify cart cookie
+        // and the email from the signed-in Customer Account API session,
+        // so a tampered devtools payload can't change either value.
         body: JSON.stringify({
-          amount: subtotal,
-          customer: { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() },
+          customer: { name: form.name.trim(), phone: form.phone.trim() },
           note,
         }),
       });

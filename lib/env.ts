@@ -146,6 +146,11 @@ export const env = createEnv({
     //   - CASHFREE_MODE: 'sandbox' for test, 'production' when live.
     CASHFREE_APP_ID: z.string().min(1).optional(),
     CASHFREE_SECRET_KEY: z.string().min(1).optional(),
+    // Default kept at 'sandbox' so dev / build / preview deploys boot
+    // cleanly without the operator setting it. The runtime guard in
+    // lib/cashfree/client.ts refuses to *call* the API on Vercel
+    // production unless CASHFREE_MODE is explicitly set, so a missing
+    // var can't silently route real money to a sandbox account.
     CASHFREE_MODE: z.enum(['sandbox', 'production']).default('sandbox'),
 
     // Instagram Graph API long-lived token for the homepage "Follow Along"

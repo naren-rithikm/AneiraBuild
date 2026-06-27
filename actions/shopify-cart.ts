@@ -30,8 +30,10 @@ import { getBuyerIp } from '@/lib/request-context';
 import {
   ConflictError,
   RateLimitError,
+  UnauthorizedError,
   actionClient,
 } from '@/lib/safe-action';
+import { getCustomerAccessTokenInRouteHandler } from '@/lib/auth/session';
 import { acquireReservation } from '@/lib/inventory/reservations';
 import { logger } from '@/lib/logger';
 
@@ -75,6 +77,22 @@ async function enforceCartRateLimit(): Promise<void> {
   }
 }
 
+/**
+ * Audit fix — every cart mutation requires a signed-in Shopify
+ * Customer Account session. Without this gate a guest could call
+ * `addToCartAction()` directly and bypass the client-side UI gate
+ * the StoreProvider enforces, ending up with a Shopify cart +
+ * checkoutUrl at raw variant prices (often ₹0 for pieces priced via
+ * the metafield-driven jewellery formula). Reads work fine without
+ * a session — only writes are gated.
+ */
+async function enforceSignedIn(): Promise<void> {
+  const token = await getCustomerAccessTokenInRouteHandler();
+  if (!token) {
+    throw new UnauthorizedError('Sign in required to update the cart.');
+  }
+}
+
 export type { CartSnapshot } from '@/lib/shopify/cart-shape';
 
 export const getCartAction = actionClient
@@ -92,6 +110,7 @@ export const addToCartAction = actionClient
   .metadata({ actionName: 'cart.add' })
   .inputSchema(addInputSchema)
   .action(async ({ parsedInput }): Promise<{ cart: CartSnapshot }> => {
+    await enforceSignedIn();
     await enforceCartRateLimit();
     const buyerIp = await getBuyerIp();
     const quantity = parsedInput.quantity ?? 1;
@@ -139,6 +158,7 @@ export const updateCartLineAction = actionClient
   .metadata({ actionName: 'cart.update' })
   .inputSchema(updateInputSchema)
   .action(async ({ parsedInput }): Promise<{ cart: CartSnapshot }> => {
+    await enforceSignedIn();
     await enforceCartRateLimit();
     const buyerIp = await getBuyerIp();
     let cart;
@@ -164,6 +184,7 @@ export const removeFromCartAction = actionClient
   .metadata({ actionName: 'cart.remove' })
   .inputSchema(removeInputSchema)
   .action(async ({ parsedInput }): Promise<{ cart: CartSnapshot }> => {
+    await enforceSignedIn();
     await enforceCartRateLimit();
     const buyerIp = await getBuyerIp();
     const cart = await removeLines(parsedInput.lineIds, { buyerIp });
@@ -174,6 +195,7 @@ export const removeFromCartAction = actionClient
 export const clearCartAction = actionClient
   .metadata({ actionName: 'cart.clear' })
   .action(async (): Promise<{ cart: null }> => {
+    await enforceSignedIn();
     await enforceCartRateLimit();
     await discardCart();
     // Force a fresh cart on next read by clearing the cookie. No Shopify call
@@ -186,6 +208,7 @@ export const updateBuyerIdentityAction = actionClient
   .metadata({ actionName: 'cart.buyerIdentity' })
   .inputSchema(buyerIdentitySchema)
   .action(async ({ parsedInput }): Promise<{ cart: CartSnapshot }> => {
+    await enforceSignedIn();
     await enforceCartRateLimit();
     const buyerIp = await getBuyerIp();
     const cart = await updateBuyerIdentity(parsedInput, { buyerIp });

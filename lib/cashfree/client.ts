@@ -38,6 +38,30 @@ export function cashfreeMode(): 'sandbox' | 'production' {
   return env.CASHFREE_MODE;
 }
 
+/**
+ * Audit fix — refuse to call the Cashfree API on Vercel production
+ * unless CASHFREE_MODE is EXPLICITLY set. If the operator forgot to
+ * configure it, the default 'sandbox' would silently route real
+ * customer payments to a test account that's never billed (or worse,
+ * to someone else's sandbox). VERCEL_ENV is what Vercel sets per
+ * deployment ('production' | 'preview' | 'development'); checking
+ * the raw env (not env.CASHFREE_MODE which is post-default) lets us
+ * detect the "operator forgot to set it" case.
+ *
+ * Local dev + preview deploys + the build step all skip this gate.
+ */
+function guardProductionMode(): void {
+  if (
+    process.env.VERCEL_ENV === 'production' &&
+    !process.env.CASHFREE_MODE
+  ) {
+    throw new Error(
+      'CASHFREE_MODE must be explicitly set to "sandbox" or "production" on prod. ' +
+        'Set it in Vercel env vars + redeploy.',
+    );
+  }
+}
+
 function authHeaders(): Record<string, string> {
   return {
     'Content-Type': 'application/json',
@@ -77,6 +101,7 @@ export async function createOrder(
   input: CreateOrderInput
 ): Promise<CreateOrderResult> {
   if (!isCashfreeConfigured()) throw new Error('Cashfree credentials missing');
+  guardProductionMode();
   const resp = await fetch(`${baseUrl()}/orders`, {
     method: 'POST',
     headers: authHeaders(),
@@ -126,6 +151,7 @@ export type OrderStatus = {
 /** Fetch the authoritative order status from Cashfree. */
 export async function getOrder(orderId: string): Promise<OrderStatus> {
   if (!isCashfreeConfigured()) throw new Error('Cashfree credentials missing');
+  guardProductionMode();
   const resp = await fetch(`${baseUrl()}/orders/${encodeURIComponent(orderId)}`, {
     method: 'GET',
     headers: authHeaders(),
