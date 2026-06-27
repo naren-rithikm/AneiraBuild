@@ -5,7 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from './StoreProvider';
 import { clearBuyNow } from '@/lib/buy-now';
 
-type Phase = 'checking' | 'paid' | 'failed' | 'unknown';
+/* Audit fix — added a 'pending' state. Cashfree returns order_status
+   = 'ACTIVE' while the customer is still on the hosted payment page
+   (or has just returned to /checkout/status before Cashfree finishes
+   marking the order PAID). Previously we collapsed ACTIVE into
+   'failed' + told the customer "you have not been charged" — which is
+   wrong and led to double-payments when they hit Try again. */
+type Phase = 'checking' | 'paid' | 'pending' | 'failed' | 'unknown';
 
 export default function CheckoutStatusView() {
   const { clearCart } = useStore();
@@ -52,7 +58,13 @@ export default function CheckoutStatusView() {
           }
         } else if (data.configured === false) {
           setPhase('unknown');
+        } else if (data.status === 'ACTIVE') {
+          // Cashfree hasn't confirmed yet — payment may still complete.
+          // Show a pending state with a poll hint instead of the failed
+          // copy. The customer should NOT see "not charged" here.
+          setPhase('pending');
         } else {
+          // EXPIRED | CANCELLED | TERMINATED | TERMINATION_REQUESTED.
           setPhase('failed');
         }
       } catch {
@@ -87,6 +99,40 @@ export default function CheckoutStatusView() {
             <Link className="btn btn--primary" href="/shop">
               Continue shopping <span className="arrow">→</span>
             </Link>
+            <Link className="btn btn--secondary" href="/account/orders">
+              View orders
+            </Link>
+          </div>
+        </>
+      )}
+
+      {/* Audit fix — distinct copy for ACTIVE (still pending) vs
+          truly failed. Pending must NOT tell the customer they
+          haven't been charged — a real-time bank confirmation may
+          still flip the order to PAID; we ask them to wait + refresh
+          before retrying so we don't trigger a double-payment. */}
+      {phase === 'pending' && (
+        <>
+          <span className="label">Payment</span>
+          <h1 className="h-display">Confirming your payment…</h1>
+          <p className="account-meta">
+            Your bank is still confirming this transaction. We'll email you the
+            moment it settles — usually within a minute.
+            {orderId ? (
+              <>
+                {' '}Reference <strong>{orderId}</strong>.
+              </>
+            ) : null}
+            Please do not retry the payment.
+          </p>
+          <div className="checkout-status-actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => window.location.reload()}
+            >
+              Refresh status <span className="arrow">→</span>
+            </button>
             <Link className="btn btn--secondary" href="/account/orders">
               View orders
             </Link>

@@ -605,26 +605,48 @@ export default function PDPView({
               </button>
             </div>
 
+            {/* Audit fix — three button states:
+                  - signedIn === null  (auth resolving): disabled, no
+                    label change. Prevents the race where a guest taps
+                    during the ~50-200ms /api/me window + bypasses the
+                    login gate.
+                  - signedIn === false (guest):           enabled, the
+                    button label flips to "Sign in to …" so the user
+                    sees the gate explicitly + the onClick goes through
+                    goToLogin() via existing handleAddToCart / buyNow.
+                  - signedIn === true  (customer):       enabled with
+                    normal labels + behaviour.
+                Server actions still enforce auth (defence-in-depth). */}
             <div className="pdp-actions">
               <button
                 className="btn btn--primary"
                 onClick={handleAddToCart}
-                disabled={busy || soldOut}
+                disabled={busy || soldOut || signedIn === null}
                 aria-busy={isAdding}
               >
                 {soldOut
                   ? 'Sold out'
-                  : isAdding
-                    ? 'Adding…'
-                    : 'Add to Cart'}
+                  : signedIn === null
+                    ? 'Add to Cart'
+                    : signedIn === false
+                      ? 'Sign in to Add'
+                      : isAdding
+                        ? 'Adding…'
+                        : 'Add to Cart'}
               </button>
               <button
                 className="btn btn--secondary"
                 onClick={buyNow}
-                disabled={busy || soldOut}
+                disabled={busy || soldOut || signedIn === null}
               >
-                {soldOut ? 'Sold out' : 'Buy It Now'}{' '}
-                {!soldOut && <span className="arrow">→</span>}
+                {soldOut
+                  ? 'Sold out'
+                  : signedIn === null
+                    ? 'Buy It Now'
+                    : signedIn === false
+                      ? 'Sign in to Buy'
+                      : 'Buy It Now'}{' '}
+                {!soldOut && signedIn === true && <span className="arrow">→</span>}
               </button>
             </div>
 
