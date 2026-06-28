@@ -6,17 +6,45 @@ import { inr } from '@/lib/products';
 import { getSupabase } from '@/lib/supabase';
 
 // Map shipments.status (db enum) to a customer-friendly label + tone.
+/**
+ * Customer-friendly labels for shipment status. Supports BOTH:
+ *  - Our internal /shipments enum (path B fallback): pending →
+ *    rto-delivered, lower-case-hyphen format
+ *  - Shopify's Customer Account API statuses (path A, current
+ *    production source via the Shiprocket Channel app):
+ *    Order.fulfillmentStatus (FULFILLED / UNFULFILLED / …) and
+ *    Fulfillment.latestShipmentStatus (LABEL_PURCHASED /
+ *    IN_TRANSIT / OUT_FOR_DELIVERY / DELIVERED / …). All Shopify
+ *    keys are lower-cased + hyphen-substituted at the lookup site
+ *    so they collide cleanly with our internal vocabulary.
+ *
+ * "failed" deliberately renders as "Processing" so we never tell
+ * a customer the operator-side pipeline broke. Operator sees the
+ * real state in /admin/shipments.
+ */
 const STATUS_LABEL: Record<string, { text: string; tone: string }> = {
   pending: { text: 'Processing', tone: '#888' },
+  unfulfilled: { text: 'Processing', tone: '#888' },
+  open: { text: 'Processing', tone: '#888' },
+  'pending-fulfillment': { text: 'Processing', tone: '#888' },
+  scheduled: { text: 'Preparing', tone: '#a87' },
   'order-created': { text: 'Preparing', tone: '#a87' },
+  'label-purchased': { text: 'Ready to ship', tone: '#5a8' },
   'awb-assigned': { text: 'Ready to ship', tone: '#5a8' },
   'pickup-scheduled': { text: 'Pickup scheduled', tone: '#5a8' },
+  confirmed: { text: 'Pickup scheduled', tone: '#5a8' },
   'in-transit': { text: 'In transit', tone: '#28a' },
+  'in-progress': { text: 'In transit', tone: '#28a' },
   'out-for-delivery': { text: 'Out for delivery', tone: '#48a' },
+  'attempted-delivery': { text: 'Delivery attempted', tone: '#48a' },
   delivered: { text: 'Delivered', tone: '#2a7' },
+  fulfilled: { text: 'Delivered', tone: '#2a7' },
   'rto-initiated': { text: 'Returning', tone: '#c64' },
   'rto-delivered': { text: 'Returned', tone: '#a44' },
+  restocked: { text: 'Returned', tone: '#a44' },
   cancelled: { text: 'Cancelled', tone: '#777' },
+  failure: { text: 'Processing', tone: '#888' },
+  'label-voided': { text: 'Processing', tone: '#888' },
   failed: { text: 'Processing', tone: '#888' }, // hide pipeline errors from customers
 };
 
@@ -121,21 +149,70 @@ export default async function OrdersPage({
                     </li>
                   ))}
                 </ul>
-                {/* Shipment tracking — renders when the Shiprocket
-                    pipeline has produced an AWB. tracking_url is a
-                    public Shiprocket URL; clicking opens the
-                    carrier-branded status page. */}
+                {/* Shipment tracking — two sources, picked in this order:
+                    (1) Shopify fulfillment data populated by the
+                        Shiprocket Channel app (the current production
+                        path — see docs/SHIPROCKET-INTEGRATION-PLAN.md
+                        path A).
+                    (2) Our custom /shipments table (fallback when an
+                        operator triggers replayShipmentForOrder from
+                        /admin/shipments). */}
                 {(() => {
+                  // Source 1 — Shopify fulfillment from Customer
+                  // Account API (real, official Shopify field).
+                  const fulfillment = o.fulfillments?.find(
+                    (f) => (f.trackingInformation ?? []).some((t) => t?.url || t?.number),
+                  );
+                  const tracking = fulfillment?.trackingInformation?.find(
+                    (t) => t?.url || t?.number,
+                  ) ?? null;
+                  if (tracking && (tracking.number || tracking.url)) {
+                    const statusKey =
+                      (fulfillment?.latestShipmentStatus ?? fulfillment?.status ?? '')
+                        .toLowerCase()
+                        .replace(/_/g, '-');
+                    const label =
+                      STATUS_LABEL[statusKey] ??
+                      STATUS_LABEL[o.fulfillmentStatus?.toLowerCase() ?? ''] ??
+                      STATUS_LABEL.pending;
+                    return (
+                      <div className="account-order-shipment">
+                        <span
+                          className="account-order-shipment-status"
+                          style={{ color: label.tone }}
+                        >
+                          ● {label.text}
+                        </span>
+                        <span className="account-order-shipment-awb">
+                          {tracking.number ? `AWB ${tracking.number}` : 'Shipped'}
+                          {tracking.company ? ` · ${tracking.company}` : ''}
+                        </span>
+                        {tracking.url && (
+                          <a
+                            href={tracking.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="account-order-shipment-track"
+                          >
+                            Track shipment →
+                          </a>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // Source 2 — fallback to our /shipments table.
                   const ship = shipmentsByOrderId.get(orderIdFromGid(o.id));
                   if (!ship || !ship.awb_code) return null;
-                  const label = STATUS_LABEL[ship.status] ?? STATUS_LABEL.pending;
+                  const fallbackLabel =
+                    STATUS_LABEL[ship.status] ?? STATUS_LABEL.pending;
                   return (
                     <div className="account-order-shipment">
                       <span
                         className="account-order-shipment-status"
-                        style={{ color: label.tone }}
+                        style={{ color: fallbackLabel.tone }}
                       >
-                        ● {label.text}
+                        ● {fallbackLabel.text}
                       </span>
                       <span className="account-order-shipment-awb">
                         AWB {ship.awb_code}
