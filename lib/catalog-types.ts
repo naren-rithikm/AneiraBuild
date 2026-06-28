@@ -75,6 +75,9 @@ export type FEProduct = {
    * field, or a `jewellery_type`/`type` metafield. Drives the type-based
    * collections on /shop and is shown on the product page. */
   jewelleryType?: string;
+  /** Diamond grading, shown on the PDP only when set (below weight/size). */
+  diamondColor?: string;
+  diamondClarity?: string;
   /** Lowercased Shopify tags (signature, bestseller, trending …). Drives the
    * tag filter chips on /shop. */
   tags?: string[];

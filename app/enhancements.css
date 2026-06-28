@@ -347,6 +347,10 @@ html { scroll-behavior: smooth; }
 .pdp-stage {
   position: relative;
   aspect-ratio: 1 / 1;
+  /* Cap the height so the thumbnail strip is visible without scrolling when
+     the page loads. On taller viewports the square fits uncropped; on shorter
+     ones object-fit keeps the piece centred. */
+  max-height: 64vh;
   background: var(--ivory);
   overflow: hidden;
 }

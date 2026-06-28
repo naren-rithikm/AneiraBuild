@@ -251,7 +251,7 @@ section{position:relative}
 .breadcrumb a:hover{color:var(--navy)}
 .breadcrumb .sep{margin:0 10px;color:var(--line-strong)}
 .breadcrumb .current{color:var(--ink)}
-.pdp-grid{max-width:var(--container);margin:0 auto;padding:0 var(--gutter);display:grid;grid-template-columns:1.5fr 1fr;gap:64px;align-items:flex-start}
+.pdp-grid{max-width:var(--container);margin:0 auto;padding:0 var(--gutter);display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:flex-start}
 .pdp-gallery{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pdp-gallery .pdp-img-wrap{position:relative;background:var(--ivory);overflow:hidden;cursor:zoom-in}
 .pdp-gallery .pdp-img-wrap:first-child{grid-column:1 / -1;aspect-ratio:1/1}

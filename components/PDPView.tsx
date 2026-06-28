@@ -505,7 +505,12 @@ export default function PDPView({
             </div>
 
             {/* Colour / Metal / Weight / Size as a 2×2 grid (in that order). */}
-            {(product.color || metalLabel || weightLabel || sizeSelect) && (
+            {(product.color ||
+              metalLabel ||
+              weightLabel ||
+              sizeSelect ||
+              product.diamondColor ||
+              product.diamondClarity) && (
               <div className="pdp-attrs">
                 {product.color && (
                   <div className="pdp-color-row pdp-attr">
@@ -561,6 +566,24 @@ export default function PDPView({
                         </option>
                       ))}
                     </select>
+                  </div>
+                )}
+
+                {product.diamondColor && (
+                  <div className="pdp-metal-row pdp-attr">
+                    <span className="pdp-metal-eyebrow">Diamond Colour</span>
+                    <span className="pdp-metal-chip pdp-metal-chip--plain">
+                      {product.diamondColor}
+                    </span>
+                  </div>
+                )}
+
+                {product.diamondClarity && (
+                  <div className="pdp-metal-row pdp-attr">
+                    <span className="pdp-metal-eyebrow">Diamond Clarity</span>
+                    <span className="pdp-metal-chip pdp-metal-chip--plain">
+                      {product.diamondClarity}
+                    </span>
                   </div>
                 )}
               </div>

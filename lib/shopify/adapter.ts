@@ -445,6 +445,8 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     pricing: parsePricingMetafields(metafieldNodes),
     color: parseColor(p, metafieldNodes),
     jewelleryType: parseJewelleryType(p, metafieldNodes),
+    diamondColor: mfRaw(metafieldNodes, 'diamond_color', 'diamond_colour'),
+    diamondClarity: mfRaw(metafieldNodes, 'diamond_clarity'),
     tags,
     sizeInches,
     goesWellWith: resolveGoesWellWith(p),

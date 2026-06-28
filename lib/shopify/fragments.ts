@@ -83,6 +83,11 @@ const PRICING_METAFIELD_IDS = `
         { namespace: "custom", key: "jewelry_type" }
         { namespace: "custom", key: "type" }
         { namespace: "aneira", key: "jewellery_type" }
+        { namespace: "custom", key: "diamond_color" }
+        { namespace: "custom", key: "diamond_colour" }
+        { namespace: "custom", key: "diamond_clarity" }
+        { namespace: "aneira", key: "diamond_color" }
+        { namespace: "aneira", key: "diamond_clarity" }
 `;
 
 export const ProductCardFragment = /* GraphQL */ `
