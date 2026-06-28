@@ -104,6 +104,25 @@ const OrderLineItemSchema = z.object({
   totalPrice: MoneyV2Schema,
 });
 
+/**
+ * Tracking info from a single Shopify Fulfillment. Populated by Shiprocket
+ * (or any other) channel app once the order is shipped — we render this on
+ * /account/orders so the customer can tap straight through to the carrier
+ * tracking page without leaving Aneira.
+ */
+const TrackingInfoSchema = z.object({
+  number: z.string().nullable().optional(),
+  company: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
+}).nullable();
+
+const FulfillmentSchema = z.object({
+  id: z.string(),
+  status: z.string().nullable().optional(),
+  latestShipmentStatus: z.string().nullable().optional(),
+  trackingInformation: z.array(TrackingInfoSchema).optional().default([]),
+});
+
 const OrderSchema = z.object({
   id: z.string(),
   name: z.string(),                // "#1001"
@@ -114,8 +133,10 @@ const OrderSchema = z.object({
   lineItems: z.object({
     edges: z.array(z.object({ node: OrderLineItemSchema })),
   }),
+  fulfillments: z.array(FulfillmentSchema).optional().default([]),
 });
 export type Order = z.infer<typeof OrderSchema>;
+export type Fulfillment = z.infer<typeof FulfillmentSchema>;
 
 const OrdersPageSchema = z.object({
   customer: z.object({
@@ -194,6 +215,16 @@ const ORDERS_QUERY = /* GraphQL */ `
                   totalPrice { amount currencyCode }
                   image { url altText }
                 }
+              }
+            }
+            fulfillments(first: 5) {
+              id
+              status
+              latestShipmentStatus
+              trackingInformation {
+                number
+                company
+                url
               }
             }
           }

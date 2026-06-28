@@ -230,26 +230,28 @@ async function dispatch(
           'webhook: invoice generation crashed'
         );
       }
-      // Shiprocket fulfillment — runs AFTER invoice generation so it
-      // can read the persisted webhook_payload off the invoices row.
-      // No-ops cleanly when Shiprocket creds aren't configured.
-      try {
-        const { createShipmentForOrder } = await import(
-          '@/lib/shiprocket/orchestrate'
-        );
-        await createShipmentForOrder(
-          String(payload.id),
-          typeof payload.name === 'string' ? payload.name : `#${payload.id}`,
-        );
-      } catch (err) {
-        logger.error(
-          {
-            err: err instanceof Error ? err.message : String(err),
-            orderId: payload.id,
-          },
-          'webhook: shipment creation crashed',
-        );
-      }
+      // Shiprocket fulfillment — DISABLED.
+      //
+      // The operator installed the official Shopify Shiprocket Channel app
+      // which already auto-syncs every paid Shopify order to Shiprocket
+      // (and syncs fulfillment data + tracking info back via Shopify's
+      // own fulfillment APIs). Running our custom orchestrator on top
+      // would create a SECOND Shiprocket order per real order — double
+      // AWBs, double labels, double cost, operator chaos.
+      //
+      // The orchestrator code (lib/shiprocket/orchestrate.ts), the
+      // /admin/shipments page, and the replay endpoint all stay in the
+      // tree as a fallback: an operator can still manually fire
+      // `replayShipmentForOrder(orderId)` from /admin/shipments if the
+      // channel app ever falls down. But the automatic call from this
+      // webhook is removed.
+      //
+      // Customer-facing tracking on /account/orders now reads the
+      // Shopify Customer Account API `order.fulfillments[*]
+      // .trackingInformation` array, populated by the channel app when
+      // it pushes the AWB back to Shopify. See
+      // docs/SHIPROCKET-INTEGRATION-PLAN.md for the full path-A vs
+      // path-B writeup.
       return;
     }
 
