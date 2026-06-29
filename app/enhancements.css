@@ -842,6 +842,20 @@ html { scroll-behavior: smooth; }
   color: var(--muted);
   margin: -4px 0 14px;
 }
+/* Live stock count — bold + highlighted, sits just under the Product ID. */
+.pdp-stock {
+  display: inline-flex;
+  align-items: center;
+  margin: -6px 0 16px;
+  padding: 5px 12px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--navy-darker);
+  background: var(--gold-soft);
+  border-radius: 4px;
+}
 
 /* ── PDP collapsible disclosures (Price breakdown / Specifications) ── */
 .pdp-disclosure { border-top: 1px solid var(--line); }

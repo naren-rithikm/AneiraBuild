@@ -78,6 +78,13 @@ export type FEProduct = {
   /** Diamond grading, shown on the PDP only when set (below weight/size). */
   diamondColor?: string;
   diamondClarity?: string;
+  /** Product-level availability. false ⇒ tracked + out of stock (Shopify
+   * "stop selling" at 0) — the product is hidden from the storefront. */
+  availableForSale?: boolean;
+  /** Total available units across variants (Shopify totalInventory). Shown on
+   * the PDP as the live stock count when > 0; reduces as Shopify decrements on
+   * each sale. 0/undefined ⇒ no count shown (untracked or sold out). */
+  quantityAvailable?: number;
   /** Lowercased Shopify tags (signature, bestseller, trending …). Drives the
    * tag filter chips on /shop. */
   tags?: string[];

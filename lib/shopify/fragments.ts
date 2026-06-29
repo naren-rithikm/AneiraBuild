@@ -98,6 +98,8 @@ export const ProductCardFragment = /* GraphQL */ `
     description
     tags
     productType
+    availableForSale
+    totalInventory
     priceRange {
       minVariantPrice {
         ...MoneyParts
@@ -147,6 +149,7 @@ export const ProductFullFragment = /* GraphQL */ `
     productType
     tags
     availableForSale
+    totalInventory
     priceRange {
       minVariantPrice {
         ...MoneyParts

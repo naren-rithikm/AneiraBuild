@@ -57,6 +57,10 @@ export type StorefrontProduct = {
   /** Shopify "Product type" (e.g. Ring, Chain, Necklace). PDP fragment + card
    * both supply it; drives the type-based collections. */
   productType?: string;
+  /** Product-level availability — false when tracked + out of stock. */
+  availableForSale?: boolean;
+  /** Total available units across variants (null when not tracked). */
+  totalInventory?: number | null;
   priceRange: {
     minVariantPrice: ShopifyMoney;
   };
@@ -447,6 +451,11 @@ export function toFEProduct(p: StorefrontProduct): FEProduct {
     jewelleryType: parseJewelleryType(p, metafieldNodes),
     diamondColor: mfRaw(metafieldNodes, 'diamond_color', 'diamond_colour'),
     diamondClarity: mfRaw(metafieldNodes, 'diamond_clarity'),
+    availableForSale: p.availableForSale,
+    quantityAvailable:
+      typeof p.totalInventory === 'number' && p.totalInventory > 0
+        ? p.totalInventory
+        : undefined,
     tags,
     sizeInches,
     goesWellWith: resolveGoesWellWith(p),

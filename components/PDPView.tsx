@@ -492,6 +492,12 @@ export default function PDPView({
             {product.productId && (
               <div className="pdp-product-id">Product ID: {product.productId}</div>
             )}
+            {typeof product.quantityAvailable === 'number' &&
+              product.quantityAvailable > 0 && (
+                <div className="pdp-stock">
+                  {product.quantityAvailable} in stock
+                </div>
+              )}
 
             <div className="pdp-pricebox">
               <div className="pdp-pricebox-top">
