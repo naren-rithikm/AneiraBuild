@@ -73,8 +73,6 @@ export default async function ProductPage({ params }: { params: Params }) {
     loadMetalRates(ctx),
   ]);
   if (!product) notFound();
-  // Sold out (tracked inventory hit 0 with "stop selling") → hide the page too.
-  if (product.availableForSale === false) notFound();
 
   // Live jewellery price breakup from the product's pricing metafields +
   // today's metaobject rates: total = (weight×rate + making + stone) + 3% GST.

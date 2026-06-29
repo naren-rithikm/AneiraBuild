@@ -132,7 +132,9 @@ export default function PDPView({
       })
     : undefined;
   const selectedVariantId = selectedVariant?.id ?? product.defaultVariantId;
-  const soldOut = selectedVariant ? selectedVariant.available === false : false;
+  const soldOut =
+    product.availableForSale === false ||
+    (selectedVariant ? selectedVariant.available === false : false);
   // Live price for the selected variant. Falls back to product.price
   // when the variant has no per-variant price override (single-price
   // products + the static seed catalog). See audit B5: bait-and-switch
@@ -505,7 +507,11 @@ export default function PDPView({
                   <span className="pdp-price-was">{inr(compareAt!)}</span>
                 )}
                 <span className="pdp-price">{inr(effectivePrice)}</span>
-                <span className="pdp-tax">Inclusive of all taxes</span>
+                {product.availableForSale === false ? (
+                  <span className="pdp-oos">Out of stock</span>
+                ) : (
+                  <span className="pdp-tax">Inclusive of all taxes</span>
+                )}
               </div>
               <span className="pdp-offer">✦ Crafted to order · BIS hallmarked</span>
             </div>

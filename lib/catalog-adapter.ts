@@ -231,16 +231,6 @@ function mergeCms(base: FEProduct[], cms: FEProduct[]): FEProduct[] {
  * Shopify price. Used by the grid/card loaders so listings show the same total
  * as the PDP instead of a raw (often ₹0) Shopify price.
  */
-/**
- * Drop products that are tracked + out of stock (Shopify native inventory at 0
- * with "stop selling"). Only `availableForSale === false` hides — untracked
- * products (undefined/true) and CMS products always stay. Never filter on the
- * stock COUNT: untracked products report totalInventory 0 too.
- */
-function inStockOnly(products: FEProduct[]): FEProduct[] {
-  return products.filter((p) => p.availableForSale !== false);
-}
-
 async function withComputedPrices(
   products: FEProduct[],
   ctx: CatalogRequestContext
@@ -273,7 +263,7 @@ export async function loadAllProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    return withComputedPrices(inStockOnly(mergeCms(products.map(toFEProduct), cms)), ctx);
+    return withComputedPrices(mergeCms(products.map(toFEProduct), cms), ctx);
   } catch (err) {
     logger.warn({ err }, 'catalog-adapter: loadAllProducts Shopify failed');
     return cms;
@@ -298,7 +288,7 @@ export async function loadProductsByCollection(
       { first: 100, buyerIp: ctx.buyerIp }
     );
     const nodes = collection?.products.nodes ?? [];
-    return withComputedPrices(inStockOnly(mergeCms(nodes.map(toFEProduct), cms)), ctx);
+    return withComputedPrices(mergeCms(nodes.map(toFEProduct), cms), ctx);
   } catch (err) {
     logger.warn(
       { err, collectionKey },
@@ -344,7 +334,7 @@ export async function loadSignatureProducts(
       sortKey: 'BEST_SELLING',
       buyerIp: ctx.buyerIp,
     });
-    return withComputedPrices(inStockOnly(pad(products.map(toFEProduct))), ctx);
+    return withComputedPrices(pad(products.map(toFEProduct)), ctx);
   } catch (err) {
     logger.warn({ err }, 'catalog-adapter: loadSignatureProducts Shopify failed');
     return pad([]);
@@ -371,7 +361,8 @@ export async function loadRelatedFor(
       { first: 5, buyerIp: ctx.buyerIp }
     );
     if (collection) {
-      const related = inStockOnly(collection.products.nodes.map(toFEProduct))
+      const related = collection.products.nodes
+        .map(toFEProduct)
         .filter((p) => p.id !== handle)
         .slice(0, 4);
       return withComputedPrices(related, ctx);

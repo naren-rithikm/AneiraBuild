@@ -842,6 +842,15 @@ html { scroll-behavior: smooth; }
   color: var(--muted);
   margin: -4px 0 14px;
 }
+/* Out of stock — red, sits next to the price. */
+.pdp-oos {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #c0322b;
+}
 /* Live stock count — bold + highlighted, sits just under the Product ID. */
 .pdp-stock {
   display: inline-flex;
